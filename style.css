@@ -1974,7 +1974,6 @@ img.avatar-small,
 .reel-info img,
 .reel-author-enhanced img,
 #hc-avatar,
-#hc-mutual-pics img,
 img[style*="border-radius:50%"],
 img[style*="border-radius: 50%"]{
   aspect-ratio:1/1;
@@ -2043,9 +2042,37 @@ img[style*="border-radius: 50%"]{
 .photo-grid img,
 .photo-grid video{aspect-ratio:1/1;height:auto}
 
-/* صور الأصدقاء المشتركين في نافذة التمرير */
-#hc-mutual-pics img{
-  width:22px;height:22px;
-  min-width:22px;min-height:22px;
-  max-width:22px;max-height:22px;
+/* ── مراجعة شاملة: بقية الأماكن ── */
+/* قائمة المنشن @ */
+.mention-item img{width:32px;height:32px;min-width:32px;max-width:32px;min-height:32px;max-height:32px}
+/* بطاقات المقترحين (الشريط الأفقي) */
+.suggested-card > a{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.suggested-card > a img{display:block}
+/* صور قناة/مستخدم في الريلز */
+.r-author-hdr img,.reel-info img{
+  width:40px;height:40px;min-width:40px;min-height:40px;max-width:40px;max-height:40px;
+  aspect-ratio:1/1;border-radius:50%;object-fit:cover;flex-shrink:0
 }
+/* قائمة المحادثات والرأس في الرسائل */
+.mp-conv-row > img,.mp-thread-user img{
+  aspect-ratio:1/1;border-radius:50%;object-fit:cover;flex-shrink:0
+}
+.mp-conv-row > img{width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;max-height:48px}
+/* إشعار منبثق وزر الدردشة العائم */
+.toast-notification img{
+  width:45px;height:45px;min-width:45px;min-height:45px;max-width:45px;max-height:45px;
+  aspect-ratio:1/1;border-radius:50%;object-fit:cover;flex-shrink:0
+}
+#floatingChatAvatar{width:100%;height:100%;border-radius:50%;object-fit:cover;aspect-ratio:1/1}
+/* شاشة المكالمة الواردة */
+.personal-incoming-head img{
+  display:block;margin-inline:auto;
+  width:82px;height:82px;min-width:82px;min-height:82px;max-width:82px;max-height:82px;
+  aspect-ratio:1/1;border-radius:50%;object-fit:cover
+}
+/* صور أعضاء المجتمعات والتعليقات: لا تنضغط داخل الصفوف */
+.comment > img,.comment-input-area > img,.post-header img.avatar-small{
+  flex-shrink:0;aspect-ratio:1/1;border-radius:50%;object-fit:cover
+}
+/* بطاقات القنوات (الأفقية) */
+.channel-card img{aspect-ratio:1/1;object-fit:cover;border-radius:50%}

@@ -126,16 +126,37 @@
     #hc-mutual i { font-size: 13px; }
     #hc-mutual-pics {
       display: flex;
+      align-items: center;
+      flex: 0 0 auto;
     }
-    #hc-mutual-pics img {
-      flex-shrink: 0; aspect-ratio: 1 / 1; object-fit: cover;
-      width: 22px; height: 22px;
+    #hc-mutual-pics .hc-mp {
+      position: relative;
+      display: block;
+      flex: 0 0 24px;
+      width: 24px; height: 24px;
+      min-width: 24px; max-width: 24px;
+      min-height: 24px; max-height: 24px;
+      box-sizing: border-box;
       border-radius: 50%;
-      object-fit: cover;
+      overflow: hidden;
+      background: #e2e8f0;
       border: 2px solid #eef2ff;
-      margin-left: -6px;
+      margin-inline-start: -7px;
     }
-    #hc-mutual-pics img:first-child { margin-left: 0; }
+    #hc-mutual-pics .hc-mp:first-child { margin-inline-start: 0; }
+    body.dark-mode #hc-mutual-pics .hc-mp { border-color: #1a1d27; }
+    #hc-card #hc-mutual-pics .hc-mp img {
+      position: absolute !important;
+      inset: 0 !important;
+      display: block !important;
+      width: 100% !important; height: 100% !important;
+      min-width: 0 !important; min-height: 0 !important;
+      max-width: none !important; max-height: none !important;
+      margin: 0 !important; border: 0 !important;
+      border-radius: 0 !important;
+      aspect-ratio: auto !important;
+      object-fit: cover !important;
+    }
 
     /* الأزرار */
     #hc-actions {
@@ -278,7 +299,7 @@
     let pics = '';
     for (let i = 0; i < max; i++) {
       const p = window.allUsersData?.[mutual[i]]?.profilePic || dA;
-      pics += `<img src="${p}" alt="" onerror="this.src='${dA}'">`;
+      pics += `<span class="hc-mp"><img src="${p}" alt="" onerror="this.onerror=null;this.src='${dA}'"></span>`;
     }
     const extra = mutual.length > 3 ? ` +${mutual.length - 3}` : '';
     return `
