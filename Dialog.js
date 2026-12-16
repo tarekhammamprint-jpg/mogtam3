@@ -130,8 +130,10 @@
       background: linear-gradient(135deg, #1e3a5f, #6366f1 60%, #0ea5e9);
       position: relative; overflow: hidden;
     }
-    .hc-cover img { width:100%; height:100%; object-fit:cover; }
-    .hc-avatar {
+    .hc-cover > img:not(.hc-avatar) { display:block; width:100%; height:100%; object-fit:cover; }
+    .hc-cover img.hc-avatar {
+      display: block; aspect-ratio: 1 / 1;
+      min-width: 64px; min-height: 64px; max-width: 64px; max-height: 64px;
       width: 64px; height: 64px; border-radius: 50%;
       border: 3px solid var(--card-bg, #fff);
       object-fit: cover;

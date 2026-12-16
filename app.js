@@ -867,7 +867,7 @@ window._renderNotifications = (rawVal) => {
                     tm = window.timeAgo(x.timestamp);
                 h += `<div class="notif-item" onclick="window.handleNotifClick('${x.id}','${x.type}','${x.from}','${x.postId}','${x.communityId || ''}','${x.depositRequestId || ''}')" style="display:flex; align-items:center; gap:14px; padding:14px 18px; border-bottom:1px solid #f1f5f9; cursor:pointer; transition:background 0.2s; ${uS}">
                     <div style="position:relative; flex-shrink:0;">
-                        <img src="${pic}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;">
+                        <img src="${pic}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid #e2e8f0;">
                         <div style="position:absolute; bottom:-4px; right:-4px; background:#fff; border-radius:50%; width:24px;height:24px; font-size:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.15);">${icon}</div>
                     </div>
                     <div style="flex:1; line-height:1.4; text-align:right;">
@@ -1320,7 +1320,7 @@ window.openMediaViewer = (items, startIdx, post) => {
     ov.innerHTML = `
         <div class="fb-comments-panel">
             <div class="fb-panel-header">
-                <img src="${window.allUsersData[post.author]?.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;">
+                <img src="${window.allUsersData[post.author]?.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;">
                 <div>
                     <div style="font-weight:700;font-size:14px;">${window.getDisplayName(post.author)}</div>
                     <div style="font-size:11px;color:#64748b;">${window.timeAgo(post.timestamp)}</div>
@@ -2681,7 +2681,7 @@ window.renderProfilePostsEnhanced = async (userId, container) => {
             sharedBox = `
                 <div class="shared-post-box" onclick="event.stopPropagation()" style="border:1px solid var(--border-color);border-radius:12px;padding:12px;margin:10px 0;background:var(--bg-color);cursor:default;">
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                        <img src="${sdPic}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
+                        <img src="${sdPic}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;">
                         <strong style="font-size:13px;">${sdName}</strong>
                     </div>
                     ${sd.text ? `<div style="font-size:14px;margin-bottom:8px;color:var(--text-color);">${window.formatMentions(sd.text)}</div>` : ''}
@@ -3492,7 +3492,7 @@ function renderSidebarAd() {
             ${ad.mediaUrl && ad.mediaType === 'image' ? `<img src="${ad.mediaUrl}" class="sidebar-ad-img">` : ''}
             <div class="sidebar-ad-body">
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-                    <img src="${ownerPic}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;">
+                    <img src="${ownerPic}" class="ad-owner-pic" onerror="this.onerror=null;this.src='${dA}'">
                     <span style="font-size:12px;font-weight:700;">${ownerName}</span>
                 </div>
                 <div class="sidebar-ad-title">${ad.headline || ''}</div>

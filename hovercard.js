@@ -33,24 +33,33 @@
     }
 
     /* الغلاف */
+    #hc-head {
+      position: relative;
+      flex-shrink: 0;
+    }
     #hc-cover {
       height: 72px;
       background: linear-gradient(135deg, #1e3a5f, #6366f1 70%, #0ea5e9);
       position: relative;
       overflow: hidden;
-      flex-shrink: 0;
     }
-    #hc-cover img {
-      width: 100%; height: 100%; object-fit: cover;
+    #hc-cover img.hc-cover-img {
+      display: block; width: 100%; height: 100%; object-fit: cover;
     }
-    #hc-avatar {
+    #hc-card #hc-avatar {
+      display: block;
       width: 60px; height: 60px;
+      min-width: 60px; min-height: 60px;
+      max-width: 60px; max-height: 60px;
+      aspect-ratio: 1 / 1;
       border-radius: 50%;
       border: 3px solid #fff;
+      background: #e2e8f0;
       object-fit: cover;
       position: absolute;
       bottom: -24px;
       right: 14px;
+      z-index: 2;
       box-shadow: 0 4px 12px rgba(15,23,42,.15);
     }
     body.dark-mode #hc-avatar { border-color: #1a1d27; }
@@ -119,6 +128,7 @@
       display: flex;
     }
     #hc-mutual-pics img {
+      flex-shrink: 0; aspect-ratio: 1 / 1; object-fit: cover;
       width: 22px; height: 22px;
       border-radius: 50%;
       object-fit: cover;
@@ -230,9 +240,11 @@
 
     // الغلاف
     card.innerHTML = `
-      <div id="hc-cover">
-        ${cover ? `<img src="${cover}" alt="" onerror="this.style.display='none'">` : ''}
-        <img id="hc-avatar" src="${pic}" alt="" onerror="this.src='${dA}'">
+      <div id="hc-head">
+        <div id="hc-cover">
+          ${cover ? `<img class="hc-cover-img" src="${cover}" alt="" onerror="this.style.display='none'">` : ''}
+        </div>
+        <img id="hc-avatar" src="${pic}" alt="" onerror="this.onerror=null;this.src='${dA}'">
       </div>
       <div id="hc-body">
         <div id="hc-name">${displayName}</div>
