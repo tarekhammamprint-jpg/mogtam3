@@ -4208,9 +4208,18 @@ document.addEventListener('error', e => {
     } else if (!img.dataset?.errHandled) {
         // صورة قديمة بدون file_id — أظهر placeholder بدل الأسود
         img.dataset.errHandled = '1';
-        const isAvatar = img.src?.includes('149071') || img.classList.contains('avatar');
+        // التعرف على الصور الشخصية (دائرية أو بأسماء كلاسات خاصة بالصور الشخصية)
+        let roundish = false;
+        try { roundish = /50%|999px/.test(getComputedStyle(img).borderRadius || '') || /border-radius:\s*50%/.test(img.getAttribute('style') || ''); } catch (_) {}
+        const isAvatar = img.src?.includes('149071')
+            || /avatar|profile-pic|rs-user-pic|rs-channel-pic|r-author-pic|ad-owner-pic/i.test(img.className || '')
+            || img.id === 'hc-avatar' || !!img.closest('#hc-mutual-pics, .suggested-card, .user-row, .mention-item, .mp-conv-row, .friend-card-enhanced, .comment, .post-header')
+            || roundish;
         if (isAvatar) {
-            img.src = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+            // صورة شخصية فاشلة: نستبدلها بالصورة الافتراضية بدون أي تغيير في الأبعاد أو الشفافية
+            img.style.minHeight = '';
+            img.style.opacity = '';
+            if (img.dataset.imageFallback !== '1') img.src = brokenImageFallback;
         } else {
             // placeholder رمادي بأيقونة صورة
             img.style.background = 'linear-gradient(135deg, #1e293b 0%, #334155 100%)';
