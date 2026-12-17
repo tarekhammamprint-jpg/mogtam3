@@ -1626,7 +1626,7 @@ function renderFeed() {
         h += createPostHTML(v.p, 'feed', v.it, false);
         if (window.currentUser && (i + 1) % 4 === 0 && sg.length > 0) h += createSuggestedFriendsWidget();
         if (window.currentUser && i > 0 && i % 5 === 0) h += window.generateReelsWidgetHTML();
-        if (window.activeAds && window.activeAds.length > 0 && (i + 1) % 7 === 0) h += window.getActiveAdHTML();
+        if (window.activeAds && window.activeAds.length > 0 && ((i + 1) === 3 || ((i + 1) > 3 && (i - 2) % 6 === 0))) h += window.getActiveAdHTML();
     });
 
     if (pf) {
@@ -3162,6 +3162,7 @@ window.openMessagesLogic = () => {
     mpm.classList.add('show');
     document.body.style.overflow = 'hidden';
     window.renderMessagesPageList();
+    try { window.renderSidebarAd && window.renderSidebarAd(); } catch (_) {}
     if (window.mpCurrentTarget) window.openMessagesPageChat(window.mpCurrentTarget);
 };
 
@@ -3332,7 +3333,7 @@ function listenToAds() {
         window.allAdsRaw = snap.exists()
             ? Object.entries(allAds)
                 .map(([id, a]) => ({ ...a, id }))
-                .filter(a => a.status === 'active'
+                .filter(a => (a.status === 'active' || a.status === 'approved')
                     && (!a.startTimestamp || a.startTimestamp <= now)
                     && (!a.endTimestamp || a.endTimestamp > now))
             : [];
@@ -3371,7 +3372,7 @@ window.explainAdEligibility = (ad) => {
     }
 
     // حالة الإعلان نفسه
-    if (ad.status !== 'active') return { eligible: false, reason: `حالة الإعلان "${ad.status || 'غير معروفة'}" وليست active` };
+    if (!['active', 'approved'].includes(ad.status)) return { eligible: false, reason: `حالة الإعلان "${ad.status || 'غير معروفة'}" وليست active` };
     let now = Date.now();
     if (ad.startTimestamp && ad.startTimestamp > now) return { eligible: false, reason: 'موعد بدء الإعلان لم يحن بعد' };
     if (ad.endTimestamp && ad.endTimestamp <= now) return { eligible: false, reason: 'مدة الإعلان انتهت' };
@@ -3405,11 +3406,14 @@ window.isAdEligibleForCurrentUser = (ad) => window.explainAdEligibility(ad).elig
 
 // يعيد حساب قائمة الإعلانات المؤهلة فعلياً للمستخدم الحالي (تُستدعى عند تغيّر بيانات المستخدم أو الإعلانات)
 window.refreshEligibleAds = () => {
-    window.activeAds = (window.allAdsRaw || []).filter(window.isAdEligibleForCurrentUser);
-    renderSidebarAd();
-    // نعيد رسم الفيد المعروض حالياً حتى لو كان قد اتُبني قبل توفر بيانات الموقع/الاستهداف
-    // (مثال: حساب جديد لسه بيكمل خطوة تحديد الموقع بعد ما الفيد اتعرض أول مرة)
-    if (typeof renderFeed === 'function' && document.getElementById('postsFeed')) { let pf=document.getElementById('postsFeed'); if(pf) pf.dataset.renderedIds=''; renderFeed(); }
+    window.activeAds = (window.allAdsRaw || []).filter(ad => { try { return window.isAdEligibleForCurrentUser(ad); } catch (e) { console.warn('[Ads] eligibility', e); return false; } });
+    const sig = window.activeAds.map(a => a.id).sort().join(',');
+    const changed = sig !== window._adsSig;
+    window._adsSig = sig;
+    // مواضع الإعلان: العمود الأيسر + أعلى المحادثات (الهاتف). نعيد رسمها إذا تغيّرت القائمة أو كانت فارغة
+    try { if (changed || !document.getElementById('sidebarAdSlot')?.innerHTML.trim() || !document.getElementById('mpAdSlot')?.innerHTML.trim()) renderSidebarAd(); } catch (e) { console.warn('[Ads] sidebar', e); }
+    // الفيد: لا نعيد بناءه مع كل تحديث للمستخدمين، فقط عند تغيّر الإعلانات المؤهلة
+    if (changed && typeof renderFeed === 'function' && document.getElementById('postsFeed')) { let pf = document.getElementById('postsFeed'); if (pf) pf.dataset.renderedIds = ''; renderFeed(); }
 };
 
 // أداة تشخيص: تعرض تقرير مرئي (بدون الحاجة لـ Console/DevTools، تشتغل حتى جوه تطبيقات
@@ -3480,13 +3484,11 @@ function createAdHTML(ad) {
     </div>`;
 }
 
-function renderSidebarAd() {
-    const slot = document.getElementById('sidebarAdSlot');
-    if (!slot || !window.activeAds.length) { if(slot) slot.innerHTML = ''; return; }
-    const ad = window.activeAds[Math.floor(Math.random() * window.activeAds.length)];
-    const ownerPic = window.allUsersData[ad.owner]?.profilePic || dA;
-    const ownerName = window.allUsersData[ad.owner]?.displayName || ad.owner || 'معلن';
-    slot.innerHTML = `
+function buildSidebarAdCard(ad) {
+    const u = (window.allUsersData || {})[ad.owner] || {};
+    const ownerPic = u.profilePic || dA;
+    const ownerName = u.displayName || ad.owner || 'معلن';
+    return `
         <div class="sidebar-ad-card">
             <div class="sidebar-ad-label"><i class="fas fa-bullhorn"></i> إعلان ممول</div>
             ${ad.mediaUrl && ad.mediaType === 'image' ? `<img src="${ad.mediaUrl}" class="sidebar-ad-img">` : ''}
@@ -3497,10 +3499,21 @@ function renderSidebarAd() {
                 </div>
                 <div class="sidebar-ad-title">${ad.headline || ''}</div>
                 <div class="sidebar-ad-desc">${(ad.description||'').substring(0,80)}${(ad.description||'').length>80?'...':''}</div>
-                ${ad.destinationUrl ? `<a href="${ad.destinationUrl}" target="_blank" class="sidebar-ad-btn">${ad.cta||'اعرف المزيد'} <i class="fas fa-arrow-left"></i></a>` : ''}
+                ${ad.destinationUrl ? `<a href="${ad.destinationUrl}" target="_blank" rel="noopener" class="sidebar-ad-btn">${ad.cta||'اعرف المزيد'} <i class="fas fa-arrow-left"></i></a>` : ''}
             </div>
         </div>`;
 }
+function renderSidebarAd() {
+    const ads = window.activeAds || [];
+    ['sidebarAdSlot', 'mpAdSlot'].forEach((id, k) => {
+        const slot = document.getElementById(id);
+        if (!slot) return;
+        if (!ads.length) { slot.innerHTML = ''; return; }
+        const ad = ads.length > 1 && k === 1 ? ads[(Math.floor(Math.random() * ads.length) + 1) % ads.length] : ads[Math.floor(Math.random() * ads.length)];
+        slot.innerHTML = buildSidebarAdCard(ad);
+    });
+}
+window.renderSidebarAd = renderSidebarAd;
 
 window.getActiveAdHTML = () => {
     if (!window.activeAds || !window.activeAds.length) return '';
@@ -3714,6 +3727,7 @@ window.fL = function(u, d) {
     
     let sidebarAreaContainer = $('sidebarAreaContainer'); 
     if(sidebarAreaContainer) sidebarAreaContainer.style.display = 'block';
+    setTimeout(() => { try { window.renderSidebarAd && window.renderSidebarAd(); } catch (_) {} }, 0);
     
     let bottomNav = $('bottomNav'); 
     if(bottomNav) bottomNav.style.display = '';
