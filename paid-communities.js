@@ -1,5 +1,7 @@
 import { ref, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
+import { initWalletCore, requestSubscription, loadWallet, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261216-wallet2";
+initWalletCore(db);
 
 /*
  * Paid Communities MVP
@@ -11,24 +13,12 @@ import { db } from "./firebase-config.js";
  */
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? "").replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "'":"&#039;"}[c]));
-const money = (price, currency) => price > 0 ? `${Number(price).toLocaleString('ar-EG')} ${esc(currency || 'USD')}` : 'مجاني';
+const money = (price, currency) => price > 0 ? `${Number(price).toLocaleString('ar-EG')} ${esc(currency || 'EGP')}` : 'مجاني';
 const current = () => window.currentUser;
 const community = (id) => window.allCommunities?.[id] || null;
 const isOwner = (c) => c && c.admin === current();
 const isMember = (c) => !!(c?.members && c.members[current()]);
 const hasPending = (c) => !!(c?.requests && c.requests[current()]);
-
-async function availableWalletBalance(uid, currency) {
-    const snap = await get(ref(db, `wallets/${uid}/ledger`));
-    let confirmed = 0, held = 0;
-    if (snap.exists()) snap.forEach(x => {
-        const v = x.val() || {}, amount = Number(v.amount || 0);
-        if ((v.currency || 'EGP') !== currency) return;
-        if (v.status === 'held') held += amount;
-        else if (['confirmed', 'available', 'paid'].includes(v.status || 'confirmed')) confirmed += v.direction === 'debit' ? -amount : amount;
-    });
-    return confirmed - held;
-}
 
 function injectStyle() {
     if ($('paidCommunitiesStyle')) return;
@@ -71,36 +61,29 @@ window.openPaidJoinModal = (id) => {
     $('paidJoinSubtitle').textContent = c.billingCycle === 'yearly' ? 'اشتراك سنوي' : 'اشتراك شهري';
     $('paidJoinDetails').innerHTML = `<strong><i class="fas fa-wallet"></i> السعر: ${money(Number(c.price || 0), c.currency)}</strong><br>${esc(c.paymentInstructions || 'بعد إرسال الطلب سيراجع صاحب المجتمع بياناتك ويؤكد الاشتراك.')}`;
     $('paidJoinNote').value = '';
+    const price = Number(c.price || 0), cur = c.currency || 'EGP';
+    if (price > 0) loadWallet(current()).then(w => {
+        const b = w.balances[cur]?.available || 0;
+        $('paidJoinDetails').insertAdjacentHTML('beforeend', `<br><span style="color:${b >= price ? '#166534' : '#b91c1c'};font-weight:800">رصيدك المتاح: ${walletFmt(b, cur)}${b >= price ? '' : ' — لا يكفي، أودِع رصيدًا من صفحة المحفظة أولًا'}</span>`);
+    }).catch(() => {});
     $('paidJoinSubmit').onclick = () => window.submitPaidJoinRequest(id);
     $('paidJoinModal').classList.add('show');
 };
 
 window.submitPaidJoinRequest = async (id) => {
     const c = community(id); if (!c || !current()) return;
-    const btn = $('paidJoinSubmit'); const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الإرسال...';
-    let holdLedgerId = '';
+    const btn = $('paidJoinSubmit'); if (btn.disabled) return;
+    const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الإرسال...';
     try {
-        const amount = Number(c.price || 0), currency = c.currency || 'USD', now = Date.now();
-        let balance = 0;
-        if (amount > 0) {
-            balance = await availableWalletBalance(current(), currency);
-            if (balance < amount) return window.dlgAlert?.(`رصيدك المتاح ${money(balance, currency)} وهو أقل من سعر الاشتراك ${money(amount, currency)}.`, 'warning', 'الرصيد غير كافٍ');
-            const hold = push(ref(db, `wallets/${current()}/ledger`)); holdLedgerId = hold.key;
-            await set(hold, { amount, currency, bucket: 'reserved', direction: 'debit', status: 'held', title: `حجز اشتراك ${c.name || 'مجتمع'}`, communityId: id, createdAt: now });
-        }
-        await set(ref(db, `communities/${id}/requests/${current()}`), {
-            type: 'paid_subscription', status: 'pending', paymentStatus: amount > 0 ? 'reserved' : 'free', amount, currency, holdLedgerId, billingCycle: c.billingCycle || 'monthly', note: $('paidJoinNote').value.trim(), createdAt: now
-        });
-        c.requests = c.requests || {};
-        c.requests[current()] = {type:'paid_subscription', status:'pending', paymentStatus:amount > 0 ? 'reserved' : 'free', amount, currency, holdLedgerId, createdAt:now};
+        const r = await requestSubscription({ uid: current(), commId: id, comm: c, note: $('paidJoinNote').value.trim() });
+        c.requests = c.requests || {}; c.requests[current()] = r;
         await push(ref(db, `users/${c.admin}/notifications`), { type:'community_paid_request', from:current(), communityId:id, communityName:c.name || '', timestamp:Date.now(), read:false });
         $('paidJoinModal').classList.remove('show');
-        window.showToast?.('تم حجز المبلغ وإرسال الطلب', 'لن يتحول لصاحب المجتمع إلا بعد قبولك', '');
+        window.showToast?.(r.amount > 0 ? 'تم حجز المبلغ وإرسال الطلب' : 'تم إرسال الطلب', r.amount > 0 ? 'لن يتحول لصاحب المجتمع إلا بعد قبولك' : '', '');
         window.renderCommunitiesList?.();
     } catch (e) {
-        if (holdLedgerId) await remove(ref(db, `wallets/${current()}/ledger/${holdLedgerId}`)).catch(() => {});
         console.error('[PaidCommunities]', e);
-        window.dlgAlert?.('تعذر إرسال الطلب. حاول مرة أخرى.', 'danger', 'خطأ');
+        window.dlgAlert?.(e instanceof WalletError ? e.message : 'تعذر إرسال الطلب. حاول مرة أخرى.', e instanceof WalletError ? 'warning' : 'danger', e?.code === 'insufficient' ? 'الرصيد غير كافٍ' : 'تعذر الإرسال');
     } finally { btn.disabled = false; btn.innerHTML = old; }
 };
 
@@ -126,7 +109,7 @@ function wrapCreateCommunity() {
     window.createCommunity = async () => {
         const name = $('communityNameInput')?.value.trim(), desc = $('communityDescInput')?.value.trim();
         const price = Math.max(0, Number($('communityPriceInput')?.value || 0));
-        const currency = $('communityCurrencyInput')?.value || 'USD';
+        const currency = $('communityCurrencyInput')?.value || 'EGP';
         const billingCycle = $('communityBillingInput')?.value || 'monthly';
         const instructions = $('communityPaymentInstructions')?.value.trim() || '';
         if (!name) return window.dlgAlert?.('الرجاء إدخال اسم المجتمع.', 'warning', 'بيانات ناقصة');

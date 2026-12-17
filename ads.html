@@ -9,6 +9,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 import { getDatabase, ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { initWalletCore, loadWallet, submitFundedAd, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261216-wallet2";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
 const app = initializeApp({
@@ -21,6 +22,7 @@ const app = initializeApp({
     appId: "1:948636671408:web:501b87559ed12ff09a8a75"
 });
 const db = getDatabase(app);
+initWalletCore(db);
 
 const MEDIA_WORKER_URL = 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev';
 
@@ -106,7 +108,7 @@ function renderStep(n) {
         d.classList.toggle('done', i + 1 < n);
     });
     updatePreview();
-    if (n === 5) updateBudgetDisplay();
+    if (n === 5) { updateBudgetDisplay(); refreshWalletBalance(); }
 }
 
 window.nextStep = (n) => {
@@ -248,16 +250,24 @@ function calcTotal() {
     return adData.budgetType === 'daily' ? adData.budget * adData.duration : adData.budget;
 }
 
-window.selectPayment = (method, el) => {
-    adData.paymentMethod = method;
-    document.querySelectorAll('.pay-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-    document.getElementById('payNowBtn').disabled = false;
-};
+let walletEgp = 0;
+async function refreshWalletBalance() {
+    const line = document.getElementById('walletBalanceLine'), btn = document.getElementById('payNowBtn'), short = document.getElementById('walletShortage');
+    try {
+        const w = await loadWallet(savedUser);
+        walletEgp = w.balances.EGP?.available || 0;
+        const total = calcTotal();
+        line.innerText = `${walletFmt(walletEgp, 'EGP')} — تكلفة الحملة ${walletFmt(total, 'EGP')}`;
+        const enough = walletEgp + 0.004 >= total;
+        short.style.display = enough ? 'none' : 'block';
+        btn.disabled = !enough;
+    } catch (e) { line.innerText = 'تعذر تحميل الرصيد'; btn.disabled = true; }
+}
+window.refreshWalletBalance = refreshWalletBalance;
 
 window.submitAd = async () => {
-    if (!adData.paymentMethod) return showMsg('اختر طريقة الدفع', 'error');
     const btn = document.getElementById('payNowBtn');
+    if (btn.disabled) return;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري المعالجة...';
     btn.disabled = true;
     try {
@@ -266,14 +276,14 @@ window.submitAd = async () => {
         adData.createdAt = Date.now();
         adData.startTimestamp = adData.startDate ? new Date(adData.startDate).setHours(0, 0, 0, 0) : Date.now();
         adData.endTimestamp = adData.startTimestamp + (adData.duration || 1) * 86400000;
-        const newRef = push(ref(db, 'ads'));
-        await set(newRef, { ...adData, id: newRef.key });
+        await submitFundedAd({ ...adData });      // يحجز الميزانية وينشئ الإعلان في عملية واحدة
         document.getElementById('step5').style.display = 'none';
         document.getElementById('successPanel').style.display = 'flex';
     } catch (err) {
-        btn.innerHTML = 'ادفع الآن';
-        btn.disabled = false;
-        showMsg('حدث خطأ، يرجى المحاولة مجدداً.', 'error');
+        console.error(err);
+        btn.innerHTML = '<i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة';
+        showMsg(err instanceof WalletError ? err.message : 'حدث خطأ، يرجى المحاولة مجدداً.', 'error');
+        refreshWalletBalance();
     }
 };
 
@@ -611,31 +621,20 @@ body{font-family:Cairo,sans-serif;background:#f1f5f9;color:#0f172a;min-height:10
 </div>
 
 <div class="card">
-    <h3><i class="fas fa-credit-card"></i> طريقة الدفع</h3>
-    <div class="pay-card" onclick="window.selectPayment('vodafone',this)">
-        <i class="fas fa-mobile-alt" style="color:#e00;"></i>
-        <div><div class="pay-title">فودافون كاش</div><div class="pay-sub">ادفع عبر فودافون كاش على الرقم: 010XXXXXXXX</div></div>
+    <h3><i class="fas fa-wallet"></i> الدفع من رصيد المحفظة</h3>
+    <div class="pay-card selected" style="cursor:default">
+        <i class="fas fa-wallet" style="color:#2563eb;"></i>
+        <div style="flex:1"><div class="pay-title">رصيدك المتاح</div><div class="pay-sub" id="walletBalanceLine">جارٍ التحميل...</div></div>
     </div>
-    <div class="pay-card" onclick="window.selectPayment('instapay',this)">
-        <i class="fas fa-university" style="color:#2563eb;"></i>
-        <div><div class="pay-title">InstaPay</div><div class="pay-sub">تحويل بنكي فوري عبر InstaPay</div></div>
+    <div id="walletShortage" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;font-size:13px;color:#991b1b;line-height:1.8;margin-bottom:10px">
+        <i class="fas fa-triangle-exclamation"></i> رصيدك لا يكفي لهذه الحملة. <a href="index.html#/wallet" style="color:#1d4ed8;font-weight:800">أودِع رصيدًا من صفحة المحفظة</a> ثم عد لإكمال الإعلان (بياناتك هنا لن تُحفظ، فأكمل في نفس الصفحة إن أمكن).
     </div>
-    <div class="pay-card" onclick="window.selectPayment('card',this)">
-        <i class="fas fa-credit-card" style="color:#7c3aed;"></i>
-        <div><div class="pay-title">بطاقة بنكية</div><div class="pay-sub">Visa / Mastercard / Meeza</div></div>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px;font-size:13px;color:#1e3a8a;line-height:1.8;">
+        <i class="fas fa-info-circle" style="color:#2563eb;"></i>
+        <strong>كيف تُحتسب الميزانية؟</strong> عند الإرسال تُحجز ميزانية الحملة كاملة من رصيدك. بعد موافقة الإدارة (خلال 24 ساعة) تُثبَّت، ويُحتسب الإنفاق يوميًا. إذا رُفض الإعلان تُعاد الميزانية كاملة، وإذا أوقفته أو انتهى يُعاد لك المتبقي تلقائيًا إلى رصيد الإيداع.
     </div>
-    <div class="pay-card" onclick="window.selectPayment('cash',this)">
-        <i class="fas fa-money-bill-wave" style="color:#10b981;"></i>
-        <div><div class="pay-title">كاش عند المراجعة</div><div class="pay-sub">سيتم التواصل معك لتأكيد الدفع</div></div>
-    </div>
-
-    <div style="background:#fffbeb;border:1px solid #fbbf24;border-radius:10px;padding:14px;margin-top:12px;font-size:13px;color:#92400e;line-height:1.7;">
-        <i class="fas fa-info-circle" style="color:#f59e0b;"></i>
-        <strong>ملاحظة:</strong> بعد الضغط على "ادفع الآن"، سيتم مراجعة إعلانك خلال 24 ساعة. يرجى إرسال إيصال الدفع على واتساب أو عبر الرسائل.
-    </div>
-
     <button class="pay-btn" id="payNowBtn" disabled onclick="window.submitAd()">
-        <i class="fas fa-lock"></i> ادفع الآن وأرسل للمراجعة
+        <i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة
     </button>
 </div>
 
@@ -646,11 +645,8 @@ body{font-family:Cairo,sans-serif;background:#f1f5f9;color:#0f172a;min-height:10
 <div id="successPanel" style="display:none;flex-direction:column;align-items:center;justify-content:center;min-height:400px;text-align:center;padding:40px;background:#fff;border-radius:16px;border:1px solid #e2e8f0;">
     <div class="success-icon"><i class="fas fa-check"></i></div>
     <h2 style="font-size:22px;font-weight:900;margin-bottom:10px;color:#0f172a;">تم استلام إعلانك بنجاح! 🎉</h2>
-    <p style="color:#64748b;font-size:14px;max-width:400px;line-height:1.8;">سيقوم فريقنا بمراجعة إعلانك خلال <strong>24 ساعة</strong> وسيتم تفعيله فور التأكيد وإتمام عملية الدفع.</p>
-    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:20px 0;font-size:13px;color:#166534;max-width:400px;">
-        <i class="fas fa-whatsapp" style="font-size:18px;color:#25d366;"></i>
-        <strong>أرسل إيصال الدفع</strong> عبر واتساب أو رسالة مباشرة لإدارة مجتمعنا لتسريع المراجعة.
-    </div>
+    <p style="color:#64748b;font-size:14px;max-width:400px;line-height:1.8;">سيقوم فريقنا بمراجعة إعلانك خلال <strong>24 ساعة</strong> وسيتم تفعيله فور الموافقة. تم حجز ميزانية الحملة من محفظتك وتُعاد كاملة إذا رُفض الإعلان.</p>
+    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:20px 0;font-size:13px;color:#166534;max-width:400px;"><i class="fas fa-wallet" style="font-size:18px;"></i> <strong>تابع حملتك</strong> من صفحة المحفظة ← «حملاتي الإعلانية».</div>
     <a href="index.html" class="btn-next" style="text-decoration:none;max-width:300px;">
         <i class="fas fa-home"></i> العودة للرئيسية
     </a>

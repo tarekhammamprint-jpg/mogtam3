@@ -1,5 +1,7 @@
 import { ref, get, set, update, push, remove, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
+import { initWalletCore, approveSubscription, rejectSubscription, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261216-wallet2";
+initWalletCore(db);
 
 const $ = (id) => document.getElementById(id);
 const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
@@ -97,52 +99,32 @@ window.manageCommunityRequests = (commId) => {
     $('communityFeedArea').innerHTML = h;
 };
 
+const _commBusy = new Set();
 window.approveCommRequest = async (commId, uid) => {
+    const k = `a_${commId}_${uid}`; if (_commBusy.has(k)) return; _commBusy.add(k);
     try {
-        const comm = window.allCommunities[commId] || {}, reqSnap = await get(ref(db, `communities/${commId}/requests/${uid}`));
-        if (!reqSnap.exists()) return;
-        const req = reqSnap.val() || {}, amount = Number(req.amount || 0), now = Date.now(), updates = {};
-        updates[`communities/${commId}/members/${uid}`] = true;
-        updates[`communities/${commId}/requests/${uid}`] = null;
-        updates[`communitySubscriptionHistory/${commId}/${uid}`] = {...req, status:'approved', approvedBy:window.currentUser, approvedAt:now};
-        if (amount > 0) {
-            const ownerLedger = push(ref(db, `wallets/${comm.admin}/ledger`));
-            if (req.holdLedgerId) {
-                updates[`wallets/${uid}/ledger/${req.holdLedgerId}/status`] = 'confirmed';
-                updates[`wallets/${uid}/ledger/${req.holdLedgerId}/paymentStatus`] = 'paid';
-            } else {
-                const memberDebit = push(ref(db, `wallets/${uid}/ledger`));
-                updates[`wallets/${uid}/ledger/${memberDebit.key}`] = {amount, currency:req.currency||'EGP', bucket:'reserved', direction:'debit', status:'confirmed', title:`اشتراك مجتمع ${comm.name||''}`, communityId:commId, createdAt:now};
-            }
-            updates[`wallets/${comm.admin}/ledger/${ownerLedger.key}`] = {amount, currency:req.currency||'EGP', bucket:'earnings', direction:'credit', status:'confirmed', title:`اشتراك مجتمع ${comm.name||''}`, communityId:commId, memberId:uid, createdAt:now};
-            updates[`communitySubscriptionHistory/${commId}/${uid}/paymentStatus`] = 'paid';
-        }
-        await update(ref(db), updates);
+        const comm = window.allCommunities[commId] || {};
+        const r = await approveSubscription({ commId, memberId: uid, comm, actor: window.currentUser });
         comm.members = comm.members || {}; comm.members[uid] = true; if (comm.requests) delete comm.requests[uid];
         await notifyCommunityUser(uid, {type:'community_approved', from:window.currentUser, communityId:commId, communityName:comm.name || ''});
-        window.dlgAlert?.(amount > 0 ? 'تم قبول العضو وتحويل قيمة الاشتراك إلى أرباحك.' : 'تم قبول العضو بنجاح.', 'success', 'تمت الموافقة');
+        window.dlgAlert?.(r.amount > 0 ? `تم قبول العضو وإضافة ${walletFmt(r.amount, r.currency)} إلى أرباحك.` : 'تم قبول العضو بنجاح.', 'success', 'تمت الموافقة');
         window.manageCommunityRequests(commId);
-    } catch (e) { console.error(e); window.dlgAlert?.('تعذر تنفيذ الموافقة ولم يتم تغيير الأرصدة.', 'danger', 'خطأ في التحويل'); }
+    } catch (e) {
+        console.error(e);
+        window.dlgAlert?.(e instanceof WalletError ? e.message : 'تعذر تنفيذ الموافقة ولم يتم تغيير الأرصدة.', 'danger', 'خطأ في التحويل');
+    } finally { _commBusy.delete(k); }
 };
 window.rejectCommRequest = async (commId, uid) => {
+    const k = `r_${commId}_${uid}`; if (_commBusy.has(k)) return; _commBusy.add(k);
     try {
-        const comm = window.allCommunities[commId] || {}, reqSnap = await get(ref(db, `communities/${commId}/requests/${uid}`));
-        if (!reqSnap.exists()) return;
-        const req = reqSnap.val() || {}, amount = Number(req.amount || 0), now = Date.now(), updates = {};
-        updates[`communities/${commId}/requests/${uid}`] = null;
-        updates[`communitySubscriptionHistory/${commId}/${uid}`] = {...req, status:'rejected', rejectedBy:window.currentUser, rejectedAt:now};
-        if (req.holdLedgerId && amount > 0) {
-            const refund = push(ref(db, `wallets/${uid}/ledger`));
-            updates[`wallets/${uid}/ledger/${req.holdLedgerId}/status`] = 'reversed';
-            updates[`wallets/${uid}/ledger/${refund.key}`] = {amount, currency:req.currency||'EGP', bucket:'earnings', direction:'credit', status:'confirmed', title:`استرداد اشتراك مجتمع ${comm.name||''}`, communityId:commId, createdAt:now};
-            updates[`communitySubscriptionHistory/${commId}/${uid}/paymentStatus`] = 'refunded';
-        }
-        await update(ref(db), updates);
+        const comm = window.allCommunities[commId] || {};
+        const r = await rejectSubscription({ commId, memberId: uid, comm, actor: window.currentUser });
         if (comm.requests) delete comm.requests[uid];
-        await notifyCommunityUser(uid, {type:'system', from:window.currentUser, text:'تم رفض طلب الاشتراك وإعادة المبلغ المحجوز إلى رصيدك.', timestamp:now, read:false});
-        window.dlgAlert?.(amount > 0 ? 'تم رفض الطلب وإعادة المبلغ للعضو.' : 'تم رفض الطلب.', 'success', 'تم الرفض');
+        await notifyCommunityUser(uid, {type:'system', from:window.currentUser, text: r.amount > 0 ? 'تم رفض طلب الاشتراك وإعادة المبلغ المحجوز إلى رصيدك.' : 'تم رفض طلب الانضمام.', timestamp:Date.now(), read:false});
+        window.dlgAlert?.(r.amount > 0 ? 'تم رفض الطلب وإعادة المبلغ للعضو.' : 'تم رفض الطلب.', 'success', 'تم الرفض');
         window.manageCommunityRequests(commId);
-    } catch (e) { console.error(e); window.dlgAlert?.('تعذر رفض الطلب.', 'danger', 'خطأ'); }
+    } catch (e) { console.error(e); window.dlgAlert?.(e instanceof WalletError ? e.message : 'تعذر رفض الطلب.', 'danger', 'خطأ'); }
+    finally { _commBusy.delete(k); }
 };
 
 // startCommunityCall مُعرَّفة في video-call.js

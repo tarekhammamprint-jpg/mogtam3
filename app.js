@@ -1,7 +1,7 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
 import "./auth.js?v=20260728f";
-import "./communities.js?v=20260926-notifications";
+import "./communities.js?v=20261216-wallet2";
 import "./chat.js?v=20260728f";
 import "./video-call.js?v=20260728f";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
