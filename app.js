@@ -3508,12 +3508,7 @@ function renderSidebarAd() {
     ['sidebarAdSlot', 'mpAdSlot'].forEach((id, k) => {
         const slot = document.getElementById(id);
         if (!slot) return;
-        if (!ads.length) {
-            const adm = window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser);
-            const raw = (window.allAdsRaw || []).length;
-            slot.innerHTML = (adm && k === 0) ? `<div onclick="window.debugMyAds && window.debugMyAds()" style="cursor:pointer;border:1.5px dashed #c7d2fe;background:#f5f3ff;color:#6d28d9;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.7;"><i class="fas fa-bullhorn"></i> <b>لا يوجد إعلان مؤهل لحسابك الآن</b><br>${raw ? `يوجد ${raw} إعلان نشط لكن الاستهداف لا يطابقك.` : 'لا يوجد إعلان بحالة active ضمن مدته.'} اضغط لمعرفة السبب. <span style="opacity:.7">(تظهر لك أنت فقط كمدير)</span></div>` : '';
-            return;
-        }
+        if (!ads.length) { slot.innerHTML = ''; return; }
         const ad = ads.length > 1 && k === 1 ? ads[(Math.floor(Math.random() * ads.length) + 1) % ads.length] : ads[Math.floor(Math.random() * ads.length)];
         slot.innerHTML = buildSidebarAdCard(ad);
     });
