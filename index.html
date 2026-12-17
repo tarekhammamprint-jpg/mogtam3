@@ -155,7 +155,7 @@ body.dark-mode .ff-btn {
 
 /* تعويض ارتفاع الـ navbar + الشريط */
 /* الـNavbar ثابت وخارج تدفق الصفحة؛ الشريط نفسه داخل التدفق ويحجز ارتفاعه */
-body { padding-top: 70px !important; }
+body { padding-top: var(--nav-h, 60px) !important; }
 
 @media (max-width: 600px) {
     #feedFilterSticky { gap: 6px; padding: 6px 10px; }

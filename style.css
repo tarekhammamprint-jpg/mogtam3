@@ -2076,3 +2076,65 @@ img[style*="border-radius: 50%"]{
 }
 /* بطاقات القنوات (الأفقية) */
 .channel-card img{aspect-ratio:1/1;object-fit:cover;border-radius:50%}
+
+/* ═══════════════════════════════════════════════════════════
+   إصلاح النافبار العلوي (نهائي — يأتي آخر الملف عمداً)
+   - أزرار وأيقونات واضحة على الخلفية البيضاء (كانت بيضاء على أبيض)
+   - ارتفاع مناسب 60px بدل 76px + تقليل الهوامش الجانبية
+   ═══════════════════════════════════════════════════════════ */
+:root{--nav-h:60px}
+.navbar{
+  height:var(--nav-h)!important;
+  background:#ffffff!important;
+  border-bottom:1px solid #e2e8f0!important;
+  box-shadow:0 1px 6px rgba(15,23,42,.06)!important;
+  padding-inline:clamp(12px,3vw,40px)!important;
+}
+body{padding-top:var(--nav-h)!important}
+.nav-brand{font-size:24px!important;letter-spacing:0!important}
+.nav-brand:before{color:#6d4aff!important;font-size:20px!important;margin-left:7px!important;-webkit-text-fill-color:#6d4aff!important}
+.nav-actions{gap:8px!important}
+.nav-btn{
+  width:40px!important;height:40px!important;font-size:16px!important;
+  background:#f1f5f9!important;color:#334155!important;
+}
+.nav-btn em,.nav-btn i{color:inherit}
+.nav-btn:hover{background:#eef2ff!important;color:#6366f1!important;transform:translateY(-1px)!important}
+#adminBtn{background:linear-gradient(135deg,var(--violet,#7c3aed),var(--accent,#6366f1))!important;color:#fff!important}
+.nav-user{background:#f1f5f9!important;color:#334155!important;padding:3px 10px 3px 3px!important}
+.nav-user:hover{background:#eef2ff!important}
+.nav-user .avatar-small{width:34px!important;height:34px!important}
+.text-name{color:#1e293b!important;font-size:14px!important}
+.search-container{margin:0 14px!important}
+.search-bar{width:40px!important;height:40px!important;background:#f1f5f9!important;color:#1e293b!important;font-size:14px!important}
+.search-bar:focus,.search-bar:not(:placeholder-shown){
+  width:300px!important;background:#fff!important;color:#1e293b!important;
+  border-color:#6366f1!important;box-shadow:0 0 0 4px rgba(99,102,241,.12)!important;
+}
+.search-icon{color:#64748b!important}
+/* المساحة بين النافبار وترويسة المجلة (كانت 108px) */
+.live-magazine-masthead{margin-top:22px!important}
+
+/* الوضع الداكن */
+body.dark-mode .navbar{background:#0f1117!important;border-bottom-color:#2a2d3e!important;box-shadow:0 1px 6px rgba(0,0,0,.4)!important}
+body.dark-mode .nav-btn,body.dark-mode .nav-user{background:rgba(255,255,255,.08)!important;color:#e2e8f0!important}
+body.dark-mode .nav-btn:hover,body.dark-mode .nav-user:hover{background:rgba(129,140,248,.2)!important;color:#a5b4fc!important}
+body.dark-mode .text-name{color:#e2e8f0!important}
+body.dark-mode .search-bar{background:rgba(255,255,255,.08)!important;color:#e2e8f0!important}
+body.dark-mode .search-bar:focus,body.dark-mode .search-bar:not(:placeholder-shown){background:#1a1d2b!important;color:#e2e8f0!important}
+body.dark-mode .search-icon{color:#94a3b8!important}
+
+@media(max-width:768px){
+  :root{--nav-h:56px}
+  .navbar{padding-inline:12px!important}
+  .nav-brand{font-size:21px!important}
+  .nav-btn{width:38px!important;height:38px!important}
+  .search-container{margin:0!important}
+  .search-bar{width:38px!important;height:38px!important}
+  .search-bar:focus,.search-bar:not(:placeholder-shown){width:100%!important}
+  .main-container{margin-top:16px!important}
+  .sidebar{top:var(--nav-h)!important;height:calc(100vh - var(--nav-h) - 65px)!important}
+  .search-results-dropdown{top:var(--nav-h)!important}
+  .dropdown-menu{top:calc(var(--nav-h) + 8px)!important}
+  .live-magazine-masthead{margin-top:14px!important}
+}
