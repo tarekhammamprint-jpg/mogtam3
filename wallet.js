@@ -330,11 +330,17 @@ async function adminAds() {
   if (snap.exists()) snap.forEach(x => { all.push({ id: x.key, ...x.val() }); });
   all.sort((a, b) => (a.status === 'pending_review' ? -1 : 0) - (b.status === 'pending_review' ? -1 : 0) || (b.createdAt || 0) - (a.createdAt || 0));
   const shown = all.slice(0, 40);
-  return { count: all.filter(x => x.status === 'pending_review').length, html: shown.length ? shown.map(x => card(`
+  const now = Date.now();
+  const live = all.filter(x => ['active', 'approved'].includes(x.status) && (!x.startTimestamp || x.startTimestamp <= now) && (!x.endTimestamp || x.endTimestamp > now));
+  const eligible = live.filter(x => { try { return window.isAdEligibleForCurrentUser?.(x); } catch (_) { return false; } });
+  const why = x => { try { const r = window.explainAdEligibility?.(x); return r ? (r.eligible ? '<span style="color:#15803d">✓ يظهر لحسابك الآن</span>' : `<span style="color:#b91c1c">✗ لا يظهر لحسابك: ${esc(r.reason)}</span>`) : ''; } catch (_) { return ''; } };
+  const summary = `<div class="wallet-info" style="margin-bottom:12px"><b>ملخص العرض:</b> ${all.length} إعلان في القاعدة · ${live.length} نشط داخل مدته · ${eligible.length} منها مؤهل للظهور لحسابك. الإعلان لا يظهر إلا إذا كانت حالته active (أو approved) وداخل مدته ويطابق الاستهداف (الموقع/الاهتمامات/العمر/الجنس).</div>`;
+  return { count: all.filter(x => x.status === 'pending_review').length, html: summary + (shown.length ? shown.map(x => card(`
     <div style="display:flex;justify-content:space-between;gap:10px"><div><strong>${esc(x.adName || x.headline || 'إعلان')}</strong><div style="font-size:12px;color:#64748b;margin-top:5px">المعلن: @${esc(x.owner)} · ${new Date(x.createdAt || Date.now()).toLocaleString('ar-EG')}</div></div><strong style="color:#7c3aed">${fmt(x.totalBudget || 0)}</strong></div>
     <div class="wadm-grid"><span>العنوان: ${esc(x.headline || '—')}</span><span>المدة: ${esc(x.duration || '—')} يوم</span><span>التمويل: ${x.fundingHoldId ? `<span class="wallet-status ${x.fundingStatus}">${statusLabel(x.fundingStatus)}</span>` : 'غير ممول من المحفظة'}</span><span>الحالة: <span class="wallet-status ${x.status}">${statusLabel(x.status)}</span></span></div>
     <div style="font-size:12px;margin-top:9px;color:#334155">${esc((x.description || '').slice(0, 160))}</div>
-    ${x.status === 'pending_review' ? `<div class="wadm-actions"><button class="wallet-submit green" onclick="window.adminApproveAd('${esc(x.id)}')"><i class="fas fa-check"></i> موافقة وتفعيل</button><button class="wallet-close" onclick="window.adminRejectAd('${esc(x.id)}')"><i class="fas fa-times"></i> رفض واسترداد</button></div>` : ''}`)).join('') : '<div class="wallet-empty">لا توجد إعلانات.</div>' };
+    <div style="font-size:12px;margin-top:9px">${why(x)}${x.endTimestamp ? ` · ينتهي ${new Date(x.endTimestamp).toLocaleDateString('ar-EG')}` : ''}</div>
+    ${x.status === 'pending_review' ? `<div class="wadm-actions"><button class="wallet-submit green" onclick="window.adminApproveAd('${esc(x.id)}')"><i class="fas fa-check"></i> موافقة وتفعيل</button><button class="wallet-close" onclick="window.adminRejectAd('${esc(x.id)}')"><i class="fas fa-times"></i> رفض واسترداد</button></div>` : ''}`)).join('') : '<div class="wallet-empty">لا توجد إعلانات.</div>') };
 }
 
 window.renderWalletAdminPage = async () => {
