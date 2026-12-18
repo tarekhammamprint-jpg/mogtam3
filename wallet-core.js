@@ -52,7 +52,11 @@ export function guessKind(x) {
   if (x.depositRequestId) return 'deposit';
   if (x.withdrawalId) return 'withdrawal';
   if (x.adId) return x.direction === 'debit' ? 'ad_funding' : 'ad_refund';
-  if (x.communityId) return x.direction === 'debit' ? 'subscription' : (x.memberId ? 'subscription_income' : 'refund');
+  if (x.communityId) {
+    if (x.direction === 'debit') return 'subscription';
+    // دخل اشتراك: قيود قديمة قد تفتقد memberId، فنعتمد أيضًا على gross/fee أو عنوان «اشتراك عضو…»
+    return (x.memberId || x.gross !== undefined || String(x.title || '').startsWith('اشتراك عضو')) ? 'subscription_income' : 'refund';
+  }
   if (x.direction !== 'debit' && x.bucket === 'ads') return 'deposit';
   return 'other';
 }
@@ -74,9 +78,12 @@ export function normalize(ledger = [], withdrawals = []) {
         String(x.title || '').startsWith('استرداد اشتراك') &&
         reversedDebits.some(d => d.communityId === x.communityId && (d.currency || 'EGP') === currency && r2(d.amount) === amount)) continue;
 
-    const bucket = (x.bucket === 'ads' || x.bucket === 'main') ? 'main' : 'earnings';
+    const kind = guessKind({ ...x, direction });
+    // أرباح اشتراكات المجتمعات تذهب دائمًا إلى «الأرباح» القابلة للسحب، حتى لو سُجّل القيد القديم بـ bucket=ads/main.
+    const bucket = (kind === 'subscription_income' && direction === 'credit') ? 'earnings'
+      : (x.bucket === 'ads' || x.bucket === 'main') ? 'main' : 'earnings';
     const state = x.status === 'held' ? 'held' : (x.status === undefined || CONFIRMED.has(x.status)) ? 'confirmed' : 'pending';
-    out.push({ ...x, amount, currency, direction, bucket, state, kind: guessKind({ ...x, direction }) });
+    out.push({ ...x, amount, currency, direction, bucket, state, kind });
   }
 
   // طلبات سحب قديمة لم تكن تخصم من الرصيد: نحاكي خصمها هنا حتى لا يُسحب نفس الرصيد مرتين.

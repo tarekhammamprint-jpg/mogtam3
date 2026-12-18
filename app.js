@@ -1,7 +1,7 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
 import "./auth.js?v=20260728f";
-import "./communities.js?v=20261218-cpro1";
+import "./communities.js?v=20261218-wallet3";
 import "./chat.js?v=20260728f";
 import "./video-call.js?v=20260728f";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
@@ -1622,12 +1622,15 @@ function renderFeed() {
         }
     }
 
+    let adShown = 0;
     sliced.forEach((v, i) => {
         h += createPostHTML(v.p, 'feed', v.it, false);
         if (window.currentUser && (i + 1) % 4 === 0 && sg.length > 0) h += createSuggestedFriendsWidget();
         if (window.currentUser && i > 0 && i % 5 === 0) h += window.generateReelsWidgetHTML();
-        if (window.activeAds && window.activeAds.length > 0 && ((i + 1) === 3 || ((i + 1) > 3 && (i - 2) % 6 === 0))) h += window.getActiveAdHTML();
+        if (window.activeAds && window.activeAds.length > 0 && ((i + 1) === 3 || ((i + 1) > 3 && (i - 2) % 6 === 0))) h += window.getActiveAdHTML(adShown++);
     });
+    // خلاصة قصيرة (أقل من 3 منشورات): نعرض إعلاناً بعد آخر منشور بدل ألا يظهر أي إعلان
+    if (window.activeAds && window.activeAds.length > 0 && adShown === 0 && sliced.length > 0) h += window.getActiveAdHTML(0);
 
     if (pf) {
         pf.innerHTML = h || '<p style="text-align:center;color:#666;padding:20px;">المنشورات تظهر هنا.</p>';
@@ -3500,12 +3503,13 @@ function createAdHTML(ad) {
     </div>`;
 }
 
-function buildSidebarAdCard(ad) {
+function buildSidebarAdCard(ad, closable = false) {
     const u = (window.allUsersData || {})[ad.owner] || {};
     const ownerPic = u.profilePic || dA;
     const ownerName = u.displayName || ad.owner || 'معلن';
     return `
-        <div class="sidebar-ad-card">
+        <div class="sidebar-ad-card" style="position:relative;">
+            ${closable ? `<button type="button" class="ad-close-x" title="إخفاء الإعلان" aria-label="إخفاء الإعلان" onclick="event.stopPropagation();window.hideMessagesAd('${ad.id}')"><i class="fas fa-times"></i></button>` : ''}
             <div class="sidebar-ad-label"><i class="fas fa-bullhorn"></i> إعلان ممول</div>
             ${ad.mediaUrl && ad.mediaType === 'image' ? `<img src="${ad.mediaUrl}" class="sidebar-ad-img">` : ''}
             <div class="sidebar-ad-body">
@@ -3524,17 +3528,28 @@ function renderSidebarAd() {
     ['sidebarAdSlot', 'mpAdSlot'].forEach((id, k) => {
         const slot = document.getElementById(id);
         if (!slot) return;
-        if (!ads.length) { slot.innerHTML = ''; return; }
-        const ad = ads.length > 1 && k === 1 ? ads[(Math.floor(Math.random() * ads.length) + 1) % ads.length] : ads[Math.floor(Math.random() * ads.length)];
-        slot.innerHTML = buildSidebarAdCard(ad);
+        // إعلان الرسائل فقط يمكن إخفاؤه (يُحفظ الإخفاء لكل إعلان على هذا الجهاز)
+        let pool = ads;
+        if (id === 'mpAdSlot') { const hid = hiddenMessagesAds(); pool = window._mpAdsOff ? [] : ads.filter(a => !hid.includes(a.id)); }
+        if (!pool.length) { slot.innerHTML = ''; return; }
+        const ad = pool.length > 1 && k === 1 ? pool[(Math.floor(Math.random() * pool.length) + 1) % pool.length] : pool[Math.floor(Math.random() * pool.length)];
+        slot.innerHTML = buildSidebarAdCard(ad, id === 'mpAdSlot');
     });
 }
 window.renderSidebarAd = renderSidebarAd;
+function hiddenMessagesAds() { try { return JSON.parse(localStorage.getItem('hiddenMsgAds') || '[]'); } catch (e) { return []; } }
+window.hideMessagesAd = (id) => {
+    try { const a = hiddenMessagesAds(); if (!a.includes(id)) a.push(id); localStorage.setItem('hiddenMsgAds', JSON.stringify(a.slice(-200))); } catch (e) { }
+    window._mpAdsOff = true;                 // يبقى الموضع فارغاً في هذه الجلسة
+    const slot = document.getElementById('mpAdSlot'); if (slot) slot.innerHTML = '';
+};
 
-window.getActiveAdHTML = () => {
-    if (!window.activeAds || !window.activeAds.length) return '';
-    const ad = window.activeAds[Math.floor(Math.random() * window.activeAds.length)];
-    return createAdHTML(ad);
+window.getActiveAdHTML = (k = 0) => {
+    const ads = window.activeAds;
+    if (!ads || !ads.length) return '';
+    // تدوير الإعلانات داخل الخلاصة: نقطة بداية عشوائية لكل جلسة ثم إعلان مختلف لكل موضع
+    if (window._adBase === undefined) window._adBase = Math.floor(Math.random() * ads.length);
+    return createAdHTML(ads[(window._adBase + k) % ads.length]);
 };
 
 // ── حقن عناصر رفع المتعدد وشريط التحميل في صندوق النشر ──

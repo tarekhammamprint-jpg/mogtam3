@@ -1,7 +1,7 @@
 import { ref, onValue, get, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
-import * as WC from "./wallet-core.js?v=20261216-wallet2";
-import { fmt, r2, guessKind, WalletError, CONFIG } from "./wallet-core.js?v=20261216-wallet2";
+import * as WC from "./wallet-core.js?v=20261218-wallet3";
+import { fmt, r2, guessKind, WalletError, CONFIG } from "./wallet-core.js?v=20261218-wallet3";
 
 WC.initWalletCore(db);
 

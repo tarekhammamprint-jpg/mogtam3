@@ -1,6 +1,6 @@
 import { ref, get, set, update, push, remove, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
-import { initWalletCore, approveSubscription, rejectSubscription, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261216-wallet2";
+import { initWalletCore, approveSubscription, rejectSubscription, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261218-wallet3";
 initWalletCore(db);
 
 const $ = (id) => document.getElementById(id);
