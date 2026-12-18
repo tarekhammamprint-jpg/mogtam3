@@ -256,8 +256,9 @@ async function refreshWalletBalance() {
     try {
         const w = await loadWallet(savedUser);
         walletEgp = w.balances.EGP?.available || 0;
+        const earnEgp = w.balances.EGP?.withdrawable || 0;
         const total = calcTotal();
-        line.innerText = `${walletFmt(walletEgp, 'EGP')} — تكلفة الحملة ${walletFmt(total, 'EGP')}`;
+        line.innerText = `${walletFmt(walletEgp, 'EGP')}${earnEgp > 0 ? ' (منها أرباح مجتمعاتك ' + walletFmt(earnEgp, 'EGP') + ')' : ''} — تكلفة الحملة ${walletFmt(total, 'EGP')}`;
         const enough = walletEgp + 0.004 >= total;
         short.style.display = enough ? 'none' : 'block';
         btn.disabled = !enough;
@@ -624,10 +625,10 @@ body{font-family:Cairo,sans-serif;background:#f1f5f9;color:#0f172a;min-height:10
     <h3><i class="fas fa-wallet"></i> الدفع من رصيد المحفظة</h3>
     <div class="pay-card selected" style="cursor:default">
         <i class="fas fa-wallet" style="color:#2563eb;"></i>
-        <div style="flex:1"><div class="pay-title">رصيدك المتاح</div><div class="pay-sub" id="walletBalanceLine">جارٍ التحميل...</div></div>
+        <div style="flex:1"><div class="pay-title">رصيدك المتاح (إيداع + أرباح مجتمعاتك)</div><div class="pay-sub" id="walletBalanceLine">جارٍ التحميل...</div></div>
     </div>
     <div id="walletShortage" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;font-size:13px;color:#991b1b;line-height:1.8;margin-bottom:10px">
-        <i class="fas fa-triangle-exclamation"></i> رصيدك لا يكفي لهذه الحملة. <a href="index.html#/wallet" style="color:#1d4ed8;font-weight:800">أودِع رصيدًا من صفحة المحفظة</a> ثم عد لإكمال الإعلان (بياناتك هنا لن تُحفظ، فأكمل في نفس الصفحة إن أمكن).
+        <i class="fas fa-triangle-exclamation"></i> رصيدك لا يكفي لهذه الحملة. <a href="index.html#/wallet" style="color:#1d4ed8;font-weight:800">أودِع رصيدًا من صفحة المحفظة</a> (أرباحك من المجتمعات تُحتسب تلقائيًا ضمن الرصيد) ثم عد لإكمال الإعلان (بياناتك هنا لن تُحفظ، فأكمل في نفس الصفحة إن أمكن).
     </div>
     <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px;font-size:13px;color:#1e3a8a;line-height:1.8;">
         <i class="fas fa-info-circle" style="color:#2563eb;"></i>

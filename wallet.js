@@ -35,6 +35,7 @@ function styles() {
   .wallet-balance small{display:block;opacity:.8;font-size:11px;margin-bottom:5px}.wallet-balance strong{font-size:18px;display:block}
   .wallet-balance em{display:block;font-style:normal;font-size:10px;opacity:.7;margin-top:4px;line-height:1.5}
   .wallet-balance.primary{background:rgba(255,255,255,.24)}
+  .wallet-income-line{margin-top:12px;background:rgba(255,255,255,.16);border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.8}
   .wallet-alert{margin-top:12px;background:rgba(254,226,226,.95);color:#991b1b;border-radius:10px;padding:9px 12px;font-size:12px}
   .wallet-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px}
   .wallet-card{background:#fff;border:1px solid #e2e8f0;border-radius:17px;padding:17px;box-shadow:0 3px 12px rgba(15,23,42,.03)}
@@ -140,12 +141,18 @@ function render() {
   $('walletPending').textContent = fmt(r2(b.held + pendingDeposits), cur);
   $('walletPendingNote').textContent = (b.held || pendingDeposits)
     ? `${b.held ? 'محجوز ' + fmt(b.held, cur) : ''}${b.held && pendingDeposits ? ' + ' : ''}${pendingDeposits ? 'إيداع قيد المراجعة ' + fmt(pendingDeposits, cur) : ''}` : 'لا يوجد';
+  const incomeBox = $('walletIncomeLine');
+  if (incomeBox) {
+    const income = r2(S.entries.filter(e => e.kind === 'subscription_income' && e.direction === 'credit' && e.state === 'confirmed' && e.currency === cur).reduce((t, e) => t + e.amount, 0));
+    incomeBox.style.display = income > 0 ? 'block' : 'none';
+    incomeBox.innerHTML = income > 0 ? `<i class="fas fa-crown"></i> إجمالي ما حصلت عليه من اشتراكات مجتمعاتك: <b>${fmt(income, cur)}</b> — المتاح منه الآن في أرباحك: <b>${fmt(b.withdrawable, cur)}</b> (ما أنفقته أو سحبته يُخصم منها).` : '';
+  }
   const alertBox = $('walletAlert');
   alertBox.style.display = b.deficit ? 'block' : 'none';
   alertBox.textContent = b.deficit ? `تنبيه: يوجد عجز ${fmt(b.deficit, cur)} في بيانات قديمة. تواصل مع الإدارة لمراجعة محفظتك.` : '';
 
   const min = CONFIG.minWithdraw[cur] || 0;
-  $('walletWithdrawInfo').innerHTML = `<i class="fas fa-circle-info"></i> القابل للسحب الآن: <b>${fmt(b.withdrawable, cur)}</b> · الحد الأدنى ${fmt(min, cur)}. السحب من الأرباح فقط، أما رصيد الإيداع فيُستخدم للإعلانات والاشتراكات.`;
+  $('walletWithdrawInfo').innerHTML = `<i class="fas fa-circle-info"></i> القابل للسحب الآن: <b>${fmt(b.withdrawable, cur)}</b> · الحد الأدنى ${fmt(min, cur)}. السحب من أرباح المجتمعات فقط. يمكنك أيضًا إنفاق هذه الأرباح على الإعلانات والاشتراك في مجتمعات أخرى (يُصرف رصيد الإيداع أولًا ثم الأرباح)، أما رصيد الإيداع فلا يُسحب نقدًا.`;
   if ($('walletWithdrawCurrency')) $('walletWithdrawCurrency').value = cur;
 
   renderHistory();

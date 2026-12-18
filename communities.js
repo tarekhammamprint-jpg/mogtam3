@@ -142,10 +142,11 @@ window.deleteCommPost = (commId, postId) => { window.dlgDanger("هل تريد ح
 
 window.renderCommunityFeed = (commId) => {
     let feedArea = $('communityFeedArea'); if(!feedArea) return;
-    feedArea.innerHTML = '<div style="text-align:center;"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>';
+    feedArea.innerHTML = window.cpSkeleton ? window.cpSkeleton() : '<div style="text-align:center;"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>';
     let comm = window.allCommunities[commId]; let isAdmin = comm && comm.admin === window.currentUser;
     if(window.currentCommListener) window.currentCommListener();
-    window.currentCommListener = onValue(query(ref(db, `communityPosts/${commId}`), limitToLast(30)), s => {
+    window.currentCommListener = onValue(query(ref(db, `communityPosts/${commId}`), limitToLast((window._cpLimit && window._cpLimit[commId]) || 30)), s => {
+        if (window.renderCommunityPostsPro) { window.renderCommunityPostsPro(commId, s); return; }   // العرض الجديد (community-pro.js)
         let h = '';
         if(s.exists()){
             let posts = []; s.forEach(c => { posts.push({...c.val(), id: c.key}); }); posts.sort((a,b) => b.timestamp - a.timestamp);

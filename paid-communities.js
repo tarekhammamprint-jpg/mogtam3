@@ -46,7 +46,7 @@ function ensureJoinModal() {
       <label style="display:block;font-size:13px;font-weight:800;margin:12px 0 6px">ملاحظة لصاحب المجتمع (اختياري)</label>
       <textarea id="paidJoinNote" class="modal-input" rows="3" placeholder="اكتب هدفك أو أي معلومات يحتاجها صاحب المجتمع..."></textarea>
       <button id="paidJoinSubmit" class="btn-primary" style="width:100%;padding:13px"><i class="fas fa-paper-plane"></i> إرسال طلب الاشتراك</button>
-      <p style="font-size:11px;color:#64748b;line-height:1.7;margin:12px 0 0">سيتم حجز قيمة الاشتراك من رصيدك عند إرسال الطلب. لا تتحول القيمة إلى صاحب المجتمع إلا بعد الموافقة، وتُعاد إليك عند الرفض.</p>
+      <p style="font-size:11px;color:#64748b;line-height:1.7;margin:12px 0 0">سيتم حجز قيمة الاشتراك من رصيدك (رصيد الإيداع ثم أرباحك من مجتمعاتك) عند إرسال الطلب. لا تتحول القيمة إلى صاحب المجتمع إلا بعد الموافقة، وتُعاد إليك عند الرفض.</p>
     </div>`;
     document.body.appendChild(modal);
     $('paidJoinClose').onclick = () => modal.classList.remove('show');
@@ -63,8 +63,8 @@ window.openPaidJoinModal = (id) => {
     $('paidJoinNote').value = '';
     const price = Number(c.price || 0), cur = c.currency || 'EGP';
     if (price > 0) loadWallet(current()).then(w => {
-        const b = w.balances[cur]?.available || 0;
-        $('paidJoinDetails').insertAdjacentHTML('beforeend', `<br><span style="color:${b >= price ? '#166534' : '#b91c1c'};font-weight:800">رصيدك المتاح: ${walletFmt(b, cur)}${b >= price ? '' : ' — لا يكفي، أودِع رصيدًا من صفحة المحفظة أولًا'}</span>`);
+        const bal = w.balances[cur] || {}, b = bal.available || 0, earn = bal.withdrawable || 0;
+        $('paidJoinDetails').insertAdjacentHTML('beforeend', `<br><span style="color:${b >= price ? '#166534' : '#b91c1c'};font-weight:800">رصيدك المتاح: ${walletFmt(b, cur)}${earn > 0 ? ' (يشمل أرباح مجتمعاتك ' + walletFmt(earn, cur) + ')' : ''}${b >= price ? '' : ' — لا يكفي، أودِع رصيدًا من صفحة المحفظة أولًا'}</span>`);
     }).catch(() => {});
     $('paidJoinSubmit').onclick = () => window.submitPaidJoinRequest(id);
     $('paidJoinModal').classList.add('show');
