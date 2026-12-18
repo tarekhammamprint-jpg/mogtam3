@@ -2163,3 +2163,7 @@ body.dark-mode .show-all-comments{background:#1c2030;color:#94a3b8}
 /* ─── منشورات البروفايل: طبقة رسم مستقلة + إيقاف انتقال التحوّل (كانت تظهر بعد مرور الماوس فقط) ─── */
 .profile-posts-list{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .profile-posts-list .post{transition:box-shadow .2s!important;content-visibility:visible!important;contain:none!important}
+
+/* ─── الردود مطوية افتراضياً (تظهر بزر «عرض الردود») ─── */
+.replies-wrap.replies-collapsed{display:none}
+.replies-toggle{font-weight:800;color:var(--primary,#6366f1)}
