@@ -208,6 +208,7 @@ const showIncomingCall = (data, commId) => {
 
     document.getElementById('ciAcceptBtn').onclick = () => {
         clearInterval(ciTimer); hideIncomingCall();
+        if (window.lvJoin) { window.lvJoin(commId); return; }
         joinCall(commId, data.roomName, data.communityName, 'listener', data.access || 'free');
     };
     document.getElementById('ciDeclineBtn').onclick = () => {
@@ -226,6 +227,8 @@ const hideIncomingCall = () => {
 // بدء مكالمة جديدة
 // ══════════════════════════════════════════════
 window.startCommunityCall = async (commId, commName) => {
+    if (window.lvStart) return window.lvStart(commId, commName);   // البث الجديد (live-broadcast.js)
+    return window.dlgAlert('تعذر تحميل وحدة البث المباشر. حدّث الصفحة (Ctrl+F5) وتأكد من رفع الملف live-broadcast.js مع بقية الملفات.', 'warning', 'البث المباشر');
     if (!window.currentUser) return window.dlgAlert("يجب تسجيل الدخول أولاً", "warning");
 
     let community = window.allCommunities?.[commId];
@@ -310,6 +313,8 @@ window.startCommunityCall = async (commId, commName) => {
 // الانضمام لمكالمة
 // ══════════════════════════════════════════════
 window.joinActiveCommunityCall = async (commId) => {
+    if (window.lvJoin) return window.lvJoin(commId);
+    return window.dlgAlert('تعذر تحميل وحدة البث المباشر. حدّث الصفحة (Ctrl+F5) وتأكد من رفع الملف live-broadcast.js.', 'warning', 'البث المباشر');
     if (!window.currentUser) return window.dlgAlert("يجب تسجيل الدخول أولاً", "warning");
     try {
         const snap = await get(ref(db, `communityCalls/${commId}`));

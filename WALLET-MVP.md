@@ -24,7 +24,7 @@
 
 ## الإعدادات
 
-في أعلى `wallet-core.js`: `CONFIG.minWithdraw` (الحد الأدنى للسحب لكل عملة) و`CONFIG.communityFeeRate` (عمولة المنصة على الاشتراكات، الافتراضي 0).
+في أعلى `wallet-core.js`: `CONFIG.minWithdraw` (الحد الأدنى للسحب لكل عملة) و`CONFIG.communityFeeRate` (عمولة المنصة على الاشتراكات، الافتراضي 10% وتُغطّي تكاليف البث والتشغيل؛ يمكن تغييرها أيضاً بتعريف `window.PLATFORM_COMMUNITY_FEE_RATE` قبل تحميل الصفحة. تُطبَّق عند قبول الاشتراك الجديد فقط، وتُسجَّل في `platformLedger`).
 
 ## صفحة الإدارة
 

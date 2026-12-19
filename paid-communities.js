@@ -1,6 +1,6 @@
 import { ref, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
-import { initWalletCore, requestSubscription, loadWallet, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261218-wallet3";
+import { initWalletCore, requestSubscription, loadWallet, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261220-fee1";
 initWalletCore(db);
 
 /*

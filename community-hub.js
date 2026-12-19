@@ -26,6 +26,9 @@ const money = (n, cur) => `${Number(n || 0).toLocaleString('ar-EG')} ${CUR[cur] 
 const cycle = (c) => c.billingCycle === 'yearly' ? 'سنة' : 'شهر';
 const hue = (s) => { let h = 0; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const grad = (s) => `linear-gradient(135deg,hsl(${hue(s)} 62% 34%),hsl(${(hue(s) + 52) % 360} 70% 50%))`;
+const feeRate = () => Number(window.WalletCore?.CONFIG?.communityFeeRate ?? 0);
+const feePct = () => Math.round(feeRate() * 1000) / 10;
+const netOf = (amt) => Math.round(Number(amt || 0) * (1 - feeRate()) * 100) / 100;
 const nameOf = (uid) => window.allUsersData?.[uid]?.displayName || uid;
 const picOf = (uid) => window.allUsersData?.[uid]?.profilePic || dA;
 
@@ -259,6 +262,7 @@ window.cmSetPlan = (plan) => {
   const paid = plan === 'paid';
   $('cmPlanFree')?.classList.toggle('active', !paid); $('cmPlanPaid')?.classList.toggle('active', paid);
   const f = $('cmPaidFields'); if (f) f.style.display = paid ? 'block' : 'none';
+  const ft = $('cmFeeTxt'); if (ft) ft.textContent = feePct() > 0 ? `تخصم المنصة عمولة ${feePct()}% من كل اشتراك لتغطية تكاليف البث والتشغيل، ويُضاف الباقي إلى أرباحك.` : '';
   if (!paid) { const p = $('communityPriceInput'); if (p) p.value = ''; const t = $('communityPaymentInstructions'); if (t) t.value = ''; }
   else setTimeout(() => $('communityPriceInput')?.focus(), 40);
 };
@@ -278,7 +282,7 @@ function watchCall(id) {
   liveCall = null;
   offCall = onValue(ref(db, `communityCalls/${id}`), (s) => {
     const call = s.exists() ? s.val() : null;
-    liveCall = (call && call.roomName && Date.now() - (call.startTime || 0) < 3600000) ? call : null;
+    liveCall = (call && call.roomName && Date.now() - (call.beat || call.startTime || 0) < 3600000) ? call : null;
     if (heroId === id) liveRender(id);
   }, () => { });
 }
@@ -423,11 +427,11 @@ window.manageCommunityRequests = (id) => {
   const cp = $('cpComposer'); if (cp) cp.style.display = 'none';
   const reqs = Object.entries(c.requests || {});
   if (!reqs.length) { area.innerHTML = `<div class="cm-empty"><i class="fas fa-inbox"></i><strong>لا توجد طلبات معلّقة</strong>ستظهر هنا طلبات الانضمام والاشتراك الجديدة.</div>`; return; }
-  area.innerHTML = (isPaid(c) ? `<div class="cm-note" style="margin:0 0 12px">عند قبول طلب مدفوع يُحوَّل المبلغ المحجوز من محفظة العضو إلى <b>أرباحك</b> القابلة للسحب، وعند الرفض يعود إليه.</div>` : '')
+  area.innerHTML = (isPaid(c) ? `<div class="cm-note" style="margin:0 0 12px">عند قبول طلب مدفوع يُحوَّل المبلغ المحجوز من محفظة العضو إلى <b>أرباحك</b> القابلة للسحب${feePct() > 0 ? ` بعد خصم عمولة المنصة (${feePct()}%)` : ''}، وعند الرفض يعود إليه.</div>` : '')
     + reqs.map(([u, r]) => {
       const o = (r && typeof r === 'object') ? r : {};
       return `<div class="cm-row"><a href="#/@${esc(u)}"><img src="${esc(picOf(u))}" onerror="this.src='${dA}'"></a>
-      <div class="who"><strong>${esc(nameOf(u))}${o.amount > 0 ? `<span class="cm-pay"><i class="fas fa-coins"></i> ${money(o.amount, o.currency)}</span>` : ''}</strong><small>@${esc(u)}${o.note ? ' · ' + esc(o.note) : ''}</small></div>
+      <div class="who"><strong>${esc(nameOf(u))}${o.amount > 0 ? `<span class="cm-pay"><i class="fas fa-coins"></i> ${money(o.amount, o.currency)}${feePct() > 0 ? ` · صافي لك ${money(netOf(o.amount), o.currency)}` : ''}</span>` : ''}</strong><small>@${esc(u)}${o.note ? ' · ' + esc(o.note) : ''}</small></div>
       <div class="btns"><button class="cm-mini ok" onclick="window.approveCommRequest('${esc(id)}','${esc(u)}')"><i class="fas fa-check"></i> قبول</button><button class="cm-mini no" onclick="window.rejectCommRequest('${esc(id)}','${esc(u)}')">رفض</button></div></div>`;
     }).join('');
 };

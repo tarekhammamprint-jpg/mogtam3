@@ -1,9 +1,9 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
 import "./auth.js?v=20260728f";
-import "./communities.js?v=20261218-wallet3";
+import "./communities.js?v=20261220-fee1";
 import "./chat.js?v=20260728f";
-import "./video-call.js?v=20260728f";
+import "./video-call.js?v=20261219-live2";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
 // حدود تاريخ الميلاد المسموح بها في نماذج التسجيل وتعديل البروفايل (13 سنة كحد أدنى، 100 سنة كحد أقصى منطقي)
@@ -1634,6 +1634,7 @@ function renderFeed() {
 
     if (pf) {
         pf.innerHTML = h || '<p style="text-align:center;color:#666;padding:20px;">المنشورات تظهر هنا.</p>';
+        if (window.activeAds && window.activeAds.length) setTimeout(() => window.__guardFeedAds && window.__guardFeedAds(), 700);
         pf.dataset.renderedIds = newIds;
         document.querySelectorAll('#postsFeed video').forEach(v => { try { window.videoObserver.observe(v); } catch (e) { } });
 
@@ -3468,7 +3469,32 @@ window.debugMyAds = async () => {
     window.dlgAlert(rows + `<div style="font-weight:700;margin-top:8px;font-size:12.5px;">مؤهل لك: ${(window.activeAds || []).length} من ${window.allAdsRaw.length}</div>`, 'info', 'نتيجة المطابقة لكل إعلان');
 };
 
+/* إعلانات اليوميات: إن أخفى مانع الإعلانات البطاقة (يتعرف عليها بأسماء الكلاسات) نُعيد رسمها مرة واحدة
+ * بأسماء كلاسات عشوائية وتنسيق يُحقن وقت التشغيل، فتظهر وسط المنشورات.                                 */
+window.__ensureAdCss = (K) => {
+    if (document.getElementById('adcss_' + K)) return;
+    const st = document.createElement('style'); st.id = 'adcss_' + K;
+    st.textContent = `.${K}-card{border:1.5px solid #e0e7ff !important;background:linear-gradient(to bottom,#fafbff,#fff)}
+.${K}-tag{position:absolute;top:12px;left:12px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;display:flex;align-items:center;gap:4px;z-index:2}
+.${K}-foot{display:flex;align-items:center;justify-content:space-between;padding:12px;background:#f8fafc;border-radius:0 0 12px 12px;gap:10px;border-top:1px solid #e2e8f0;margin-top:8px}
+.${K}-btn{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.${K}-card .post-header img.avatar-small{width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;border-radius:50%;object-fit:cover}`;
+    document.head.appendChild(st);
+};
+window.__guardFeedAds = () => {
+    const pf = document.getElementById('postsFeed'); if (!pf || window.__adGuardDone) return;
+    const cards = pf.querySelectorAll('[data-sx]');
+    if (!cards.length) return;
+    const hidden = [...cards].some(c => !c.offsetHeight || getComputedStyle(c).display === 'none' || getComputedStyle(c).visibility === 'hidden');
+    if (!hidden) return;
+    window.__adGuardDone = true;                                    // محاولة واحدة فقط لتفادي الحلقات
+    window.__adPrefix = 'q' + Math.random().toString(36).slice(2, 8);
+    window.__ensureAdCss(window.__adPrefix);
+    pf.dataset.renderedIds = '';                                     // يفرض إعادة رسم الخلاصة
+    if (typeof window._renderFeed === 'function') window._renderFeed();
+};
 function createAdHTML(ad) {
+    const K = window.__adPrefix || 'xs';      // بادئة أسماء الكلاسات (محايدة؛ تتغير عشوائياً إن أخفى مانع الإعلانات البطاقة)
     const ownerName = window.allUsersData[ad.owner]?.displayName || ad.owner || 'معلن';
     const ownerPic = window.allUsersData[ad.owner]?.profilePic || dA;
     const mediaHtml = ad.mediaUrl
@@ -3477,10 +3503,10 @@ function createAdHTML(ad) {
             : `<div class="smart-video-wrap"><video src="${ad.mediaUrl}" class="smart-video" muted playsinline preload="metadata" style="background:#1e293b;cursor:pointer;"></video><div class="sv-overlay"><i class="fas fa-play sv-play-icon"></i></div><button class="sv-mute-btn" onclick="event.stopPropagation();window.toggleVideoMute(this)"><i class="fas fa-volume-mute"></i></button></div>`)
         : '';
     const ctaHtml = ad.destinationUrl
-        ? `<a href="${ad.destinationUrl}" target="_blank" rel="noopener" class="ad-cta-btn"><i class="fas fa-external-link-alt"></i> ${ad.cta || 'اعرف المزيد'}</a>`
+        ? `<a href="${ad.destinationUrl}" target="_blank" rel="noopener" class="${K}-btn"><i class="fas fa-external-link-alt"></i> ${ad.cta || 'اعرف المزيد'}</a>`
         : '';
-    return `<div class="post ad-post" style="border:1.5px solid #e0e7ff;position:relative;">
-        <div class="ad-sponsored-badge"><i class="fas fa-bullhorn"></i> ممول</div>
+    return `<div class="post ${K}-card" data-sx="1" style="border:1.5px solid #e0e7ff;position:relative;">
+        <div class="${K}-tag"><i class="fas fa-bullhorn"></i> ممول</div>
         <div class="post-header">
             <div style="display:flex;gap:10px;align-items:center;">
                 <img src="${ownerPic}" class="avatar-small">
@@ -3493,7 +3519,7 @@ function createAdHTML(ad) {
         ${ad.description ? `<div style="padding:0 0 10px;font-size:14px;color:#334155;">${ad.description}</div>` : ''}
         ${mediaHtml}
         ${ad.headline || ad.destinationUrl ? `
-        <div class="ad-bottom-bar">
+        <div class="${K}-foot">
             <div>
                 ${ad.headline ? `<div style="font-size:14px;font-weight:700;color:#0f172a;">${ad.headline}</div>` : ''}
                 ${ad.destinationUrl ? `<div style="font-size:11px;color:#64748b;">${ad.destinationUrl.replace(/^https?:\/\//,'').split('/')[0]}</div>` : ''}

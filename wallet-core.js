@@ -27,7 +27,8 @@ const need = () => { if (!DB) throw new Error('WalletCore: call initWalletCore(d
 /* ───────────── الإعدادات (عدّلها هنا فقط) ───────────── */
 export const CONFIG = {
   minWithdraw: { EGP: 50, USD: 5 },
-  communityFeeRate: 0,          // عمولة المنصة على الاشتراكات (0.10 = 10%) — الافتراضي بلا عمولة
+  // عمولة المنصة على اشتراكات المجتمعات (0.10 = 10%) تغطي تكاليف البث والتشغيل. غيّرها من هنا أو عرّف window.PLATFORM_COMMUNITY_FEE_RATE قبل تحميل الصفحة.
+  communityFeeRate: (typeof window !== 'undefined' && Number.isFinite(Number(window.PLATFORM_COMMUNITY_FEE_RATE)) && Number(window.PLATFORM_COMMUNITY_FEE_RATE) >= 0 && Number(window.PLATFORM_COMMUNITY_FEE_RATE) <= 0.5) ? Number(window.PLATFORM_COMMUNITY_FEE_RATE) : 0.10,
   lockTtlMs: 15000
 };
 export const SYMBOL = { EGP: 'ج.م', USD: 'USD' };
