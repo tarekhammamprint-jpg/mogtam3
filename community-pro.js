@@ -28,7 +28,7 @@ const TYPES = {
   poll:         { label: 'استطلاع',      icon: 'fa-chart-simple',    color: '#f59e0b' }
 };
 const LEGACY_PREFIX = { announcement: '📢 إعلان مهم\n', lesson: '🎓 درس ونصيحة\n' };
-const LIMITS = { images: 10, videos: 3, imageMB: 15, videoMB: 100 };
+const LIMITS = { images: 10, videos: 3, imageMB: 15, videoMB: 50 };
 
 const S = { images: [], videos: [], data: {}, filter: {}, open: new Set() };
 

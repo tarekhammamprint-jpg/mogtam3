@@ -8,7 +8,7 @@
  *    مع تبويبات (المنشورات / الأعضاء / الطلبات) وشريط «بث مباشر» عند وجود مكالمة نشطة.
  * يتم تحميله آخر ملف ليكون المرجع النهائي لدوال العرض.
  */
-import { ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { ref, onValue, remove, set, push } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -147,6 +147,23 @@ function styles() {
   .cm-mini{border:0;border-radius:999px;padding:7px 14px;font:800 12px 'Cairo',sans-serif;cursor:pointer}
   .cm-mini.ok{background:#16a34a;color:#fff}.cm-mini.no{background:#f1f5f9;color:#475569}.cm-mini.del{background:#fee2e2;color:#b91c1c}
   .cm-pay{display:inline-flex;gap:5px;align-items:center;background:#fef3c7;color:#b45309;border-radius:999px;font-size:11px;font-weight:800;padding:2px 9px}
+  .cm-vform{background:var(--card-bg,#fff);border:1.5px dashed #c7d2fe;border-radius:18px;padding:16px;margin-bottom:18px}
+  .cm-vform-h{font-weight:900;font-size:15px;margin-bottom:10px;color:var(--text-main)}.cm-vform-h i{color:#6366f1}
+  .cm-vform input[type=text],.cm-vform input[type=url]{width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 13px;font:600 14px 'Cairo',sans-serif;margin-top:6px;background:#fff;color:#1e293b;outline:0}
+  .cm-vform input:focus{border-color:#6366f1}
+  .cm-vhint{font-size:12px;color:#64748b;margin-bottom:8px;line-height:1.7}
+  .cm-vfile{display:flex;align-items:center;gap:8px;justify-content:center;border:1.5px dashed #94a3b8;border-radius:12px;padding:12px;cursor:pointer;font-weight:800;font-size:13px;color:#475569;background:#f8fafc;margin-top:6px}
+  .cm-vprog{display:none;margin-top:10px;font-size:12px;font-weight:700;color:#64748b}
+  .cm-vprog .bar{height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:5px}.cm-vprog .bar i{display:block;height:100%;width:0;background:linear-gradient(135deg,#6366f1,#0ea5e9);transition:width .4s}
+  .cm-vgroup{margin-bottom:22px}.cm-vgroup h4{margin:0 0 3px;font-size:16px;font-weight:900;color:var(--text-main)}.cm-vgroup p{margin:0 0 12px;font-size:12px;color:#64748b}
+  .cm-vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .cm-vcard{border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;background:var(--card-bg,#fff)}
+  .cm-vcard video{width:100%;height:150px;object-fit:cover;background:#0f172a;display:block}
+  .cm-vbody{padding:11px 12px}.cm-vbody .t{font-weight:800;font-size:14px;margin-bottom:8px;color:var(--text-main)}
+  .cm-vbody .m{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .cm-vempty{border:1.5px dashed #e2e8f0;border-radius:14px;padding:18px;text-align:center;color:#94a3b8;font-size:13px;font-weight:700}
+  body.dark-mode .cm-vform,body.dark-mode .cm-vcard{background:#161a26;border-color:#2a2d3e}
+  body.dark-mode .cm-vform input{background:#0f1117;border-color:#2a2d3e;color:#e2e8f0}body.dark-mode .cm-vfile{background:#0f1117;border-color:#2a2d3e;color:#cbd5e1}
   body.dark-mode .cm-card,body.dark-mode .cm-row,body.dark-mode .cm-sheet-card{background:#161a26;border-color:#2a2d3e}
   body.dark-mode .cm-search input,body.dark-mode .cm-panel-search input,body.dark-mode .cm-sheet-body input,body.dark-mode .cm-sheet-body textarea,body.dark-mode .cm-sheet-body select{background:#0f1117;border-color:#2a2d3e;color:#e2e8f0}
   body.dark-mode .cm-seg{background:#0f1117}body.dark-mode .cm-seg button.active{background:#232738;color:#c7d2fe}
@@ -301,14 +318,86 @@ function tabsRender(id) {
   if (!c || !isMem(c)) { box.innerHTML = ''; return; }
   const owner = isOwner(c), reqN = count(c.requests);
   const t = (key, icon, label, badge, alert) => `<button class="cm-vtab ${window._cmTab === key ? 'active' : ''}" onclick="window.cmTab('${esc(id)}','${key}')"><i class="fas ${icon}"></i> ${label}${badge !== '' && badge !== undefined ? `<b class="${alert ? 'alert' : ''}">${badge}</b>` : ''}</button>`;
-  box.innerHTML = `<div class="cm-vtabs">${t('posts', 'fa-newspaper', 'المنشورات')}${t('members', 'fa-users', 'الأعضاء', count(c.members))}${owner ? t('requests', 'fa-user-plus', 'الطلبات', reqN || '', !!reqN) : ''}</div>`;
+  box.innerHTML = `<div class="cm-vtabs">${t('posts', 'fa-newspaper', 'المنشورات')}${t('videos', 'fa-circle-play', 'الفيديوهات')}${t('members', 'fa-users', 'الأعضاء', count(c.members))}${owner ? t('requests', 'fa-user-plus', 'الطلبات', reqN || '', !!reqN) : ''}</div>`;
 }
 
 window.cmTab = (id, tab) => {
+  stopVideos();
   window._cmTab = tab; tabsRender(id);
   if (tab === 'posts') { window.renderCommunityFeed?.(id); return; }
   const cp = $('cpComposer'); if (cp) cp.style.display = 'none';
-  if (tab === 'members') window.viewCommunityMembers(id); else window.manageCommunityRequests(id);
+  if (tab === 'videos') window.cmVideos(id);
+  else if (tab === 'members') window.viewCommunityMembers(id); else window.manageCommunityRequests(id);
+};
+
+/* ═════════════════════ مكتبة الفيديوهات ═════════════════════
+ * access = 'free'  → معاينة مجانية: يراها الجميع حتى قبل الاشتراك (تظهر في صفحة التعريف للمجتمع المدفوع)
+ * access = 'paid'  → للأعضاء المشتركين فقط
+ * المسار: communityVideos/{commId}/{videoId} = { title, url, access, createdAt, author }                */
+let offVid = null; const V = { file: null, access: 'free' };
+function stopVideos() { if (offVid) { try { offVid(); } catch (e) { } offVid = null; } }
+
+window.cmVideos = (id) => {
+  const c = comms()[id], area = $('communityFeedArea'); if (!c || !area) return;
+  window._cmTab = 'videos'; tabsRender(id); stopVideos(); V.file = null; V.access = 'free';
+  const cp = $('cpComposer'); if (cp) cp.style.display = 'none';
+  const owner = isOwner(c);
+  const form = owner ? `<div class="cm-vform">
+      <div class="cm-vform-h"><i class="fas fa-circle-plus"></i> إضافة فيديو جديد</div>
+      <input type="text" id="cmVTitle" maxlength="90" placeholder="عنوان الفيديو (مثال: مقدمة عن المجتمع)">
+      <div class="cm-seg" style="margin:8px 0"><button type="button" id="cmVFree" class="active" onclick="window.cmVAccess('free')"><i class="fas fa-gift"></i> مجاني للمعاينة</button><button type="button" id="cmVPaid" onclick="window.cmVAccess('paid')"><i class="fas fa-lock"></i> للمشتركين فقط</button></div>
+      <div class="cm-vhint" id="cmVHint">يظهر للجميع، حتى الأعضاء الجدد قبل الاشتراك، ليتعرّفوا على محتوى المجتمع.</div>
+      <label class="cm-vfile"><i class="fas fa-cloud-arrow-up"></i> <span id="cmVFileName">اختر فيديو من جهازك (حتى 50 ميجا)</span><input type="file" id="cmVFile" accept="video/*" style="display:none" onchange="window.cmVPick(event)"></label>
+      <input type="url" id="cmVUrl" placeholder="أو الصق رابط فيديو مباشر (mp4)" dir="ltr"><div class="cm-vhint" style="margin:6px 0 0"><i class="fab fa-telegram" style="color:#229ed9"></i> يُرفع الملف عبر مركز الرفع المرتبط ببوت تليجرام، ويُحفظ برابط دائم.</div>
+      <div class="cm-vprog" id="cmVProg"><div class="bar"><i id="cmVBar"></i></div><span id="cmVTxt"></span></div>
+      <button type="button" class="cm-btn primary" id="cmVBtn" style="width:100%;margin-top:10px" onclick="window.cmAddVideo('${esc(id)}')"><i class="fas fa-upload"></i> نشر الفيديو</button>
+    </div>` : '';
+  area.innerHTML = form + '<div id="cmVList"><div class="cm-empty"><i class="fas fa-spinner fa-spin"></i></div></div>';
+  offVid = onValue(ref(db, `communityVideos/${id}`), (snap) => {
+    const list = $('cmVList'); if (!list || window._cmTab !== 'videos') return;
+    const vids = []; if (snap.exists()) snap.forEach(x => { vids.push({ id: x.key, ...x.val() }); });
+    vids.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const free = vids.filter(v => v.access !== 'paid'), paid = vids.filter(v => v.access === 'paid');
+    const card = (v) => `<div class="cm-vcard"><video controls preload="metadata" playsinline src="${esc(v.url)}"></video>
+      <div class="cm-vbody"><div class="t">${esc(v.title || 'فيديو')}</div>
+      <div class="m"><span class="cm-tag ${v.access === 'paid' ? 'paid' : 'free'}"><i class="fas fa-${v.access === 'paid' ? 'lock' : 'gift'}"></i> ${v.access === 'paid' ? 'للمشتركين' : 'معاينة مجانية'}</span>
+      ${owner ? `<button class="cm-mini del" onclick="window.cmDelVideo('${esc(id)}','${esc(v.id)}')"><i class="fas fa-trash"></i> حذف</button>` : ''}</div></div></div>`;
+    const group = (title, sub, arr) => `<div class="cm-vgroup"><h4>${title}</h4><p>${sub}</p>${arr.length ? `<div class="cm-vgrid">${arr.map(card).join('')}</div>` : `<div class="cm-vempty">${owner ? 'لم تضف فيديوهات هنا بعد.' : 'سيتم نشر الفيديوهات قريباً.'}</div>`}</div>`;
+    list.innerHTML = group('فيديوهات مجانية للمعاينة', 'يشاهدها الجميع، وهي أفضل طريقة لجذب الأعضاء الجدد.', free)
+      + group('مكتبة المشتركين', 'محتوى حصري للأعضاء فقط.', paid);
+  }, () => { const l = $('cmVList'); if (l) l.innerHTML = '<div class="cm-empty"><i class="fas fa-triangle-exclamation"></i><strong>تعذر تحميل الفيديوهات</strong></div>'; });
+};
+window.cmVAccess = (a) => {
+  V.access = a; $('cmVFree')?.classList.toggle('active', a === 'free'); $('cmVPaid')?.classList.toggle('active', a === 'paid');
+  const h = $('cmVHint'); if (h) h.textContent = a === 'free' ? 'يظهر للجميع، حتى الأعضاء الجدد قبل الاشتراك، ليتعرّفوا على محتوى المجتمع.' : 'يظهر للأعضاء المشتركين فقط، ويظهر للزائر مقفلاً.';
+};
+window.cmVPick = (e) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  if (f.size > 50 * 1048576) { e.target.value = ''; return window.dlgAlert?.('الفيديو كبير جداً! الحد الأقصى 50 ميجا (حد مركز الرفع عبر تليجرام).', 'warning', 'ملف كبير'); }
+  V.file = f; const n = $('cmVFileName'); if (n) n.textContent = f.name;
+};
+window.cmAddVideo = async (id) => {
+  const c = comms()[id]; if (!isOwner(c)) return;
+  const title = ($('cmVTitle')?.value || '').trim(), url = ($('cmVUrl')?.value || '').trim();
+  if (!title) return window.dlgAlert?.('اكتب عنواناً للفيديو.', 'warning', 'بيانات ناقصة');
+  if (!V.file && !/^https?:\/\//i.test(url)) return window.dlgAlert?.('اختر ملف فيديو أو الصق رابطاً مباشراً يبدأ بـ https://', 'warning', 'بيانات ناقصة');
+  const btn = $('cmVBtn'), old = btn.innerHTML, prog = $('cmVProg'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري النشر...';
+  if (V.file && prog) { prog.style.display = 'block'; $('cmVTxt').textContent = 'جاري الرفع عبر مركز الرفع... 0%'; $('cmVBar').style.width = '0%'; }
+  try {
+    // window.uploadToCloudinary هو اسم قديم: يرفع فعلياً عبر Worker مركز الرفع إلى بوت تليجرام ويعيد رابطاً دائماً /media/{file_id}
+    const finalUrl = V.file ? await window.uploadToCloudinary(V.file, 'video', (pct) => { const b = $('cmVBar'), t = $('cmVTxt'); if (b) b.style.width = pct + '%'; if (t) t.textContent = `جاري الرفع عبر مركز الرفع... ${pct}%`; }) : url;
+    await set(push(ref(db, `communityVideos/${id}`)), { title, url: finalUrl, access: V.access, createdAt: Date.now(), author: me() });
+    V.file = null; window.showToast?.('تم نشر الفيديو', V.access === 'free' ? 'ظاهر الآن كمعاينة مجانية' : 'ظاهر للمشتركين', '');
+    window.cmVideos(id);
+  } catch (e) {
+    console.error(e); btn.disabled = false; btn.innerHTML = old; if (prog) prog.style.display = 'none';
+    window.dlgAlert?.('تعذر نشر الفيديو: ' + (e && e.message ? e.message : 'تحقق من الاتصال بمركز الرفع أو من صلاحيات الكتابة.'), 'danger', 'خطأ');
+  }
+};
+window.cmDelVideo = async (id, vid) => {
+  if (!isOwner(comms()[id])) return;
+  const ok = await window.dlgDanger?.('هل تريد حذف هذا الفيديو نهائياً؟', 'حذف الفيديو'); if (!ok) return;
+  try { await remove(ref(db, `communityVideos/${id}/${vid}`)); } catch (e) { console.error(e); window.dlgAlert?.('تعذر حذف الفيديو.', 'danger', 'خطأ'); }
 };
 
 /* الأعضاء */
