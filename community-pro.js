@@ -339,6 +339,7 @@ function buildFeed(commId, all) {
   const next = all.map(p => p.timestamp).filter(t => t > now).sort((a, b) => a - b)[0] || 0;
   const posts = raw.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.pinned ? (b.pinnedAt || 0) - (a.pinnedAt || 0) : 0) || b.timestamp - a.timestamp);
   S.data[commId] = { posts, all, next, raw: all.length, limit: window._cpLimit?.[commId] || 30 };
+  if (window._cmTab && window._cmTab !== 'posts') return;   // المستخدم يعرض تبويب الأعضاء/الطلبات: نحدّث البيانات فقط
   const c = getComm(commId), me = window.currentUser, box = $('cpComposer');
   if (box) {
     box.style.display = isMember(c) ? '' : 'none';

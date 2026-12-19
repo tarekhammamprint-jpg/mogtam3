@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261218-ads2" />
+    <link rel="stylesheet" href="style.css?v=20261219-hub1" />
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
         .interests-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-height:300px;overflow-y:auto;padding:10px}
@@ -1068,35 +1068,44 @@ body { padding-top: var(--nav-h, 60px) !important; }
      مودال المجتمعات
 ══════════════════════════════════════════════ -->
 <div class="modal" id="communitiesModal">
-    <div class="modal-content" style="padding:26px;max-width:680px;">
+    <div class="modal-content" style="padding:0;max-width:760px;">
         <span onclick="window.closeModal('communitiesModal')" class="close-btn"><em class="fas fa-times"></em></span>
-        <h3 style="margin-top:0;color:var(--text-main);font-weight:900;font-size:18px;display:flex;align-items:center;gap:9px;">
-            <span style="width:38px;height:38px;background:var(--accent-soft);border-radius:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);font-size:17px;">
-                <em class="fas fa-users-cog"></em>
-            </span>
-            المجتمعات والجروبات
-        </h3>
-        <div style="background:var(--border-soft);padding:20px;border-radius:var(--r-lg);margin-bottom:20px;border:1px solid var(--border);">
-            <h4 style="margin-top:0;font-size:15px;font-weight:800;color:var(--text-main);">إنشاء مجتمع جديد</h4>
-            <input type="text" id="communityNameInput" class="modal-input" placeholder="اسم المجتمع (مثال: فريق الدعم الفني)" />
-            <input type="text" id="communityDescInput" class="modal-input" placeholder="وصف المجتمع (اختياري)" />
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <input type="number" id="communityPriceInput" class="modal-input" min="0" step="0.01" placeholder="السعر (0 = مجاني)" style="flex:1;min-width:150px;margin-bottom:8px;" />
-                <select id="communityCurrencyInput" class="modal-input" style="flex:0 0 105px;margin-bottom:8px;">
-                    <option value="USD">USD</option><option value="SAR">ريال</option><option value="EGP">جنيه</option><option value="AED">درهم</option>
-                </select>
-                <select id="communityBillingInput" class="modal-input" style="flex:1;min-width:130px;margin-bottom:8px;">
-                    <option value="monthly">شهري</option><option value="yearly">سنوي</option>
-                </select>
-            </div>
-            <textarea id="communityPaymentInstructions" class="modal-input" rows="2" placeholder="تعليمات الاشتراك للمجتمع المدفوع (مثال: أرسل إيصال التحويل إلى الإدارة)..." style="display:block;"></textarea>
-            <div style="font-size:11px;color:#64748b;line-height:1.6;margin:-2px 0 10px;">المبلغ 0 يجعل المجتمع مجانيًا. الإصدار الحالي يسجل طلب الاشتراك للمراجعة اليدوية، ويحتاج بوابة دفع وخادمًا للتحصيل الإلكتروني.</div>
-            <button class="btn-primary" id="createCommunityBtn" onclick="window.createCommunity()" style="width:100%;padding:12px;border-radius:var(--r-md);">
-                <i class="fas fa-plus"></i> إنشاء المجتمع
-            </button>
+        <div class="cm-hub-head">
+            <div class="cm-hub-title"><span class="cm-hub-ic"><i class="fas fa-people-group"></i></span><div><h3>المجتمعات</h3><small>تواصل مع من يشاركونك اهتماماتك</small></div></div>
+            <button type="button" class="cm-create-btn" onclick="window.cmOpenCreate()"><i class="fas fa-plus"></i> إنشاء مجتمع</button>
         </div>
-        <h4 style="border-top:1px solid var(--border);padding-top:16px;font-size:15px;font-weight:800;">قائمة المجتمعات</h4>
+        <div class="cm-hub-tools">
+            <div class="cm-search"><i class="fas fa-search s"></i><input type="text" id="commSearchInput" oninput="window.searchCommunities(this.value)" placeholder="ابحث باسم المجتمع أو وصفه..." autocomplete="off" /><button type="button" class="clr" id="cmSearchClear" onclick="window.cmClearSearch()"><i class="fas fa-times"></i></button></div>
+            <div class="cm-seg"><button type="button" id="cmTabMine" onclick="window.cmSetTab('mine')"><i class="fas fa-user-group"></i> مجتمعاتي <b id="cmCntMine">0</b></button><button type="button" id="cmTabDiscover" onclick="window.cmSetTab('discover')"><i class="fas fa-compass"></i> اكتشف <b id="cmCntDiscover">0</b></button></div>
+            <div class="cm-filters" id="cmHubFilters"><button type="button" class="cm-fchip active" data-f="all" onclick="window.cmSetFilter('all')">الكل</button><button type="button" class="cm-fchip" data-f="free" onclick="window.cmSetFilter('free')">مجانية</button><button type="button" class="cm-fchip" data-f="paid" onclick="window.cmSetFilter('paid')">مدفوعة</button><select class="cm-sort" id="cmSort" onchange="window.cmSetSort(this.value)"><option value="popular">الأكثر أعضاءً</option><option value="new">الأحدث</option></select></div>
+        </div>
         <div id="communitiesListArea"></div>
+    </div>
+</div>
+
+<!-- نافذة إنشاء مجتمع (نفس معرّفات الحقول القديمة ليعمل createCommunity دون تغيير) -->
+<div class="cm-sheet" id="cmCreateSheet" onclick="if(event.target===this)window.cmCloseCreate()">
+    <div class="cm-sheet-card">
+        <div class="cm-sheet-head"><h3><i class="fas fa-plus-circle"></i> إنشاء مجتمع جديد</h3><button type="button" class="cm-x" onclick="window.cmCloseCreate()"><i class="fas fa-times"></i></button></div>
+        <div class="cm-sheet-body">
+            <label for="communityNameInput">اسم المجتمع</label>
+            <input type="text" id="communityNameInput" maxlength="40" placeholder="مثال: مطوّرو الويب العرب" />
+            <label for="communityDescInput">وصف المجتمع <span style="font-weight:600;color:#94a3b8">(اختياري)</span></label>
+            <textarea id="communityDescInput" rows="3" maxlength="240" placeholder="عرّف الأعضاء بموضوع المجتمع وقواعده..."></textarea>
+            <label>نوع المجتمع</label>
+            <div class="cm-seg"><button type="button" id="cmPlanFree" class="active" onclick="window.cmSetPlan('free')"><i class="fas fa-unlock"></i> مجاني</button><button type="button" id="cmPlanPaid" onclick="window.cmSetPlan('paid')"><i class="fas fa-crown"></i> مدفوع</button></div>
+            <div id="cmPaidFields" style="display:none;">
+                <div class="cm-grid3" style="margin-top:12px;">
+                    <div><label style="margin-top:0">سعر الاشتراك</label><input type="number" id="communityPriceInput" min="0" step="0.01" placeholder="0" /></div>
+                    <div><label style="margin-top:0">العملة</label><select id="communityCurrencyInput"><option value="EGP">جنيه</option><option value="USD">USD</option><option value="SAR">ريال</option><option value="AED">درهم</option></select></div>
+                    <div class="full"><label style="margin-top:0">الدورة</label><select id="communityBillingInput"><option value="monthly">شهري</option><option value="yearly">سنوي</option></select></div>
+                </div>
+                <label for="communityPaymentInstructions">تعليمات للمشترك</label>
+                <textarea id="communityPaymentInstructions" rows="2" placeholder="مثال: بعد القبول ستصلك رابط الدروس وجدول اللقاءات..."></textarea>
+                <div class="cm-note"><i class="fas fa-wallet" style="color:#6366f1"></i> عند اشتراك عضو يُحجز المبلغ من محفظته، وعند قبولك الطلب يُضاف صافي المبلغ إلى <b>أرباح المجتمعات</b> في محفظتك (قابلة للسحب أو الاستخدام في الإعلانات والاشتراكات).</div>
+            </div>
+        </div>
+        <div class="cm-sheet-foot"><button type="button" class="cm-btn ghost" onclick="window.cmCloseCreate()">إلغاء</button><button type="button" class="cm-btn primary" id="createCommunityBtn" onclick="window.cmSubmitCreate()"><i class="fas fa-plus"></i> إنشاء المجتمع</button></div>
     </div>
 </div>
 
@@ -1106,7 +1115,8 @@ body { padding-top: var(--nav-h, 60px) !important; }
 <div class="modal" id="communityViewModal">
     <div class="modal-content" style="padding:26px;max-width:720px;">
         <span onclick="window.closeModal('communityViewModal')" class="close-btn"><em class="fas fa-times"></em></span>
-        <div style="background:linear-gradient(135deg,var(--primary) 0%,var(--accent) 100%);color:#fff;padding:26px;border-radius:var(--r-xl);margin-bottom:22px;text-align:center;position:relative;overflow:hidden;">
+        <div id="cmHero"></div><div id="cmTabs"></div>
+        <div id="cmLegacyHero" style="background:linear-gradient(135deg,var(--primary) 0%,var(--accent) 100%);color:#fff;padding:26px;border-radius:var(--r-xl);margin-bottom:22px;text-align:center;position:relative;overflow:hidden;">
             <div style="position:absolute;inset:0;background:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2220%22 cy=%2220%22 r=%2220%22 fill=%22rgba(255,255,255,0.05)%22/><circle cx=%2280%22 cy=%2280%22 r=%2230%22 fill=%22rgba(255,255,255,0.04)%22/></svg>');"></div>
             <h2 id="communityViewTitle" style="margin:0 0 10px;font-size:22px;position:relative;">اسم المجتمع</h2>
             <p id="communityViewDesc" style="margin:0 0 18px;font-size:14px;opacity:0.85;position:relative;"></p>
@@ -1164,8 +1174,9 @@ body { padding-top: var(--nav-h, 60px) !important; }
 <script type="module" src="app.js?v=20261218-ads2"></script>
 <script type="module" src="paid-communities.js?v=20261218-wallet3"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
-<script type="module" src="community-pro.js?v=20261218-cpro2"></script>
+<script type="module" src="community-pro.js?v=20261219-hub1"></script>
 <script type="module" src="wallet.js?v=20261218-wallet3"></script>
+<script type="module" src="community-hub.js?v=20261219-hub1"></script>
 
 <!-- ══════════════════════════════════════════════
      القائمة الكاملة (Full Menu Overlay)
