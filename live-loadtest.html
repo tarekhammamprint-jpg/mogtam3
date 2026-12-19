@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار قدرة جهاز المعلم على البث</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:16px;line-height:1.7}
+  .card{max-width:760px;margin:0 auto 14px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
+  h1{margin:0 0 6px;font-size:20px}h2{margin:0 0 10px;font-size:15px}p,li{color:#94a3b8;font-size:13px}
+  label{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:700;font-size:14px}
+  input[type=number],select{background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:8px 10px;font:inherit;width:110px}
+  button{border:0;border-radius:999px;padding:11px 22px;font:800 14px inherit;cursor:pointer;color:#fff;background:linear-gradient(135deg,#6366f1,#7c3aed)}
+  button.stop{background:#ef4444}button:disabled{opacity:.5}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}th,td{padding:7px 6px;border-bottom:1px solid #334155;text-align:center}th{color:#94a3b8}
+  .ok{color:#22c55e;font-weight:800}.warn{color:#f59e0b;font-weight:800}.bad{color:#ef4444;font-weight:800}
+  #verdict{font-size:15px;font-weight:800;margin-top:12px;line-height:1.9}#log{font-size:12px;color:#94a3b8;margin-top:8px;max-height:110px;overflow:auto}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>اختبار قدرة جهاز المعلم على البث</h1>
+  <p>شغّل هذه الصفحة <b>على جهاز المعلم نفسه</b> (الهاتف أو الحاسوب الذي سيبث منه) وبنفس الشبكة. تُنشئ اتصالات بث تجريبية داخل الجهاز وتزيدها تدريجياً وتقيس: هل تثبت الجودة؟ هل يتباطأ الجهاز؟ وما أكبر عدد مستمعين يتحمله بأمان.</p>
+  <ul>
+    <li>لا يُرسل شيء عبر الإنترنت، فالاختبار يقيس ثقل التشفير والإرسال على الجهاز فقط، ولا يقيس سرعة شبكة الطلاب.</li>
+    <li>يعمل المستقبِل على الجهاز نفسه أيضاً، فالنتيجة <b>متحفظة</b> قليلاً (أسوأ من الواقع).</li>
+    <li>أبقِ الشاشة مفتوحة والبطارية مشحونة، ولا تستخدم تطبيقات أخرى أثناء الاختبار.</li>
+  </ul>
+</div>
+<div class="card">
+  <h2>الإعدادات</h2>
+  <label>أقصى عدد مستمعين للاختبار <input type="number" id="max" value="100" min="10" max="300" step="10"></label>
+  <label>زيادة كل خطوة <input type="number" id="step" value="10" min="5" max="50" step="5"></label>
+  <label><input type="checkbox" id="video"> اختبار بالصوت والصورة (يستهلك أكثر)</label>
+  <div style="margin-top:12px;display:flex;gap:8px"><button id="go">ابدأ الاختبار</button><button id="stop" class="stop" disabled>إيقاف</button></div>
+  <div id="log"></div>
+</div>
+<div class="card">
+  <h2>النتائج</h2>
+  <table><thead><tr><th>المستمعون</th><th>اتصل</th><th>الفقد %</th><th>التأخر (ms)</th><th>بطء الجهاز (ms)</th><th>الإرسال (Mbps)</th><th>الحكم</th></tr></thead><tbody id="rows"></tbody></table>
+  <div id="verdict"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const STEP_MS = 7000;                       // مدة قياس كل خطوة
+let running = false, pairs = [], stream = null, ctx = null, canvasTimer = null, lag = [], lagTimer = null;
+const log = (t) => { const d = $('log'); d.innerHTML = t + '<br>' + d.innerHTML; };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function makeStream(withVideo) {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  // ضجيج مُعدَّل: يشبه الكلام من حيث ثقل التشفير ويمنع توقف الإرسال عند الصمت (DTX)
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (0.35 + 0.25 * Math.sin(i / 2500));
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const dest = ctx.createMediaStreamDestination(); src.connect(dest); src.start();
+  const s = dest.stream;
+  if (withVideo) {
+    const cv = document.createElement('canvas'); cv.width = 640; cv.height = 360; const g = cv.getContext('2d'); let t = 0;
+    canvasTimer = setInterval(() => { t++; g.fillStyle = `hsl(${t * 3 % 360},70%,40%)`; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) g.fillRect((t * (i + 3) * 7) % 640, (i * 37 + t * 5) % 360, 60, 30); }, 1000 / 24);
+    cv.captureStream(24).getVideoTracks().forEach(tr => s.addTrack(tr));
+  }
+  return s;
+}
+
+async function addPair() {
+  const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+  a.onicecandidate = e => e.candidate && b.addIceCandidate(e.candidate).catch(() => { });
+  b.onicecandidate = e => e.candidate && a.addIceCandidate(e.candidate).catch(() => { });
+  stream.getTracks().forEach(t => a.addTrack(t, stream));
+  const offer = await a.createOffer(); await a.setLocalDescription(offer); await b.setRemoteDescription(offer);
+  const ans = await b.createAnswer(); await b.setLocalDescription(ans); await a.setRemoteDescription(ans);
+  const p = { a, b, last: { bytes: 0 } }; pairs.push(p); return p;
+}
+const connected = (p) => p.a.connectionState === 'connected' || p.a.iceConnectionState === 'connected' || p.a.iceConnectionState === 'completed';
+
+async function measure(n, seconds) {
+  const t0 = performance.now(); lag = [];
+  const before = await totals();
+  await sleep(seconds * 1000);
+  const after = await totals(), dt = (performance.now() - t0) / 1000;
+  const sorted = lag.slice().sort((x, y) => x - y), p95 = sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : 0;
+  const ok = pairs.filter(connected).length;
+  const loss = after.rtt.length ? after.lossSum / after.lossN * 100 : 0;
+  const rtt = after.rtt.length ? after.rtt.reduce((x, y) => x + y, 0) / after.rtt.length * 1000 : 0;
+  const mbps = (after.bytes - before.bytes) * 8 / dt / 1e6;
+  return { n, ok, loss, rtt, p95, mbps };
+}
+async function totals() {
+  let bytes = 0, lossSum = 0, lossN = 0; const rtt = [];
+  for (const p of pairs) {
+    try {
+      const st = await p.a.getStats();
+      st.forEach(r => {
+        if (r.type === 'outbound-rtp') bytes += r.bytesSent || 0;
+        if (r.type === 'remote-inbound-rtp') { if (typeof r.roundTripTime === 'number') rtt.push(r.roundTripTime); if (typeof r.fractionLost === 'number') { lossSum += r.fractionLost; lossN++; } }
+      });
+    } catch (e) { }
+  }
+  return { bytes, lossSum, lossN, rtt };
+}
+const verdict = (r) => {
+  if (r.ok < r.n) return ['bad', 'غير آمن (فشل اتصالات)'];
+  if (r.loss > 5 || r.p95 > 250) return ['bad', 'غير آمن'];
+  if (r.loss > 2 || r.p95 > 120 || r.rtt > 300) return ['warn', 'حدّي'];
+  return ['ok', 'آمن'];
+};
+
+async function run() {
+  running = true; $('go').disabled = true; $('stop').disabled = false; $('rows').innerHTML = ''; $('verdict').textContent = ''; $('log').innerHTML = '';
+  const max = Math.min(300, +$('max').value || 100), step = Math.max(5, +$('step').value || 10), withVideo = $('video').checked;
+  let battery = null, b0 = null; try { battery = await navigator.getBattery(); b0 = battery.level; } catch (e) { }
+  try {
+    stream = await makeStream(withVideo);
+    let last = 0, safe = 0, prev = performance.now();
+    lagTimer = setInterval(() => { const n = performance.now(); lag.push(Math.max(0, n - prev - 100)); prev = n; }, 100);
+    for (let n = step; n <= max && running; n += step) {
+      log(`جاري إنشاء ${n} اتصال...`);
+      while (pairs.length < n && running) { try { await addPair(); } catch (e) { log('تعذر إنشاء اتصال: ' + e.message); break; } }
+      await sleep(2500);                                    // استقرار الاتصالات
+      const r = await measure(n, STEP_MS / 1000), [cls, txt] = verdict(r);
+      $('rows').insertAdjacentHTML('beforeend', `<tr><td>${r.n}</td><td>${r.ok}</td><td>${r.loss.toFixed(1)}</td><td>${r.rtt.toFixed(0)}</td><td>${r.p95.toFixed(0)}</td><td>${r.mbps.toFixed(2)}</td><td class="${cls}">${txt}</td></tr>`);
+      if (cls === 'ok') safe = n; last = n;
+      if (cls === 'bad') { log('توقف الاختبار: تجاوز الجهاز حدّه.'); break; }
+    }
+    const bat = (battery && b0 != null) ? ` | استهلاك البطارية أثناء الاختبار: ${((b0 - battery.level) * 100).toFixed(1)}%` : '';
+    $('verdict').innerHTML = safe
+      ? `الحد الآمن لهذا الجهاز: <span class="ok">${safe} مستمعاً</span> (${withVideo ? 'صوت وصورة' : 'صوت فقط'})${bat}.<br><span style="color:#94a3b8;font-size:12px;font-weight:600">نوصي بترك هامش 20%: استخدم ${Math.floor(safe * 0.8)} كحدّ أقصى للبث العادي لهذا المعلم. فوق ذلك استخدم البث الجماهيري.</span>`
+      : `لم ينجح الجهاز في أول خطوة (${step} مستمعاً) بأمان. استخدم البث الجماهيري لهذا المعلم، أو جهازاً أقوى.${bat}`;
+  } catch (e) { log('خطأ: ' + (e.message || e)); }
+  stop();
+}
+function stop() {
+  running = false; clearInterval(lagTimer); clearInterval(canvasTimer);
+  pairs.forEach(p => { try { p.a.close(); p.b.close(); } catch (e) { } }); pairs = [];
+  try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) { } try { ctx && ctx.close(); } catch (e) { }
+  $('go').disabled = false; $('stop').disabled = true;
+}
+$('go').onclick = run; $('stop').onclick = stop;
+</script>
+</body>
+</html>

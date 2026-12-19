@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta content="width=device-width,initial-scale=1.0,viewport-fit=cover" name="viewport" />
     <title>مجتمعنا — منصة التواصل العربية</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+<link rel="preconnect" href="https://mogtam3-1b98f-default-rtdb.firebaseio.com" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
@@ -163,8 +165,6 @@ body { padding-top: var(--nav-h, 60px) !important; }
 }
 </style>
 </head>
-<script>window.FontAwesomeConfig={autoReplaceSvg:false}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
 <body>
 
 <!-- ══════════════════════════════════════════════
@@ -1159,7 +1159,6 @@ body { padding-top: var(--nav-h, 60px) !important; }
 <!-- ══════════════════════════════════════════════
      سكريبتات
 ══════════════════════════════════════════════ -->
-<script>window.FontAwesomeConfig={autoReplaceSvg:false};</script>
 <script>
     // حسابات الإدارة العامة — استخدم معرّف تسجيل الدخول، وليس الاسم الظاهر.
     window.PLATFORM_ADMIN_HANDLES = ['اسلام', '@اسلام'];
@@ -1167,12 +1166,21 @@ body { padding-top: var(--nav-h, 60px) !important; }
         return window.PLATFORM_ADMIN_HANDLES.includes(String(handle || '').trim().toLowerCase());
     };
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
 <script src="hovercard.js?v=20261216-avatars2"></script>
+<script>
+/* وحدة البث المباشر (50KB) لا تُحمَّل عند فتح المنصة؛ تُحمَّل عند أول بث أو انضمام */
+(function () {
+  ['lvStart', 'lvJoin'].forEach(function (n) {
+    window[n] = function () {
+      var a = arguments;
+      return import('./live-broadcast.js?v=20261220-live4').then(function () { return window[n].apply(null, a); });
+    };
+  });
+})();
+</script>
 <script type="module" src="video-call.js?v=20261219-live2"></script>
-<script type="module" src="live-broadcast.js?v=20261220-live4"></script>
 <script type="module" src="cpx-rewards.js?v=20260823"></script>
-<script type="module" src="app.js?v=20261220-xs1"></script>
+<script type="module" src="app.js?v=20261221-perf1"></script>
 <script type="module" src="paid-communities.js?v=20261220-fee1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
 <script type="module" src="community-pro.js?v=20261219-hub3"></script>

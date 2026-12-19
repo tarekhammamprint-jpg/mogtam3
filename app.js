@@ -45,9 +45,7 @@ window.renderNewsChannels = async () => {
     const area = document.getElementById('newsChannelsArea');
     if (!area) return;
     try {
-        const snap = await get(ref(db, 'users'));
-        if (!snap.exists()) return;
-        const allU = snap.val();
+        const allU = (window.allUsersData && Object.keys(window.allUsersData).length) ? window.allUsersData : ((await get(ref(db, 'users'))).val() || {});
         const channels = Object.entries(allU).filter(([, u]) => u.isNewsBot);
         if (channels.length === 0) { area.style.display = 'none'; return; }
         const myI = new Set(window.allUsersData[window.currentUser]?.interests || []);
@@ -262,9 +260,8 @@ window.renderRSChannels = async () => {
     const list = document.getElementById('rsChannelsList');
     if (!wrap || !list) return;
     try {
-        const snap = await get(ref(db, 'users'));
-        if (!snap.exists()) return;
-        const channels = Object.entries(snap.val()).filter(([,u]) => u.isNewsBot);
+        const usersAll = (window.allUsersData && Object.keys(window.allUsersData).length) ? window.allUsersData : ((await get(ref(db, 'users'))).val() || {});
+        const channels = Object.entries(usersAll).filter(([,u]) => u.isNewsBot);
         if (channels.length === 0) { wrap.style.display = 'none'; return; }
         wrap.style.display = 'block';
         list.innerHTML = channels.slice(0, 6).map(([id, u]) => {
@@ -3659,11 +3656,23 @@ function listenToReels() {
     });
 }
 
-function listenToUsers(){ onValue(ref(db,'users'), s => { if(s.exists()){ window.allUsersData = s.val(); if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } }); }
-function listenToAllFriends(){ onValue(ref(db,'friends'), s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } }); }
+/* تخفيف الحمل: تحديثات users/friends/communities تصل بكثرة (حضور المستخدمين مثلاً).
+ * نعالج أحدث لقطة فقط وبفاصل أدنى، بدل إعادة بناء الواجهة وتحويل الشجرة كلها عند كل حدث. */
+function coalesce(minGapMs, handler) {
+    let latest = null, timer = null, lastRun = 0;
+    return (snap) => {
+        latest = snap;
+        if (timer) return;
+        const wait = Math.max(0, minGapMs - (Date.now() - lastRun));
+        const run = () => { timer = null; lastRun = Date.now(); const s = latest; latest = null; if (s) handler(s); };
+        if (wait === 0) run(); else timer = setTimeout(run, wait);
+    };
+}
+function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ window.allUsersData = s.val(); if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
+function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } })); }
 function listenToUnreadChats(){ onValue(ref(db,`users/${window.currentUser}/unreadChats`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`users/${window.currentUser}/unreadChats/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`users/${window.currentUser}/unreadChats/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } for(let x in window.unreadChatsData){ let c = window.unreadChatsData[x], p = window.previousUnreadChats[x]||0; t+=c; if(c>p && x!==window.currentChatTarget && x!==window.mpCurrentTarget) window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(x)} رسالة`, window.allUsersData[x]?.profilePic); } window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToRecentChats(){ onValue(ref(db,`users/${window.currentUser}/recentChats`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
-function listenToCommunities() { onValue(ref(db, 'communities'), s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); }); }
+function listenToCommunities() { onValue(ref(db, 'communities'), coalesce(500, s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); })); }
 
 // ── viewer صورة الخبر — انبثاق داخلي ─────────────────────────
 window.openNewsImageViewer = (imgSrc, sourceName) => {
