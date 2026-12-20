@@ -248,7 +248,7 @@ function commentHTML(cm, p, commId, isAdmin) {
   const isBest = p.bestComment === cm.id;
   const canBest = p.postType === 'question' && me && (isAdmin || p.author === me);
   const canDel = me && (isAdmin || cm.author === me);
-  return `<div class="cp-comment ${isBest ? 'best' : ''}"><a href="#/@${esc(cm.author)}"><img src="${esc(pic)}" onerror="this.src='${dA}'"></a><div style="flex:1;min-width:0"><div class="cp-bubble"><strong class="post-author" data-hc="${esc(cm.author)}">${esc(name)}</strong>${isBest ? ' <span class="cp-best-tag"><i class="fas fa-circle-check"></i> أفضل إجابة</span>' : ''}<div class="t">${window.formatMentions ? window.formatMentions(cm.text) : esc(cm.text)}</div></div><div class="cp-cmeta"><span>${ago(cm.timestamp)}</span>${canBest ? `<span onclick="window.cpMarkBest('${commId}','${p.id}','${cm.id}')">${isBest ? 'إلغاء أفضل إجابة' : 'اختيار كأفضل إجابة'}</span>` : ''}${canDel ? `<span onclick="window.cpDeleteComment('${commId}','${p.id}','${cm.id}')" style="color:#ef4444">حذف</span>` : ''}</div></div></div>`;
+  return `<div class="cp-comment ${isBest ? 'best' : ''}"><a href="#/@${esc(cm.author)}"><img src="${esc(pic)}" onerror="this.src='${dA}'"></a><div style="flex:1;min-width:0"><div class="cp-bubble"><strong class="post-author" data-hc="${esc(cm.author)}">${esc(name)}</strong>${isBest ? ' <span class="cp-best-tag"><i class="fas fa-circle-check"></i> أفضل إجابة</span>' : ''}<div class="t">${window.formatMentions ? window.formatMentions(cm.text) : esc(cm.text)}</div>${window.cmtImgHTML ? window.cmtImgHTML(cm.image) : ''}</div><div class="cp-cmeta"><span>${ago(cm.timestamp)}</span>${canBest ? `<span onclick="window.cpMarkBest('${commId}','${p.id}','${cm.id}')">${isBest ? 'إلغاء أفضل إجابة' : 'اختيار كأفضل إجابة'}</span>` : ''}${canDel ? `<span onclick="window.cpDeleteComment('${commId}','${p.id}','${cm.id}')" style="color:#ef4444">حذف</span>` : ''}</div></div></div>`;
 }
 
 function pollHTML(p, commId) {
@@ -297,7 +297,7 @@ function cardHTML(p, commId, c, isAdmin) {
       <button class="action-btn" onclick="var i=document.getElementById('commComment_${p.id}');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});i.focus()}"><i class="far fa-comment-alt"></i> ${p.postType === 'question' ? 'أجب' : 'تعليق'}${all.length ? ' (' + all.length + ')' : ''}</button>
       <button class="action-btn" onclick="window.cpCopyLink('${commId}')"><i class="fas fa-share"></i> مشاركة</button></div>
     <div class="comments-section"><div class="cp-ctrl" style="border:0;margin:0;padding:0">${shown.map(cm => commentHTML(cm, p, commId, isAdmin)).join('')}${hidden > 0 ? `<div class="show-more-btn" onclick="window.cpShowAll('${commId}','${p.id}')">عرض كل التعليقات (${all.length})</div>` : ''}</div>
-      ${me ? `<div class="comment-input-area"><img src="${esc(myPic)}" class="avatar-small" style="width:32px;height:32px" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput?.(this)" id="commComment_${p.id}" class="comment-input" placeholder="${p.postType === 'question' ? 'اكتب إجابتك...' : 'اكتب تعليقاً...'}" onkeypress="if(event.key==='Enter')window.addCommPostComment('${commId}','${p.id}')"><button class="btn-primary" style="padding:8px 15px;border-radius:20px" onclick="window.addCommPostComment('${commId}','${p.id}')"><i class="fas fa-paper-plane"></i></button></div>` : ''}</div></div>`;
+      ${me ? `<div class="comment-input-area" data-cmt-area="1"><div class="cmt-prev"></div><img src="${esc(myPic)}" class="avatar-small" style="width:32px;height:32px" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput?.(this)" id="commComment_${p.id}" class="comment-input" placeholder="${p.postType === 'question' ? 'اكتب إجابتك...' : 'اكتب تعليقاً...'}" onkeypress="if(event.key==='Enter')window.addCommPostComment('${commId}','${p.id}')">${window.cmtAttachHTML ? window.cmtAttachHTML() : ''}<button class="btn-primary" style="padding:8px 15px;border-radius:20px" onclick="window.addCommPostComment('${commId}','${p.id}')"><i class="fas fa-paper-plane"></i></button></div>` : ''}</div></div>`;
 }
 
 function topHTML(posts) {
@@ -352,6 +352,30 @@ window.cpSkeleton = () => { styles(); return '<div class="cp-skel"></div><div cl
 window.cpFilter = (commId, k) => { S.filter[commId] = k; paint(commId); };
 window.cpLoadMore = (commId) => { window._cpLimit = window._cpLimit || {}; window._cpLimit[commId] = (window._cpLimit[commId] || 30) + 30; window.renderCommunityFeed?.(commId); };
 window.cpShowAll = (commId, postId) => { S.open.add(postId); paint(commId); };
+
+/* تعليق في المجتمع: نص و/أو صورة (تُرفع عبر مركز الرفع) + إشعارات صاحب المنشور والمذكورين */
+window.addCommPostComment = async (commId, postId) => {
+  const inp = $(`commComment_${postId}`); if (!inp || !window.currentUser) return;
+  const area = inp.closest('[data-cmt-area]'), file = area && area._cmtFile, txt = inp.value.trim();
+  if (!txt && !file) return;
+  const btn = area && area.querySelector('button.btn-primary'), restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i>'; } };
+  let image = null;
+  if (file) {
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
+    try { image = await window.cmtUpload(file); } catch (e) { console.error(e); restore(); return window.dlgAlert?.('تعذر رفع الصورة. حاول مرة أخرى.', 'danger', 'خطأ'); }
+    window.cmtClear(area); restore();
+  }
+  inp.value = '';
+  const data = { author: window.currentUser, text: txt, timestamp: Date.now() }; if (image) data.image = image;
+  try { await push(ref(db, `communityPosts/${commId}/${postId}/comments`), data); }
+  catch (e) { console.error(e); inp.value = txt; return window.dlgAlert?.('تعذر نشر التعليق.', 'danger', 'خطأ'); }
+  const c = getComm(commId), post = S.data[commId]?.posts.find(x => x.id === postId) || {};
+  const notify = (uid, extra) => { if (uid && uid !== window.currentUser) push(ref(db, `users/${uid}/notifications`), { ...extra, from: window.currentUser, communityId: commId, communityName: c.name || '', postId, timestamp: Date.now(), read: false }).catch(() => { }); };
+  notify(post.author, { type: 'community_comment' });
+  Object.keys(window.allUsersData || {}).forEach(uid => {
+    if (uid !== window.currentUser && txt && new RegExp(`(^|\\s)@${uid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|$)`, 'i').test(txt)) notify(uid, { type: 'mention' });
+  });
+};
 
 /* ═════════════════════ إجراءات المشرف والأعضاء ═════════════════════ */
 window.cpTogglePin = async (commId, postId, pin) => {

@@ -748,6 +748,52 @@ window.openEditProfileModal = () => { window.saveRouteScrollPosition?.(); window
 window.openReelsViewer = (idx) => { if(!window.currentUser) return window.showRegisterModal(); window.saveRouteScrollPosition?.(); window.currentReelIdx = idx; window.location.hash = '#/reels'; };
 window.closeReelsViewer = () => { window.location.hash = ''; let m = $('reelsViewerModal'); if(m) m.classList.remove('show'); document.body.style.overflow = 'auto'; };
 
+/* ═══ صور التعليقات: اليوميات والبروفايل والمجتمعات والنافذة ═══
+ * التعليق: { author, text, image?, timestamp }. تُضغط الصورة (حتى 1280px) وتُرفع عبر مركز الرفع الحالي. */
+window.cmtImgHTML = (url) => {
+    if (!url || !/^https?:\/\//i.test(url)) return '';
+    return `<img class="cmt-img" src="${String(url).replace(/"/g, '&quot;')}" loading="lazy" alt="صورة" onclick="event.stopPropagation();window.openCommentImage(this.src)" onerror="this.style.display='none'">`;
+};
+window.openCommentImage = (src) => {
+    const z = document.createElement('div');
+    z.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2147483647;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:10px';
+    z.innerHTML = `<img src="${String(src).replace(/"/g, '&quot;')}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px">`;
+    z.onclick = () => z.remove(); document.body.appendChild(z);
+};
+window.cmtPick = (input) => {
+    const f = input.files && input.files[0]; input.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) return window.dlgAlert?.('اختر صورة فقط.', 'warning', 'ملف غير مدعوم');
+    if (f.size > 15 * 1048576) return window.dlgAlert?.('حجم الصورة أكبر من 15 ميجابايت.', 'warning', 'صورة كبيرة');
+    const area = input.closest('[data-cmt-area]'); if (!area) return;
+    area._cmtFile = f;
+    const prev = area.querySelector('.cmt-prev'); if (!prev) return;
+    prev.innerHTML = `<div class="cmt-thumb"><img src="${URL.createObjectURL(f)}"><button type="button" title="إزالة" onclick="window.cmtClear(this.closest('[data-cmt-area]'))"><i class="fas fa-times"></i></button></div>`;
+    prev.classList.add('on');
+};
+window.cmtClear = (area) => {
+    if (!area) return; area._cmtFile = null;
+    const prev = area.querySelector('.cmt-prev'); if (prev) { prev.innerHTML = ''; prev.classList.remove('on'); }
+};
+window.cmtPrepare = (file) => new Promise((res) => {
+    if (!/^image\/(jpe?g|png|webp)$/.test(file.type) || file.size < 300 * 1024) return res(file);   // GIF والصغيرة تُرفع كما هي
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((b) => { URL.revokeObjectURL(url); res(b && b.size < file.size ? new File([b], 'comment.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(file); };
+    img.src = url;
+});
+window.cmtUpload = async (file) => window.uploadToCloudinary(await window.cmtPrepare(file), 'image');
+window.cmtAttachHTML = () => `<label class="cmt-attach" title="إرفاق صورة"><i class="far fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="window.cmtPick(this)"></label>`;
+
+// الضغط على شعار «مجتمعنا» (حاسوب) أو زر المنزل (هاتف): تحديث الصفحة كاملة من الصفحة الرئيسية
+window.refreshHome = () => {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }   // نزيل #/... ليعود لليوميات
+    location.reload();
+};
 window.goHome = () => {
     if(!window.currentUser) { window.location.replace('#/login'); return; }
     window.location.hash = ''; window.scrollTo({top:0, behavior:'smooth'}); $('chatBox').classList.remove('show'); $('floatingChat').style.display='none';
@@ -1281,7 +1327,7 @@ window.openMediaViewer = (items, startIdx, post) => {
                 <div style="flex:1;">
                     <div style="background:#f1f5f9;border-radius:12px;padding:8px 12px;">
                         <div style="font-weight:700;font-size:13px;">${cD}</div>
-                        <div style="font-size:13px;">${c.text||''}</div>
+                        <div style="font-size:13px;">${c.text||''}</div>${window.cmtImgHTML(c.image)}
                     </div>
                     <div style="display:flex;gap:12px;margin-top:4px;padding-right:6px;">
                         <span onclick="window.toggleCommentLike('${post.id}','${c.id}',null,this)" style="font-size:12px;cursor:pointer;font-weight:700;color:${cLiked?'#ef4444':'#64748b'};">إعجاب${cLikes>0?' '+cLikes:''}</span>
@@ -1510,9 +1556,9 @@ function createPostHTML(p, cp, it=false, im=false) {
         }
         pb = `<div class="post-clickable" ${ca}>${pTxt}${newsImgHtml}${window.renderMediaGallery(p)}</div>`;
     }
-    let cmh = ''; if(p.comments && typeof p.comments === 'object') { let ca = Object.entries(p.comments).map(([id,val]) => ({id,...val})).sort((a,b) => a.timestamp - b.timestamp), cs = ca; cs.forEach((c, cix) => { const isExtra = !im && cix < ca.length - 2; const canDelC = window.currentUser && (c.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser)); const cDel = canDelC ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}',null)" style="margin-right:5px;color:#ef4444;">حذف</span>` : ''; let cPic = window.allUsersData[c.author]?.profilePic || dA, cD = window.getDisplayName(c.author), sct = window.formatMentions(c.text), rh = ''; let cLikes = c.likes && typeof c.likes === 'object' ? c.likes : {}, cLc = Object.keys(cLikes).length, cLiked = window.currentUser && !!cLikes[window.currentUser]; let cLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}',null,this)" style="margin-right:5px;color:${cLiked?'#ef4444':'inherit'};font-weight:${cLiked?'800':'inherit'};">إعجاب${cLc>0?` <span class="lc-count">${cLc}</span>`:''}</span>` : ''; if(c.replies && typeof c.replies === 'object') { Object.entries(c.replies).map(([rid,val]) => ({rid,...val})).sort((a,b) => a.timestamp - b.timestamp).forEach(r => { let rPic = window.allUsersData[r.author]?.profilePic || dA, rD = window.getDisplayName(r.author), srt = window.formatMentions(r.text), srb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${r.author}')" style="margin-top:4px;display:inline-block;margin-right:5px;">رد</span>` : ''; let rDel = (window.currentUser && (r.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser))) ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}','${r.rid}')" style="margin-top:4px;display:inline-block;margin-right:5px;color:#ef4444;">حذف</span>` : ''; let rLikes = r.likes && typeof r.likes === 'object' ? r.likes : {}, rLc = Object.keys(rLikes).length, rLiked = window.currentUser && !!rLikes[window.currentUser]; let rLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}','${r.rid}',this)" style="margin-top:4px;display:inline-block;margin-right:5px;color:${rLiked?'#ef4444':'inherit'};font-weight:${rLiked?'800':'inherit'};">إعجاب${rLc>0?` <span class="lc-count">${rLc}</span>`:''}</span>` : ''; rh += `<div class="comment reply-block" data-rid="${r.rid}" style="margin-bottom:8px;"><a href="#/@${r.author}"><img src="${rPic}" class="avatar-small" style="width:24px;height:24px;"></a><div style="flex:1;"><div class="comment-text-box" style="background:#fff;border:1px solid #e2e8f0;margin-bottom:2px;padding:8px 12px;"><a href="#/@${r.author}" class="comment-author" data-hc="${r.author}" style="color:inherit; text-decoration:none; display:block;">${rD}</a><div>${srt}</div></div>${rLb}${srb}${rDel}</div></div>`; }); } let rb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${c.author}')">رد</span>` : ''; cmh += `<div class="comment${isExtra ? ' comment-extra' : ''}" data-cid="${c.id}"><a href="#/@${c.author}"><img src="${cPic}" class="avatar-small" style="width:28px;height:28px;"></a><div style="flex:1;"><div class="comment-text-box"><a href="#/@${c.author}" class="comment-author" data-hc="${c.author}" style="color:inherit; text-decoration:none; display:block;">${cD}</a><div>${sct}</div></div>${cLb}${rb}${cDel}${(rh && !im) ? `<span class="reply-btn replies-toggle" onclick="event.stopPropagation();window.toggleReplies(this)" style="margin-right:5px;">عرض الردود (${Object.keys(c.replies).length})</span>` : ''}<div id="replies_${c.id}" class="replies-wrap${(rh && !im) ? ' replies-collapsed' : ''}">${rh}</div></div></div>`; }); if(!im && ca.length > 2) cmh = `<div class="show-all-comments" data-n="${ca.length}" onclick="event.stopPropagation();window.toggleAllComments('${p.id}',this)">عرض كل التعليقات (${ca.length})</div>` + cmh; }
+    let cmh = ''; if(p.comments && typeof p.comments === 'object') { let ca = Object.entries(p.comments).map(([id,val]) => ({id,...val})).sort((a,b) => a.timestamp - b.timestamp), cs = ca; cs.forEach((c, cix) => { const isExtra = !im && cix < ca.length - 2; const canDelC = window.currentUser && (c.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser)); const cDel = canDelC ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}',null)" style="margin-right:5px;color:#ef4444;">حذف</span>` : ''; let cPic = window.allUsersData[c.author]?.profilePic || dA, cD = window.getDisplayName(c.author), sct = window.formatMentions(c.text), rh = ''; let cLikes = c.likes && typeof c.likes === 'object' ? c.likes : {}, cLc = Object.keys(cLikes).length, cLiked = window.currentUser && !!cLikes[window.currentUser]; let cLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}',null,this)" style="margin-right:5px;color:${cLiked?'#ef4444':'inherit'};font-weight:${cLiked?'800':'inherit'};">إعجاب${cLc>0?` <span class="lc-count">${cLc}</span>`:''}</span>` : ''; if(c.replies && typeof c.replies === 'object') { Object.entries(c.replies).map(([rid,val]) => ({rid,...val})).sort((a,b) => a.timestamp - b.timestamp).forEach(r => { let rPic = window.allUsersData[r.author]?.profilePic || dA, rD = window.getDisplayName(r.author), srt = window.formatMentions(r.text), srb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${r.author}')" style="margin-top:4px;display:inline-block;margin-right:5px;">رد</span>` : ''; let rDel = (window.currentUser && (r.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser))) ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}','${r.rid}')" style="margin-top:4px;display:inline-block;margin-right:5px;color:#ef4444;">حذف</span>` : ''; let rLikes = r.likes && typeof r.likes === 'object' ? r.likes : {}, rLc = Object.keys(rLikes).length, rLiked = window.currentUser && !!rLikes[window.currentUser]; let rLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}','${r.rid}',this)" style="margin-top:4px;display:inline-block;margin-right:5px;color:${rLiked?'#ef4444':'inherit'};font-weight:${rLiked?'800':'inherit'};">إعجاب${rLc>0?` <span class="lc-count">${rLc}</span>`:''}</span>` : ''; rh += `<div class="comment reply-block" data-rid="${r.rid}" style="margin-bottom:8px;"><a href="#/@${r.author}"><img src="${rPic}" class="avatar-small" style="width:24px;height:24px;"></a><div style="flex:1;"><div class="comment-text-box" style="background:#fff;border:1px solid #e2e8f0;margin-bottom:2px;padding:8px 12px;"><a href="#/@${r.author}" class="comment-author" data-hc="${r.author}" style="color:inherit; text-decoration:none; display:block;">${rD}</a><div>${srt}</div>${window.cmtImgHTML(r.image)}</div>${rLb}${srb}${rDel}</div></div>`; }); } let rb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${c.author}')">رد</span>` : ''; cmh += `<div class="comment${isExtra ? ' comment-extra' : ''}" data-cid="${c.id}"><a href="#/@${c.author}"><img src="${cPic}" class="avatar-small" style="width:28px;height:28px;"></a><div style="flex:1;"><div class="comment-text-box"><a href="#/@${c.author}" class="comment-author" data-hc="${c.author}" style="color:inherit; text-decoration:none; display:block;">${cD}</a><div>${sct}</div>${window.cmtImgHTML(c.image)}</div>${cLb}${rb}${cDel}${(rh && !im) ? `<span class="reply-btn replies-toggle" onclick="event.stopPropagation();window.toggleReplies(this)" style="margin-right:5px;">عرض الردود (${Object.keys(c.replies).length})</span>` : ''}<div id="replies_${c.id}" class="replies-wrap${(rh && !im) ? ' replies-collapsed' : ''}">${rh}</div></div></div>`; }); if(!im && ca.length > 2) cmh = `<div class="show-all-comments" data-n="${ca.length}" onclick="event.stopPropagation();window.toggleAllComments('${p.id}',this)">عرض كل التعليقات (${ca.length})</div>` + cmh; }
     let myPic = (window.allUsersData && window.allUsersData[window.currentUser]?.profilePic) || dA;
-    let cia = (!window.currentUser || cp === 'modal') ? '' : `<div class="comment-input-area"><img src="${myPic}" class="avatar-small" style="width:32px;height:32px;" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput(this)" id="commentInp_${cp}_${p.id}" class="comment-input" placeholder="اكتب تعليقاً..." onkeypress="if(event.key==='Enter') window.addComment('${p.id}','${p.author}','${cp}')"><button class="btn-primary" style="padding:8px 15px;border-radius:20px;" onclick="window.addComment('${p.id}','${p.author}','${cp}')"><i class="fas fa-paper-plane"></i></button></div>`;
+    let cia = (!window.currentUser || cp === 'modal') ? '' : `<div class="comment-input-area" data-cmt-area="1"><div class="cmt-prev"></div><img src="${myPic}" class="avatar-small" style="width:32px;height:32px;" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput(this)" id="commentInp_${cp}_${p.id}" class="comment-input" placeholder="اكتب تعليقاً..." onkeypress="if(event.key==='Enter') window.addComment('${p.id}','${p.author}','${cp}')">${window.cmtAttachHTML()}<button class="btn-primary" style="padding:8px 15px;border-radius:20px;" onclick="window.addComment('${p.id}','${p.author}','${cp}')"><i class="fas fa-paper-plane"></i></button></div>`;
     let admC = (window.currentUser && window.isPlatformAdmin?.(window.currentUser)) ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;gap:10px;justify-content:flex-end;"><button onclick="window.warnUser('${p.author}')" style="background:#f59e0b;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-exclamation-triangle"></i> تحذير</button><button onclick="window.adminDeletePost('${p.id}')" style="background:#ef4444;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-trash"></i> حذف إداري</button></div>` : '';
     return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar"><button class="action-btn" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)"><i class="${hl?'fas':'far'} fa-heart" style="${hl ? 'color:#ef4444;' : 'color:#64748b;'}"></i> <span class="lc-count">${lt}</span></button><button class="action-btn" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}"><i class="far fa-comment-alt"></i> تعليق</button><button class="action-btn" onclick="window.openShareModal('${p.id}')"><i class="fas fa-share"></i> مشاركة</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
 }
@@ -1726,17 +1772,26 @@ window.addComment = async (id, htmlAuthor, px) => {
     let i = $(`commentInp_${px}_${id}`);
     if(!i) i = document.querySelector(`[id^="commentInp_"][id$="_${id}"]`);
     if(!i) return;
-    let t = i.value.trim(); if(!t) return;
+    let t = i.value.trim(); const ia = i.closest('.comment-input-area'), file = ia && ia._cmtFile;
+    if(!t && !file) return;
+    let imgUrl = null;
+    if (file) {                                                   // نرفع الصورة أولاً ثم ننشر التعليق
+        const sb = ia.querySelector('button.btn-primary'); if (sb) { sb.disabled = true; sb.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
+        const restore = () => { if (sb) { sb.disabled = false; sb.innerHTML = '<i class="fas fa-paper-plane"></i>'; } };
+        try { imgUrl = await window.cmtUpload(file); }
+        catch (e) { console.error(e); restore(); return window.dlgAlert('تعذر رفع الصورة. حاول مرة أخرى.', 'danger', 'خطأ'); }
+        window.cmtClear(ia); restore();
+    }
     let mp = window.allUsersData[window.currentUser]?.profilePic || dA;
     let md = window.getDisplayName(window.currentUser);
     let st = window.formatMentions(t);
     // أضف التعليق في الـ DOM فوراً بدون انتظار Firebase
-    let nh = `<div class="comment"><img src="${mp}" class="avatar-small" style="width:28px;height:28px;"><div class="comment-text-box"><div class="comment-author">${md}</div><div>${st}</div></div></div>`;
-    let ia = i.closest('.comment-input-area');
+    let nh = `<div class="comment"><img src="${mp}" class="avatar-small" style="width:28px;height:28px;"><div class="comment-text-box"><div class="comment-author">${md}</div><div>${st}</div>${window.cmtImgHTML(imgUrl)}</div></div>`;
     if(ia) ia.insertAdjacentHTML('beforebegin', nh);
     i.value = '';
     // أرسل لـ Firebase
-    await push(ref(db, `posts/${id}/comments`), {author:window.currentUser, text:t, timestamp:Date.now()});
+    const cdata = {author:window.currentUser, text:t, timestamp:Date.now()}; if (imgUrl) cdata.image = imgUrl;
+    await push(ref(db, `posts/${id}/comments`), cdata);
     let p = window.postCache[id] || window.allPosts.find(x => x.id === id);
     let tg = p ? p.author : htmlAuthor;
     if(tg && tg !== window.currentUser) push(ref(db, `users/${tg}/notifications`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
@@ -1799,17 +1854,25 @@ window.renderPostModalLogic = (p) => {
     document.querySelectorAll('#postModalBody video').forEach(v => window.videoObserver.observe(v));
 };
 window.prepareReply = (id, a) => { if(!window.currentUser) return window.showRegisterModal(); $('modalReplyToId').value = id; let i = $('modalCommentInput'); if(!i.value.includes(`@${a}`)) i.value = `@${a} ` + i.value; i.focus(); };
-window.submitModalComment = () => {
+window.submitModalComment = async () => {
     if(!window.currentUser) return window.showRegisterModal();
     let pid = $('modalPostId').value, pAuthor = $('modalPostAuthor').value;
     let rid = $('modalReplyToId').value;
     let i = $('modalCommentInput'), t = i.value.trim();
-    if(!t) return;
+    const mfoot = $('postModalFooter'), mfile = mfoot && mfoot._cmtFile;
+    if(!t && !mfile) return;
+    let mimg = null;
+    if (mfile) {
+        const sb = mfoot.querySelector('button[onclick*="submitModalComment"]'); if (sb) sb.disabled = true;
+        try { mimg = await window.cmtUpload(mfile); }
+        catch (e) { console.error(e); if (sb) sb.disabled = false; return window.dlgAlert('تعذر رفع الصورة. حاول مرة أخرى.', 'danger', 'خطأ'); }
+        window.cmtClear(mfoot); if (sb) sb.disabled = false;
+    }
     let mp = (window.allUsersData && window.allUsersData[window.currentUser]?.profilePic) || dA;
     let md = window.getDisplayName(window.currentUser);
     let st = window.formatMentions(t);
     // أضف التعليق في DOM فوراً
-    let nh = `<div class="comment"><img src="${mp}" class="avatar-small" style="width:28px;height:28px;"><div class="comment-text-box"><div class="comment-author">${md}</div><div>${st}</div></div></div>`;
+    let nh = `<div class="comment"><img src="${mp}" class="avatar-small" style="width:28px;height:28px;"><div class="comment-text-box"><div class="comment-author">${md}</div><div>${st}</div>${window.cmtImgHTML(mimg)}</div></div>`;
     let mb = $('postModalBody');
     let cs = mb ? mb.querySelector('.comments-section') : null;
     let cia = mb ? mb.querySelector('.comment-input-area') : null;
@@ -1818,7 +1881,8 @@ window.submitModalComment = () => {
     i.value = ''; $('modalReplyToId').value = ''; i.placeholder = "تعليق...";
     $('globalMentionBox').style.display = 'none';
     let rp = rid ? `posts/${pid}/comments/${rid}/replies` : `posts/${pid}/comments`;
-    push(ref(db, rp), {author:window.currentUser, text:t, timestamp:Date.now()}).then(() => {
+    const mdata = {author:window.currentUser, text:t, timestamp:Date.now()}; if (mimg) mdata.image = mimg;
+    push(ref(db, rp), mdata).then(() => {
         let p = window.postCache[pid] || window.allPosts.find(x => x.id === pid);
         if(rid) {
             if(p && p.comments && p.comments[rid]) {

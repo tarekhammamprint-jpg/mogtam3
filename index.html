@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261220-xs1" />
+    <link rel="stylesheet" href="style.css?v=20261221-cmt1" />
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
         .interests-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-height:300px;overflow-y:auto;padding:10px}
@@ -566,12 +566,13 @@ body { padding-top: var(--nav-h, 60px) !important; }
             </button>
         </div>
         <div id="postModalBody" style="padding:0;"></div>
-        <div id="postModalFooter" style="padding:14px 18px;background:var(--card-bg,#fff);border-top:1px solid #e2e8f0;display:none;gap:10px;align-items:center;direction:rtl;">
+        <div id="postModalFooter" data-cmt-area="1" style="padding:14px 18px;background:var(--card-bg,#fff);border-top:1px solid #e2e8f0;display:none;gap:10px;align-items:center;direction:rtl;flex-wrap:wrap;"><div class="cmt-prev"></div>
             <input type="hidden" id="modalPostId" />
             <input type="hidden" id="modalPostAuthor" />
             <input type="hidden" id="modalReplyToId" />
             <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" id="modalMyPic" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid #e2e8f0;" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'" />
             <input oninput="window.handleMentionInput(this)" onkeypress="if(event.key==='Enter') window.submitModalComment()" placeholder="اكتب تعليقاً..." class="comment-input" id="modalCommentInput" type="text" style="margin-top:0;flex:1;direction:rtl;text-align:right;" />
+            <label class="cmt-attach" title="إرفاق صورة"><i class="far fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="window.cmtPick(this)"></label>
             <button onclick="window.submitModalComment()" style="background:linear-gradient(135deg,#6366f1,#2a5298);color:#fff;border:none;width:38px;height:38px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <i class="fas fa-paper-plane" style="font-size:14px;"></i>
             </button>
@@ -666,7 +667,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
 ══════════════════════════════════════════════ -->
 <div class="navbar">
     <!-- الشعار -->
-    <div onclick="window.goHome()" class="nav-brand">مجتمعنا</div>
+    <div onclick="window.refreshHome ? window.refreshHome() : location.reload()" class="nav-brand" role="button" title="تحديث الصفحة">مجتمعنا</div>
 
     <!-- البحث -->
     <div class="search-container">
@@ -763,7 +764,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
      شريط التنقل السفلي (Mobile)
 ══════════════════════════════════════════════ -->
 <div class="bottom-nav" id="bottomNav">
-    <div class="b-nav-item" onclick="window.goHome()">
+    <div class="b-nav-item" onclick="window.refreshHome ? window.refreshHome() : location.reload()">
         <em class="fas fa-home"></em>
     </div>
     <div class="b-nav-item" onclick="window.openCommunitiesModal()">
@@ -1180,10 +1181,10 @@ body { padding-top: var(--nav-h, 60px) !important; }
 </script>
 <script type="module" src="video-call.js?v=20261219-live2"></script>
 <script type="module" src="cpx-rewards.js?v=20260823"></script>
-<script type="module" src="app.js?v=20261221-perf1"></script>
+<script type="module" src="app.js?v=20261221-cmt1"></script>
 <script type="module" src="paid-communities.js?v=20261220-fee1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
-<script type="module" src="community-pro.js?v=20261219-hub3"></script>
+<script type="module" src="community-pro.js?v=20261221-cmt1"></script>
 <script type="module" src="wallet.js?v=20261220-fee1"></script>
 <script type="module" src="community-hub.js?v=20261220-hub5"></script>
 
