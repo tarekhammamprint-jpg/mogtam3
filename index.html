@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261221-cmt1" />
+    <link rel="stylesheet" href="style.css?v=20261221-sb1" />
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
         .interests-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-height:300px;overflow-y:auto;padding:10px}
@@ -1181,12 +1181,23 @@ body { padding-top: var(--nav-h, 60px) !important; }
 </script>
 <script type="module" src="video-call.js?v=20261219-live2"></script>
 <script type="module" src="cpx-rewards.js?v=20260823"></script>
+<script>
+/* شريط تمرير واحد: عند فتح أي صفحة/نافذة (.modal.show) يُقفل تمرير الصفحة الخلفية فلا يظهر شريطان */
+(function () {
+  var root = document.documentElement, raf = 0;
+  function sync() { raf = 0; root.classList.toggle('modal-open', !!document.querySelector('.modal.show')); }
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) { var t = muts[i].target; if (t.classList && t.classList.contains('modal')) { if (!raf) raf = requestAnimationFrame(sync); return; } }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  sync();
+})();
+</script>
 <script type="module" src="app.js?v=20261221-cmt1"></script>
 <script type="module" src="paid-communities.js?v=20261220-fee1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
 <script type="module" src="community-pro.js?v=20261221-cmt1"></script>
 <script type="module" src="wallet.js?v=20261220-fee1"></script>
-<script type="module" src="community-hub.js?v=20261220-hub5"></script>
+<script type="module" src="community-hub.js?v=20261221-sb1"></script>
 
 <!-- ══════════════════════════════════════════════
      القائمة الكاملة (Full Menu Overlay)

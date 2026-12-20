@@ -2189,3 +2189,12 @@ body.dark-mode .cmt-attach{background:#232738;color:#cbd5e1}
 /* ─── البروفايل: خانة التعليق كانت تُقصّ من الأسفل (هامش سالب مكرر داخل بطاقة تقصّ ما يخرج عنها) ─── */
 .profile-posts-list .comments-section{padding-bottom:18px!important}
 .profile-posts-list .comment-input-area{margin:12px 0 0!important;padding:0!important;background:transparent!important;border-top:0!important;border-radius:0!important}
+
+
+/* ═══ شريط تمرير واحد في كل الصفحات ═══
+ * كان للنافذة/الصفحة المفتوحة (.modal) شريط تمرير على اليسار (لأن الصفحة RTL) وللصفحة الخلفية شريط آخر على اليمين.
+ * الآن: النافذة تمرّر وحدها وشريطها على اليمين، ويُقفل تمرير الصفحة الخلفية أثناء فتحها (html.modal-open). */
+.modal{direction:ltr}
+.modal > *{direction:rtl}
+html.modal-open,html.modal-open body{overflow:hidden!important}
+#communitiesListArea{max-height:none!important;overflow:visible!important}

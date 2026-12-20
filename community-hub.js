@@ -65,7 +65,7 @@ function styles() {
   .cm-fchip{border:1px solid #e2e8f0;background:#fff;color:#475569;border-radius:999px;padding:6px 14px;font:700 12px 'Cairo',sans-serif;cursor:pointer}
   .cm-fchip.active{background:#191721;border-color:#191721;color:#fff}
   .cm-sort{margin-right:auto;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:6px 12px;font:700 12px 'Cairo',sans-serif;color:#475569}
-  #communitiesListArea{padding:10px 26px 26px;max-height:calc(100vh - 330px);overflow-y:auto}
+  #communitiesListArea{padding:10px 26px 26px}
   .cm-card{display:flex;align-items:center;gap:14px;border:1px solid #e2e8f0;border-radius:18px;padding:14px;margin-bottom:10px;background:var(--card-bg,#fff);transition:box-shadow .2s,border-color .2s}
   .cm-card.click{cursor:pointer}
   .cm-card:hover{box-shadow:0 8px 22px rgba(15,23,42,.08);border-color:#c7d2fe}
