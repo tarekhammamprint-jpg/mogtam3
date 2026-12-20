@@ -1,0 +1,202 @@
+[
+  {
+    "id": "seed_01",
+    "name": "سارة المنصور",
+    "handle": "@sara_m",
+    "gender": "female",
+    "role": "bot_news",
+    "bio": "أخبار مصر والعالم لحظة بلحظة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=SaraMansour",
+    "isSeed": true
+  },
+  {
+    "id": "seed_02",
+    "name": "مريم حسن",
+    "handle": "@mariam_h",
+    "gender": "female",
+    "role": "bot_islam",
+    "bio": "خواطر وإسلاميات وتذكير يومي",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=MariamHassan",
+    "isSeed": true
+  },
+  {
+    "id": "seed_03",
+    "name": "نور الدين طارق",
+    "handle": "@nour_t",
+    "gender": "male",
+    "role": "bot_movies",
+    "bio": "ملخصات وترشيحات أفلام عربية وعالمية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=NourTarek",
+    "isSeed": true
+  },
+  {
+    "id": "seed_04",
+    "name": "آية عبدالعزيز",
+    "handle": "@aya_az",
+    "gender": "female",
+    "role": "bot_humor",
+    "bio": "طرائف ومواقف عربية خفيفة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=AyaAbdelaziz",
+    "isSeed": true
+  },
+  {
+    "id": "seed_05",
+    "name": "ياسمين كمال",
+    "handle": "@yasmin_k",
+    "gender": "female",
+    "role": "member",
+    "bio": "مهتمة بالتكنولوجيا والكتابة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=YasminKamal",
+    "isSeed": true
+  },
+  {
+    "id": "seed_06",
+    "name": "محمود الشريف",
+    "handle": "@mahmoud_sh",
+    "gender": "male",
+    "role": "member",
+    "bio": "متابع للأخبار والرياضة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=MahmoudSherif",
+    "isSeed": true
+  },
+  {
+    "id": "seed_07",
+    "name": "دينا العبد",
+    "handle": "@dina_elabd",
+    "gender": "female",
+    "role": "member",
+    "bio": "قراءة ومقالات متنوعة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=DinaElabd",
+    "isSeed": true
+  },
+  {
+    "id": "seed_08",
+    "name": "إيمان سعيد",
+    "handle": "@eman_s",
+    "gender": "female",
+    "role": "member",
+    "bio": "إسلاميات وتنمية ذاتية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=EmanSaeed",
+    "isSeed": true
+  },
+  {
+    "id": "seed_09",
+    "name": "كريم حافظ",
+    "handle": "@karim_h",
+    "gender": "male",
+    "role": "member",
+    "bio": "عاشق للسينما الكلاسيكية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=KarimHafez",
+    "isSeed": true
+  },
+  {
+    "id": "seed_10",
+    "name": "هدى إبراهيم",
+    "handle": "@hoda_i",
+    "gender": "female",
+    "role": "member",
+    "bio": "أشارك ما يعجبني يومياً",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=HodaIbrahim",
+    "isSeed": true
+  },
+  {
+    "id": "seed_11",
+    "name": "رحمة فؤاد",
+    "handle": "@rahma_f",
+    "gender": "female",
+    "role": "member",
+    "bio": "أفلام وثائقية ومعرفة",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=RahmaFouad",
+    "isSeed": true
+  },
+  {
+    "id": "seed_12",
+    "name": "منة الله عادل",
+    "handle": "@menna_a",
+    "gender": "female",
+    "role": "member",
+    "bio": "طرائف وضحك من القلب",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=MennaAdel",
+    "isSeed": true
+  },
+  {
+    "id": "seed_13",
+    "name": "عمر الجندي",
+    "handle": "@omar_g",
+    "gender": "male",
+    "role": "member",
+    "bio": "أخبار ومقالات تقنية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=OmarElgendy",
+    "isSeed": true
+  },
+  {
+    "id": "seed_14",
+    "name": "شيماء رضا",
+    "handle": "@shimaa_r",
+    "gender": "female",
+    "role": "member",
+    "bio": "محتوى هادف وإسلاميات",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=ShimaaReda",
+    "isSeed": true
+  },
+  {
+    "id": "seed_15",
+    "name": "فاطمة الزهراء",
+    "handle": "@fatma_z",
+    "gender": "female",
+    "role": "member",
+    "bio": "قراءة وتأملات",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=FatmaZahraa",
+    "isSeed": true
+  },
+  {
+    "id": "seed_16",
+    "name": "أسماء جابر",
+    "handle": "@asmaa_g",
+    "gender": "female",
+    "role": "member",
+    "bio": "مقالات اجتماعية وثقافية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=AsmaaGaber",
+    "isSeed": true
+  },
+  {
+    "id": "seed_17",
+    "name": "سلمى محمود",
+    "handle": "@salma_m",
+    "gender": "female",
+    "role": "member",
+    "bio": "أخبار وترندات اليوم",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=SalmaMahmoud",
+    "isSeed": true
+  },
+  {
+    "id": "seed_18",
+    "name": "نجلاء صبري",
+    "handle": "@naglaa_s",
+    "gender": "female",
+    "role": "member",
+    "bio": "حياة يومية وطرائف",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=NaglaaSabry",
+    "isSeed": true
+  },
+  {
+    "id": "seed_19",
+    "name": "رنا مجدي",
+    "handle": "@rana_m",
+    "gender": "female",
+    "role": "member",
+    "bio": "سينما وفن عربي",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=RanaMagdy",
+    "isSeed": true
+  },
+  {
+    "id": "seed_20",
+    "name": "دعاء مصطفى",
+    "handle": "@doaa_m",
+    "gender": "female",
+    "role": "member",
+    "bio": "إسلاميات ونصائح يومية",
+    "avatarUrl": "https://api.dicebear.com/9.x/avataaars/svg?seed=DoaaMostafa",
+    "isSeed": true
+  }
+]
