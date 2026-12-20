@@ -4381,22 +4381,22 @@ document.addEventListener('error', e => {
 // ═══════════════════════════════════════════════════════
 window.cleanOldBotPosts = async () => {
     if (!window.currentUser) return;
-    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
-    const cutoff = Date.now() - SEVEN_DAYS;
+    const FOUR_DAYS = 4 * 24 * 60 * 60 * 1000;
+    const cutoff = Date.now() - FOUR_DAYS;
 
     try {
-        // جلب المنشورات القديمة فقط بـ query محدود وحذف أي منشور أقدم من 7 أيام تلقائياً
-        const [newsSnap, postsSnap] = await Promise.all([
+        // جلب المنشورات القديمة فقط بـ query محدود
+        const [newsSnap, legacySnap] = await Promise.all([
             get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(500))),
             get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(500)))
         ]);
         const updates = {};
         if (newsSnap.exists()) newsSnap.forEach(child => { const post = child.val(); if (post.timestamp && post.timestamp < cutoff) updates[`newsPosts/${child.key}`] = null; });
-        if (postsSnap.exists()) postsSnap.forEach(child => { const post = child.val(); if (post.timestamp && post.timestamp < cutoff) updates[`posts/${child.key}`] = null; });
+        if (legacySnap.exists()) legacySnap.forEach(child => { const post = child.val(); if (post.isNewsBot && post.timestamp && post.timestamp < cutoff) updates[`posts/${child.key}`] = null; });
         const ids = Object.keys(updates);
-        if (ids.length) { await update(ref(db), updates); console.log(`[AutoCleanup] حُذف ${ids.length} منشور أقدم من 7 أيام تلقائياً`); }
+        if (ids.length) { await update(ref(db), updates); console.log(`[BotCleanup] حُذف ${ids.length} مقال قناة أقدم من 4 أيام`); }
     } catch(e) {
-        console.error('[AutoCleanup] خطأ:', e);
+        console.error('[BotCleanup] خطأ:', e);
     }
 };
 
@@ -4406,189 +4406,3 @@ window.scheduleBotCleanup = () => {
     // فحص دوري كل نصف ساعة؛ الحذف يعتمد على عمر المقال وليس على وقت تشغيل الصفحة.
     setInterval(window.cleanOldBotPosts, 30 * 60 * 1000);
 };
-
-
-// ═══════════════════════════════════════════════════════
-//  نظام الـ 50 حساباً (40 إناث 80% + 10 ذكور 20%)
-//  روابط صور خفيفة + نشر مقالات وفيديوهات يوتيوب + طلبات متابعة محدودة
-// ═══════════════════════════════════════════════════════
-(function() {
-    if (window._mogtam3Bots50Loaded) return;
-    window._mogtam3Bots50Loaded = true;
-
-    const botAccounts50 = [
-        // ===== الإناث (40 حساباً = 80%) =====
-        { name: "سارة محمود", gender: "f", type: "news", bio: "متابعة الأخبار العربية والعالمية أولاً بأول.", location: "القاهرة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=SaraM&backgroundColor=ffd5dc" },
-        { name: "نور الهدى", gender: "f", type: "islamic", bio: "تأملات إيمانية ومقاطع دينية هادئة.", location: "قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=NourH&backgroundColor=d1d4f9" },
-        { name: "مريم أحمد", gender: "f", type: "comedy", bio: "ضحك وطرائف ومواقف يومية.", location: "الإسكندرية", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MariamA&backgroundColor=ffdfbf" },
-        { name: "فاطمة الزهراء", gender: "f", type: "islamic", bio: "أذكار، تلاوات، وخواطر قرآنية.", location: "الأقصر", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=FatimaZ&backgroundColor=c0aede" },
-        { name: "آية خالد", gender: "f", type: "movies", bio: "مراجعات أفلام ومسلسلات عربية وعالمية.", location: "الجيزة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=AyaK&backgroundColor=b6e3f4" },
-        { name: "ياسمين علي", gender: "f", type: "news", bio: "نبض الشارع وأهم العناوين اليومية.", location: "فرشوط، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=YasminA&backgroundColor=ffd5dc" },
-        { name: "هبة الله", gender: "f", type: "islamic", bio: "سيرة نبوية وقصص الصحابة.", location: "أسوان", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=HebaL&backgroundColor=d1d4f9" },
-        { name: "منة طارق", gender: "f", type: "comedy", bio: "كوميديا ومقاطع مضحكة يومياً.", location: "المنصورة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MennaT&backgroundColor=ffdfbf" },
-        { name: "رنا سمير", gender: "f", type: "movies", bio: "عاشقة السينما الكلاسيكية والحديثة.", location: "طنطا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=RanaS&backgroundColor=c0aede" },
-        { name: "دينا حسن", gender: "f", type: "news", bio: "أخبار الاقتصاد والمجتمع العربي.", location: "أسيوط", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=DinaH&backgroundColor=b6e3f4" },
-        { name: "هاجر إبراهيم", gender: "f", type: "islamic", bio: "مواعظ قصيرة تريح القلب.", location: "سوهاج", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=HagerI&backgroundColor=ffd5dc" },
-        { name: "ملك مصطفى", gender: "f", type: "comedy", bio: "نكت ومواقف عربية طريفة.", location: "قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MalakM&backgroundColor=d1d4f9" },
-        { name: "شهد يوسف", gender: "f", type: "movies", bio: "ترشيحات أفلام للسهرة.", location: "القاهرة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=ShahdY&backgroundColor=ffdfbf" },
-        { name: "ندى عبدالرحمن", gender: "f", type: "news", bio: "أخبار عاجلة وتحليلات مبسطة.", location: "بني سويف", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=NadaA&backgroundColor=c0aede" },
-        { name: "إسراء محمد", gender: "f", type: "islamic", bio: "دعاء اليوم ورسائل إيجابية.", location: "المنيا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=EsraaM&backgroundColor=b6e3f4" },
-        { name: "رحمة جمال", gender: "f", type: "comedy", bio: "الطاقة الإيجابية والضحك.", location: "فرشوط، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=RahmaG&backgroundColor=ffd5dc" },
-        { name: "خلود ناصر", gender: "f", type: "movies", bio: "أخبار الفن والدراما العربية.", location: "الزقازيق", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=KholoudN&backgroundColor=d1d4f9" },
-        { name: "تسنيم سعيد", gender: "f", type: "islamic", bio: "روائع التلاوات الخاشعة.", location: "قوص، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=TasnimS&backgroundColor=ffdfbf" },
-        { name: "ميادة حسين", gender: "f", type: "news", bio: "تقارير ومقالات منوعة.", location: "الفيوم", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MayadaH&backgroundColor=c0aede" },
-        { name: "ريهام عادل", gender: "f", type: "comedy", bio: "فيديوهات طريفة ومنوعات.", location: "الإسماعيلية", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=RehamA&backgroundColor=b6e3f4" },
-        { name: "أروى فؤاد", gender: "f", type: "movies", bio: "ملخصات وترشيحات سينمائية.", location: "السويس", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=ArwaF&backgroundColor=ffd5dc" },
-        { name: "بسملة عماد", gender: "f", type: "islamic", bio: "أحاديث نبوية وفوائد يومية.", location: "دشنا، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=BasmalaE&backgroundColor=d1d4f9" },
-        { name: "جنى شريف", gender: "f", type: "comedy", bio: "مقالب لطيفة ومواقف مضحكة.", location: "بورسعيد", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=JanaS&backgroundColor=ffdfbf" },
-        { name: "سلمى هشام", gender: "f", type: "news", bio: "آخر الأخبار التقنية والعامة.", location: "دمياط", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=SalmaH&backgroundColor=c0aede" },
-        { name: "حبيبة وليد", gender: "f", type: "movies", bio: "ذكريات أفلام الزمن الجميل.", location: "نجع حمادي، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=HabibaW&backgroundColor=b6e3f4" },
-        { name: "يارا أشرف", gender: "f", type: "comedy", bio: "ابتسم فالحياة أجمل.", location: "القاهرة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=YaraA&backgroundColor=ffd5dc" },
-        { name: "أميرة زكريا", gender: "f", type: "islamic", bio: "تفسير آيات قصيرة بأسلوب سهل.", location: "أبو تشت، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=AmiraZ&backgroundColor=d1d4f9" },
-        { name: "شيماء رمضان", gender: "f", type: "news", bio: "متابعة الشأن العربي والدولي.", location: "الغردقة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=ShaimaaR&backgroundColor=ffdfbf" },
-        { name: "غادة صلاح", gender: "f", type: "movies", bio: "أفلام وثائقية ودراما هادفة.", location: "مرسى مطروح", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=GhadaS&backgroundColor=c0aede" },
-        { name: "نهال مجدي", gender: "f", type: "comedy", bio: "قفشات سينمائية وطرائف.", location: "شبين الكوم", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=NihalM&backgroundColor=b6e3f4" },
-        { name: "آلاء ياسين", gender: "f", type: "islamic", bio: "نور على الدرب يومياً.", location: "قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=AlaaY&backgroundColor=ffd5dc" },
-        { name: "عبير فاروق", gender: "f", type: "news", bio: "موجز الأخبار الصباحية والمسائية.", location: "بنها", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=AbeerF&backgroundColor=d1d4f9" },
-        { name: "ولاء كمال", gender: "f", type: "movies", bio: "تقييمات مسلسلات عربية.", location: "كفر الشيخ", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=WalaaK&backgroundColor=ffdfbf" },
-        { name: "سهيلة رأفت", gender: "f", type: "comedy", bio: "مواقف يومية كوميدية.", location: "فرشوط، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=SohailaR&backgroundColor=c0aede" },
-        { name: "إيمان فتحي", gender: "f", type: "islamic", bio: "زاد المسلم من الأذكار والسنن.", location: "الأقصر", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=EmanF&backgroundColor=b6e3f4" },
-        { name: "تقى علاء", gender: "f", type: "news", bio: "منوعات إخبارية موثوقة.", location: "أسيوط", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=TokaA&backgroundColor=ffd5dc" },
-        { name: "حنان نبيل", gender: "f", type: "movies", bio: "مشاهد لا تُنسى من السينما.", location: "سوهاج", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=HananN&backgroundColor=d1d4f9" },
-        { name: "سمية رضا", gender: "f", type: "islamic", bio: "قصص وعبر من التاريخ الإسلامي.", location: "المنيا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=SomayaR&backgroundColor=ffdfbf" },
-        { name: "ندين وائل", gender: "f", type: "comedy", bio: "ترفيه وضحك خفيف.", location: "الإسكندرية", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=NadineW&backgroundColor=c0aede" },
-        { name: "رقية حازم", gender: "f", type: "news", bio: "عناوين الصحف العربية اليوم.", location: "القاهرة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=RoqayaH&backgroundColor=b6e3f4" },
-
-        // ===== الذكور (10 حسابات = 20%) =====
-        { name: "أحمد عبد الله", gender: "m", type: "news", bio: "متابعة الأخبار والتحليلات السياسية.", location: "قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=AhmedA&backgroundColor=b6e3f4" },
-        { name: "محمد حسان", gender: "m", type: "islamic", bio: "مقاطع دعوية ودروس علمية.", location: "فرشوط، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MohamedH&backgroundColor=d1d4f9" },
-        { name: "عمر الشريف", gender: "m", type: "movies", bio: "تحليل الأفلام العربية والكلاسيكية.", location: "القاهرة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=OmarS&backgroundColor=ffdfbf" },
-        { name: "كريم مصطفى", gender: "m", type: "comedy", bio: "كوميديا ومقاطع مضحكة.", location: "الإسكندرية", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=KarimM&backgroundColor=c0aede" },
-        { name: "يوسف علاء", gender: "m", type: "news", bio: "أخبار الاقتصاد والرياضة.", location: "الجيزة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=YoussefA&backgroundColor=ffd5dc" },
-        { name: "محمود طه", gender: "m", type: "islamic", bio: "القرآن والسنة النبوية.", location: "الأقصر", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=MahmoudT&backgroundColor=b6e3f4" },
-        { name: "طارق نصر", gender: "m", type: "movies", bio: "أخبار السينما والدراما.", location: "أسيوط", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=TarekN&backgroundColor=d1d4f9" },
-        { name: "زياد إمام", gender: "m", type: "comedy", bio: "طرائف ومواقف عربية.", location: "سوهاج", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=ZiadE&backgroundColor=ffdfbf" },
-        { name: "رامي فوزي", gender: "m", type: "news", bio: "أخبار التكنولوجيا والعالم.", location: "المنصورة", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=RamyF&backgroundColor=c0aede" },
-        { name: "بلال السيد", gender: "m", type: "islamic", bio: "تذكير يومي بالخير والطاعات.", location: "نجع حمادي، قنا", pic: "https://api.dicebear.com/9.x/avataaars/svg?seed=BelalS&backgroundColor=ffd5dc" }
-    ];
-
-    const ytVideos50 = {
-        news: [
-            { title: "البث المباشر لأهم الأخبار العربية والعالمية", id: "bNyUyrR0PHo" },
-            { title: "نشرة أخبار عربية مباشرة", id: "n7eQejkXbnM" }
-        ],
-        islamic: [
-            { title: "تلاوة قرآنية هادئة تريح القلب", id: "tO01J-M3g0U" },
-            { title: "خاطرة إيمانية قصيرة ومؤثرة", id: "xV4yZ2rW8cM" }
-        ],
-        movies: [
-            { title: "ملخص ومراجعة فيلم عربي مميز", id: "aqz-KE-bpKQ" },
-            { title: "مشهد سينمائي عربي كلاسيكي لا يُنسى", id: "ScMzIvxBSi4" }
-        ],
-        comedy: [
-            { title: "موقف كوميدي عربي مضحك جداً", id: "LXb3EKWsInQ" },
-            { title: "قفشات وطرائف منوعة", id: "jNQXAC9IVRw" }
-        ]
-    };
-
-    const fallbacks50 = {
-        islamic: [
-            "﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾ .. رطب لسانك بذكر الله.",
-            "اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً.",
-            "لا تنسوا أذكار الصباح والمساء، فهي حصن المسلم."
-        ],
-        comedy: [
-            "لما تقرر تنام بدري وتلاقي نفسك بتفكر في موقف من 2016 😂",
-            "القهوة الصباحية ليست رفاهية، بل نظام تشغيل أساسي.",
-            "أكتر جملة بتتقال في أي بيت مصري: أنا رايح أنام، وتلاقي الفون شغال ساعتين كمان!"
-        ],
-        movies: [
-            "إيه أكتر فيلم عربي مهما شوفته ما تزهقش منه؟",
-            "ترشيح سهرة الليلة: فيلم كلاسيكي خفيف أو دراما مشوّقة."
-        ],
-        news: [
-            "تابعوا معنا أهم المستجدات العربية والعالمية على مدار اليوم."
-        ]
-    };
-
-    window.initBots50 = async () => {
-        try {
-            const initRef = ref(db, 'botsInitialized_50_v1');
-            const snap = await get(initRef);
-            if (!snap.exists()) {
-                const updates = {};
-                botAccounts50.forEach(b => {
-                    updates[`users/${b.name}/profilePic`] = b.pic;
-                    updates[`users/${b.name}/bio`] = b.bio;
-                    updates[`users/${b.name}/password`] = "bot";
-                    updates[`users/${b.name}/online`] = true;
-                    updates[`users/${b.name}/isBot`] = true;
-                    updates[`users/${b.name}/gender`] = b.gender;
-                    updates[`users/${b.name}/type`] = b.type;
-                    updates[`users/${b.name}/location`] = b.location;
-                });
-                updates['botsInitialized_50_v1'] = true;
-                await update(ref(db), updates);
-                console.log('[Bots50] تم تفعيل 50 حساباً بنجاح (40 إناث + 10 ذكور)');
-            }
-        } catch (e) {
-            console.error('[Bots50] خطأ في التهيئة:', e);
-        }
-
-        // نشر مقال أو فيديو عربي كل 3 دقائق (محدود وآمن على Firebase)
-        if (!window._bots50PostTimer) {
-            window._bots50PostTimer = setInterval(() => {
-                if (!window.currentUser) return;
-                const b = botAccounts50[Math.floor(Math.random() * botAccounts50.length)];
-                const useVideo = Math.random() < 0.45 && ytVideos50[b.type] && ytVideos50[b.type].length > 0;
-                let text = "";
-                if (useVideo) {
-                    const v = ytVideos50[b.type][Math.floor(Math.random() * ytVideos50[b.type].length)];
-                    text = `${v.title}\nhttps://www.youtube.com/watch?v=${v.id}`;
-                } else {
-                    const arr = fallbacks50[b.type] || fallbacks50.news;
-                    text = arr[Math.floor(Math.random() * arr.length)];
-                }
-                push(ref(db, 'posts'), {
-                    author: b.name,
-                    text,
-                    timestamp: Date.now(),
-                    isBotPost: true
-                }).catch(() => {});
-            }, 180000);
-        }
-
-        // إرسال طلبات متابعة/صداقة محدودة كل 5 دقائق
-        if (!window._bots50ReqTimer) {
-            window._bots50ReqTimer = setInterval(() => {
-                if (!window.currentUser) return;
-                const sender = botAccounts50[Math.floor(Math.random() * botAccounts50.length)].name;
-                if (Math.random() < 0.5) {
-                    const target = botAccounts50[Math.floor(Math.random() * botAccounts50.length)].name;
-                    if (sender !== target) {
-                        const updates = {};
-                        updates[`friends/${sender}/${target}`] = true;
-                        updates[`friends/${target}/${sender}`] = true;
-                        update(ref(db), updates).catch(() => {});
-                    }
-                } else if (!(window.myFriends || []).includes(sender) && !(window.currentRequests && window.currentRequests[sender])) {
-                    set(ref(db, `friendRequests/${window.currentUser}/${sender}`), true).catch(() => {});
-                    push(ref(db, `users/${window.currentUser}/notifications`), {
-                        type: 'friend_req',
-                        from: sender,
-                        timestamp: Date.now(),
-                        read: false
-                    }).catch(() => {});
-                }
-            }, 300000);
-        }
-    };
-
-    // تشغيل تلقائي بعد تسجيل الدخول بـ 5 ثوانٍ
-    const checkStart = setInterval(() => {
-        if (window.currentUser) {
-            clearInterval(checkStart);
-            setTimeout(window.initBots50, 5000);
-        }
-    }, 2000);
-})();
