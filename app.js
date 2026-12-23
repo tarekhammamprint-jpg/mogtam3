@@ -1,9 +1,9 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
-import "./auth.js?v=20260728f";
-import "./communities.js?v=20261220-fee1";
-import "./chat.js?v=20260728f";
-import "./video-call.js?v=20261222-vc2";
+import "./auth.js?v=20261223-sec1";
+import "./communities.js?v=20261223-sec1";
+import "./chat.js?v=20261223-sec1";
+import "./video-call.js?v=20261223-sec1";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
 // حدود تاريخ الميلاد المسموح بها في نماذج التسجيل وتعديل البروفايل (13 سنة كحد أدنى، 100 سنة كحد أقصى منطقي)
@@ -240,7 +240,7 @@ if (document.readyState === 'loading') {
 
 // -- المتغيرات والإعدادات العامة --
 window.MEDIA_WORKER_URL = 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev';
-window.currentUser = localStorage.getItem('savedUser') || null;
+window.currentUser = null;
 window.currentChatTarget = null; window.allUsersData = {}; window.allFriendsData = {};
 window.myFriends = []; window.allPosts = []; window.postCache = {}; window.renderedPostIds = new Set(); window.activeAds = [];
 window.isInitialLoad = true; window.currentRequests = {}; window.sentRequests = {}; window.currentFollowing = {}; window.currentFollowers = {}; window.sentFollowRequests = {}; window.feedLim = 5; 
@@ -965,9 +965,9 @@ window._renderNotifications = (rawVal) => {
 
 window.rerenderNotifications = () => { if (window.currentUser) window._renderNotifications(window._lastNotifRaw); };
 
-function listenToNotifications() { onValue(ref(db, `users/${window.currentUser}/notifications`), s => { window._renderNotifications(s.exists() ? s.val() : null); }); }
+function listenToNotifications() { onValue(ref(db, `notifications/${window.currentUser}`), s => { window._renderNotifications(s.exists() ? s.val() : null); }); }
 window.handleNotifClick = (id, t, f, p, communityId, depositRequestId) => {
-    update(ref(db, `users/${window.currentUser}/notifications/${id}`), {read:true});
+    update(ref(db, `notifications/${window.currentUser}/${id}`), {read:true});
     window.closeNotifPanel();
     if (t === 'friend_req' || t === 'follow_request') {
         window.openRequestsModal();
@@ -985,7 +985,7 @@ window.handleNotifClick = (id, t, f, p, communityId, depositRequestId) => {
         window.openPostModal(p);
     }
 };
-window.markNotifsAsRead = () => { get(ref(db, `users/${window.currentUser}/notifications`)).then(s => { if(s.exists()) { let updates = {}; s.forEach(c => { if(c.val().read === false) updates[`${c.key}/read`] = true; }); if(Object.keys(updates).length > 0) update(ref(db, `users/${window.currentUser}/notifications`), updates); } }); };
+window.markNotifsAsRead = () => { get(ref(db, `notifications/${window.currentUser}`)).then(s => { if(s.exists()) { let updates = {}; s.forEach(c => { if(c.val().read === false) updates[`${c.key}/read`] = true; }); if(Object.keys(updates).length > 0) update(ref(db, `notifications/${window.currentUser}`), updates); } }); };
 
 function renderSidebarTop() { let h=''; let reqArr = Object.entries(window.currentRequests||{}).map(([k,v]) => ({id:k, time: v===true ? 0 : v})).sort((a,b) => b.time - a.time); let rc = reqArr.length; if(rc > 0) { h += `<div class="sidebar-title" style="color:var(--primary);"><em class="fas fa-user-friends"></em> طلبات المتابعة (${rc})</div>`; let maxReq = Math.min(rc, 3); for(let i=0; i<maxReq; i++) { let s = reqArr[i].id, p = window.allUsersData[s]?.profilePic || dA, d = window.getDisplayName(s); h += `<div class="user-row"><a href="#/@${s}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${p}" class="avatar-small"><span>${d}</span></a><div style="display:flex;gap:5px;"><button class="btn-primary" style="background:#10b981;padding:4px 10px;border-radius:6px;" onclick="window.acceptFollowRequest('${s}',this)"><i class="fas fa-check"></i></button><button class="btn-secondary" style="padding:4px 10px;border-radius:6px;" onclick="window.rejectFollowRequest('${s}')"><i class="fas fa-times"></i></button></div></div>`; } } else { let sg = window.getSuggestions ? window.getSuggestions().filter(x => !window.currentFollowing[x.name] && !window.sentFollowRequests[x.name]) : [], t3 = sg.slice(0,3); if(t3.length > 0) { h += `<div class="sidebar-title" style="color:var(--secondary);"><em class="fas fa-user-plus"></em> مقترحون</div>`; t3.forEach(s => { let p = s.data.profilePic || dA, d = window.getDisplayName(s.name); h += `<div class="user-row"><a href="#/@${s.name}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${p}" class="avatar-small"><span>${d}</span></a><button type="button" data-follow-target="${s.name}" class="btn-primary" style="padding:4px 10px;font-size:12px;border-radius:6px;" onclick="event.preventDefault();event.stopPropagation();window.followUser('${s.name}',this);return false;"><i class="fas fa-user-plus"></i></button></div>`; }); } } let c = $('sidebarTopSection'); if(c) c.innerHTML = h; }; window.renderSidebarTop = renderSidebarTop;
 const eRE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); window.formatMentions = (t) => { if(!t) return ''; let s = t.replace(/</g, "&lt;").replace(/>/g, "&gt;"); if(window.myFriends) { window.myFriends.forEach(f => { s = s.replace(new RegExp('@'+eRE(f)+'(?=\\s|$)', 'g'), `<a href="#/@${f}" style="color:var(--primary);cursor:pointer;background:#eef2ff;padding:2px 5px;border-radius:4px;text-decoration:none;" onclick="event.stopPropagation();">@${f}</a>`); }); } return s; };
@@ -1507,7 +1507,7 @@ window.mvAddComment = (postId, postAuthor) => {
         : `posts/${postId}/comments`;
     push(ref(db, dbPath), { author: window.currentUser, text: txt, timestamp: Date.now() }).then((ref2) => {
         inp.disabled = false; inp.focus();
-        if (postAuthor !== window.currentUser) push(ref(db, `users/${postAuthor}/notifications`), { type: replyTo ? 'reply' : 'comment', from: window.currentUser, postId, timestamp: Date.now(), read: false });
+        if (postAuthor !== window.currentUser) push(ref(db, `notifications/${postAuthor}`), { type: replyTo ? 'reply' : 'comment', from: window.currentUser, postId, timestamp: Date.now(), read: false });
         let pic = window.allUsersData[window.currentUser]?.profilePic || dA;
         let name = window.getDisplayName(window.currentUser);
         // أضف التعليق في كلا القائمتين
@@ -1746,7 +1746,7 @@ window.toggleLike = (id, htmlAuthor, btn) => {
     }
     get(r).then(s => {
         if (s.exists()) { remove(r); }
-        else { set(r, true).then(() => { let p = cachedPost || window.allPosts.find(x => x.id === id), tg = p ? p.author : htmlAuthor; if (tg && tg !== window.currentUser) push(ref(db, `users/${tg}/notifications`), {type:'like', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); }); }
+        else { set(r, true).then(() => { let p = cachedPost || window.allPosts.find(x => x.id === id), tg = p ? p.author : htmlAuthor; if (tg && tg !== window.currentUser) push(ref(db, `notifications/${tg}`), {type:'like', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); }); }
     });
 };
 
@@ -1784,7 +1784,7 @@ window.toggleCommentLike = (postId, commentId, replyId, btn) => {
                     if(cs.exists()) {
                         let cv = cs.val(), targetAuthor = cv.author;
                         if(targetAuthor && targetAuthor !== window.currentUser) {
-                            push(ref(db, `users/${targetAuthor}/notifications`), {type:'comment_like', from:window.currentUser, postId:postId, timestamp:Date.now(), read:false});
+                            push(ref(db, `notifications/${targetAuthor}`), {type:'comment_like', from:window.currentUser, postId:postId, timestamp:Date.now(), read:false});
                         }
                     }
                 });
@@ -1821,8 +1821,8 @@ window.addComment = async (id, htmlAuthor, px) => {
     await push(ref(db, `posts/${id}/comments`), cdata);
     let p = window.postCache[id] || window.allPosts.find(x => x.id === id);
     let tg = p ? p.author : htmlAuthor;
-    if(tg && tg !== window.currentUser) push(ref(db, `users/${tg}/notifications`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
-    window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `users/${f}/notifications`), {type:'mention', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); });
+    if(tg && tg !== window.currentUser) push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
+    window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); });
     $('globalMentionBox').style.display = 'none';
 };
 
@@ -1914,13 +1914,13 @@ window.submitModalComment = async () => {
         if(rid) {
             if(p && p.comments && p.comments[rid]) {
                 let ca = p.comments[rid].author;
-                if(ca && ca !== window.currentUser) push(ref(db, `users/${ca}/notifications`), {type:'reply', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false});
+                if(ca && ca !== window.currentUser) push(ref(db, `notifications/${ca}`), {type:'reply', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false});
             }
         } else {
             let tg = p ? p.author : pAuthor;
-            if(tg && tg !== window.currentUser) push(ref(db, `users/${tg}/notifications`), {type:'comment', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false});
+            if(tg && tg !== window.currentUser) push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false});
         }
-        window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `users/${f}/notifications`), {type:'mention', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false}); });
+        window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:pid, timestamp:Date.now(), read:false}); });
         if(mb) setTimeout(() => mb.scrollTop = mb.scrollHeight, 100);
     });
 };
@@ -1954,8 +1954,8 @@ window.publishShare = () => {
                timestamp: p.isShare ? p.sharedData.timestamp : p.timestamp };
     push(ref(db, 'posts'), { author: window.currentUser, text: c, isShare: true, sharedData: sd, timestamp: Date.now() })
     .then(nr => {
-        window.myFriends.forEach(f => { if(c.includes('@'+f)) push(ref(db, `users/${f}/notifications`), {type:'mention', from:window.currentUser, postId:nr.key, timestamp:Date.now(), read:false}); });
-        if(oa !== window.currentUser) push(ref(db, `users/${oa}/notifications`), {type:'share', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
+        window.myFriends.forEach(f => { if(c.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:nr.key, timestamp:Date.now(), read:false}); });
+        if(oa !== window.currentUser) push(ref(db, `notifications/${oa}`), {type:'share', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
         window.closeSharePopup();
         $('shareCaption').value = '';
         window.location.hash = '';
@@ -2085,7 +2085,7 @@ window.publishPost = async () => {
         if (isBot) { d.isNewsBot = true; d.channelId = window.currentUser; }
         console.log('[Publish] isBot:', isBot, '| path:', postsPath, '| userData:', JSON.stringify(userData).slice(0,100));
         let nr = push(ref(db, postsPath)); await set(nr, d);
-        window.myFriends.forEach(f => { if (c.includes('@' + f)) push(ref(db, `users/${f}/notifications`), { type: 'mention', from: window.currentUser, postId: nr.key, timestamp: Date.now(), read: false }); });
+        window.myFriends.forEach(f => { if (c.includes('@' + f)) push(ref(db, `notifications/${f}`), { type: 'mention', from: window.currentUser, postId: nr.key, timestamp: Date.now(), read: false }); });
         bt.innerHTML = ot; bt.disabled = false;
         let pc = $('postContent'); if(pc) pc.value = '';
         window.removeMediaPreview();
@@ -3200,7 +3200,7 @@ window.followUser = (target, button) => {
         [`followRequests/${target}/${window.currentUser}`]: Date.now(),
         [`outgoingFollowRequests/${window.currentUser}/${target}`]: Date.now()
     } : { [base]: true, [reverse]: true };
-    update(ref(db), updates).then(() => push(ref(db, `users/${target}/notifications`), {type: isPrivate ? 'follow_request' : 'follow', from:window.currentUser, timestamp:Date.now(), read:false}));
+    update(ref(db), updates).then(() => push(ref(db, `notifications/${target}`), {type: isPrivate ? 'follow_request' : 'follow', from:window.currentUser, timestamp:Date.now(), read:false}));
 };
 window.unfollowUser = (target) => {
     if (!window.currentUser) return;
@@ -3214,15 +3214,15 @@ window.cancelFollowRequest = (target) => {
 window.acceptFollowRequest = (from, button) => {
     if (!window.currentUser) return;
     const updates = { [`following/${from}/${window.currentUser}`]: true, [`followers/${window.currentUser}/${from}`]: true, [`followRequests/${window.currentUser}/${from}`]: null, [`outgoingFollowRequests/${from}/${window.currentUser}`]: null };
-    update(ref(db), updates).then(() => { if(button) button.disabled = true; push(ref(db, `users/${from}/notifications`), {type:'follow_accept', from:window.currentUser, timestamp:Date.now(), read:false}); });
+    update(ref(db), updates).then(() => { if(button) button.disabled = true; push(ref(db, `notifications/${from}`), {type:'follow_accept', from:window.currentUser, timestamp:Date.now(), read:false}); });
 };
 window.rejectFollowRequest = (from) => { if (!window.currentUser) return; update(ref(db), { [`followRequests/${window.currentUser}/${from}`]: null, [`outgoingFollowRequests/${from}/${window.currentUser}`]: null }); };
 
 window.sendFriendRequestToFromFeed = (t, b) => window.followUser(t, b);
 window.cancelFriendRequest = (t) => { if(!window.currentUser) return; delete window.sentRequests[t]; remove(ref(db, `friendRequests/${t}/${window.currentUser}`)).then(() => window.openProfile(t)); };
-window.acceptRequestFromProfile = (t, b) => { if(!window.currentUser) return; if(b) { b.innerHTML = `<i class="fas fa-user-friends"></i> تم القبول`; b.style.background = "#e2e8f0"; b.style.color = "#0f172a"; b.disabled = true; } let up = {}; up[`friends/${window.currentUser}/${t}`] = true; up[`friends/${t}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${t}`)); push(ref(db, `users/${t}/notifications`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
-window.acceptRequestFromFeed = (t) => { if(!window.currentUser) return; let up = {}; up[`friends/${window.currentUser}/${t}`] = true; up[`friends/${t}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${t}`)); push(ref(db, `users/${t}/notifications`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
-window.acceptRequest = (s) => { if(!window.currentUser) return; let up = {}; up[`friends/${window.currentUser}/${s}`] = true; up[`friends/${s}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${s}`)); push(ref(db, `users/${s}/notifications`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
+window.acceptRequestFromProfile = (t, b) => { if(!window.currentUser) return; if(b) { b.innerHTML = `<i class="fas fa-user-friends"></i> تم القبول`; b.style.background = "#e2e8f0"; b.style.color = "#0f172a"; b.disabled = true; } let up = {}; up[`friends/${window.currentUser}/${t}`] = true; up[`friends/${t}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${t}`)); push(ref(db, `notifications/${t}`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
+window.acceptRequestFromFeed = (t) => { if(!window.currentUser) return; let up = {}; up[`friends/${window.currentUser}/${t}`] = true; up[`friends/${t}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${t}`)); push(ref(db, `notifications/${t}`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
+window.acceptRequest = (s) => { if(!window.currentUser) return; let up = {}; up[`friends/${window.currentUser}/${s}`] = true; up[`friends/${s}/${window.currentUser}`] = true; update(ref(db), up).then(() => { remove(ref(db, `friendRequests/${window.currentUser}/${s}`)); push(ref(db, `notifications/${s}`), {type:'accept_req', from:window.currentUser, timestamp:Date.now(), read:false}); }); };
 window.rejectRequest = (s) => { if(!window.currentUser) return; remove(ref(db, `friendRequests/${window.currentUser}/${s}`)); };
 window.unfriend = (t) => { if(!window.currentUser) return; window.dlgDanger("هل تريد حذف هذه الصداقة؟", "حذف الصداقة").then(ok => { if(ok) { let up = {}; up[`friends/${window.currentUser}/${t}`] = null; up[`friends/${t}/${window.currentUser}`] = null; update(ref(db), up).then(() => window.openProfile(t)); } }); };
 
@@ -3316,7 +3316,7 @@ window.openMessagesPageChat = (t) => {
     let td = window.allUsersData[t];
     $('mpThreadAvatar').src = td ? (td.profilePic || dA) : dA;
     window.renderMessagesPageList();
-    remove(ref(db, `users/${window.currentUser}/unreadChats/${t}`));
+    remove(ref(db, `unreadChats/${window.currentUser}/${t}`));
     let rid = [window.currentUser, t].sort().join('_');
 
     if (window.mpChatUnsubscribe) window.mpChatUnsubscribe();
@@ -3380,9 +3380,9 @@ window.sendMessagesPageMessage = () => {
     clearTimeout(window.mpTypingTimeout);
     push(ref(db, `chats/${r}`), {sender: window.currentUser, text: t, timestamp: n, read: false}).then(() => {
         inp.value = '';
-        update(ref(db, `users/${window.currentUser}/recentChats`), {[tg]: n});
-        update(ref(db, `users/${tg}/recentChats`), {[window.currentUser]: n});
-        let ur = ref(db, `users/${tg}/unreadChats/${window.currentUser}`);
+        update(ref(db, `recentChats/${window.currentUser}`), {[tg]: n});
+        update(ref(db, `recentChats/${tg}`), {[window.currentUser]: n});
+        let ur = ref(db, `unreadChats/${tg}/${window.currentUser}`);
         get(ur).then(s => set(ur, (s.exists() ? s.val() : 0) + 1));
     });
 };
@@ -3397,9 +3397,9 @@ window.sendMessagesPageMedia = async (e, type) => {
         let d = {sender: window.currentUser, timestamp: n, read: false};
         if (type === 'image') d.image = url; else d.video = url;
         push(ref(db, `chats/${r}`), d).then(() => {
-            update(ref(db, `users/${window.currentUser}/recentChats`), {[t]: n});
-            update(ref(db, `users/${t}/recentChats`), {[window.currentUser]: n});
-            let ur = ref(db, `users/${t}/unreadChats/${window.currentUser}`);
+            update(ref(db, `recentChats/${window.currentUser}`), {[t]: n});
+            update(ref(db, `recentChats/${t}`), {[window.currentUser]: n});
+            let ur = ref(db, `unreadChats/${t}/${window.currentUser}`);
             get(ur).then(s => set(ur, (s.exists() ? s.val() : 0) + 1));
         });
     } catch (err) {
@@ -3434,7 +3434,7 @@ function listenToAds() {
         window._adStatuses = window._adStatuses || {};
         Object.entries(allAds).forEach(([id, ad]) => {
             if (window.currentUser && ad.owner === window.currentUser && window._adStatuses[id] && window._adStatuses[id] !== ad.status && (ad.status === 'active' || ad.status === 'approved' || ad.status === 'rejected')) {
-                push(ref(db, `users/${window.currentUser}/notifications`), { type: ad.status === 'rejected' ? 'ad_rejected' : 'ad_approved', from: 'system', adId: id, adHeadline: ad.headline || '', reason: ad.rejectionReason || '', timestamp: Date.now(), read: false });
+                push(ref(db, `notifications/${window.currentUser}`), { type: ad.status === 'rejected' ? 'ad_rejected' : 'ad_approved', from: 'system', adId: id, adHeadline: ad.headline || '', reason: ad.rejectionReason || '', timestamp: Date.now(), read: false });
             }
             window._adStatuses[id] = ad.status;
         });
@@ -3761,8 +3761,8 @@ function coalesce(minGapMs, handler) {
 }
 function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ window.allUsersData = s.val(); if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
 function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } })); }
-function listenToUnreadChats(){ onValue(ref(db,`users/${window.currentUser}/unreadChats`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`users/${window.currentUser}/unreadChats/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`users/${window.currentUser}/unreadChats/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } for(let x in window.unreadChatsData){ let c = window.unreadChatsData[x], p = window.previousUnreadChats[x]||0; t+=c; if(c>p && x!==window.currentChatTarget && x!==window.mpCurrentTarget) window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(x)} رسالة`, window.allUsersData[x]?.profilePic); } window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
-function listenToRecentChats(){ onValue(ref(db,`users/${window.currentUser}/recentChats`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
+function listenToUnreadChats(){ onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } for(let x in window.unreadChatsData){ let c = window.unreadChatsData[x], p = window.previousUnreadChats[x]||0; t+=c; if(c>p && x!==window.currentChatTarget && x!==window.mpCurrentTarget) window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(x)} رسالة`, window.allUsersData[x]?.profilePic); } window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
+function listenToRecentChats(){ onValue(ref(db,`recentChats/${window.currentUser}`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToCommunities() { onValue(ref(db, 'communities'), coalesce(500, s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); })); }
 
 // ── viewer صورة الخبر — انبثاق داخلي ─────────────────────────
@@ -3817,12 +3817,12 @@ window.showBanScreen = function(d) {
                 </p>
                 <div style="background:#0f172a;border-radius:14px;padding:18px;margin-bottom:25px;border:1px solid #334155;text-align:right;">
                     <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:700;">سبب الإيقاف</div>
-                    <div style="color:#e2e8f0;font-size:15px;font-weight:600;">${reason}</div>
+                    <div style="color:#e2e8f0;font-size:15px;font-weight:600;">${window.escHtml ? window.escHtml(reason) : String(reason).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>
                 </div>
                 ${perm ? '' : `<div style="background:#f59e0b15;border:1px solid #f59e0b40;border-radius:12px;padding:14px;margin-bottom:20px;color:#fbbf24;font-size:13px;">
                     <i class="fas fa-clock"></i> سيُرفع الإيقاف تلقائياً عند انتهاء المدة
                 </div>`}
-                <button onclick="localStorage.removeItem('savedUser');location.reload();" 
+                <button onclick="window.forceSignOutAndReload ? window.forceSignOutAndReload() : (localStorage.removeItem('savedUser'),location.reload());" 
                     style="background:#334155;color:#94a3b8;border:none;padding:12px 30px;border-radius:12px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
                     <i class="fas fa-sign-out-alt"></i> تسجيل الخروج
                 </button>
@@ -4189,7 +4189,7 @@ window.checkFriendsBirthdays = () => {
 window.warnUser = (uid) => {
     if(!window.currentUser || !window.isPlatformAdmin?.(window.currentUser)) return;
     window.dlgPrompt(`رسالة تحذير لـ ${window.getDisplayName(uid)}:`, '', 'اكتب رسالة التحذير...').then(msg => {
-    if(msg) push(ref(db, `users/${uid}/notifications`), {type:'system', text:'⚠️ تحذير من الإدارة: ' + msg, timestamp:Date.now(), read:false}); });
+    if(msg) push(ref(db, `notifications/${uid}`), {type:'system', text:'⚠️ تحذير من الإدارة: ' + msg, timestamp:Date.now(), read:false}); });
 };
 
 window.adminDeletePost = (id) => {
@@ -4204,26 +4204,22 @@ window._listenToNewsBotPosts = listenToNewsBotPosts;
 window._renderFeed = renderFeed;
 window._handleRouting = handleRouting;
 
-// =============== بدء التشغيل ===============
-if(window.currentUser){ 
-    let b = $('loginBtn'); 
-    if(b){ 
-        b.innerText = "جاري..."; 
-        b.disabled = true; 
-    } 
-    get(ref(db, `users/${window.currentUser}`)).then(s => { 
-        if(s.exists()){ 
-            window.fL(window.currentUser, s.val()); 
-        } else { 
-            window.rU(); 
-        } 
-    }).catch((err) => { 
+// =============== بدء التشغيل (من جلسة Firebase Auth الموثقة) ===============
+(async () => {
+    let b = $('loginBtn');
+    if (b) { b.innerText = "جاري..."; b.disabled = true; }
+    try {
+        const session = typeof window.restoreSession === 'function' ? await window.restoreSession() : null;
+        if (session && session.handle && session.data) {
+            window.fL(session.handle, session.data);
+        } else {
+            window.rU();
+        }
+    } catch (err) {
         console.error("Startup error:", err);
-        window.rU(); 
-    }); 
-} else {
-    window.rU();
-}
+        window.rU();
+    }
+})();
 
 // ============================================================
 // نظام عام وموحّد لزر الرجوع (الهاتف/المتصفح) لكل النوافذ المنبثقة

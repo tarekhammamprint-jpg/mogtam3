@@ -77,7 +77,7 @@ window.submitPaidJoinRequest = async (id) => {
     try {
         const r = await requestSubscription({ uid: current(), commId: id, comm: c, note: $('paidJoinNote').value.trim() });
         c.requests = c.requests || {}; c.requests[current()] = r;
-        await push(ref(db, `users/${c.admin}/notifications`), { type:'community_paid_request', from:current(), communityId:id, communityName:c.name || '', timestamp:Date.now(), read:false });
+        await push(ref(db, `notifications/${c.admin}`), { type:'community_paid_request', from:current(), communityId:id, communityName:c.name || '', timestamp:Date.now(), read:false });
         $('paidJoinModal').classList.remove('show');
         window.showToast?.(r.amount > 0 ? 'تم حجز المبلغ وإرسال الطلب' : 'تم إرسال الطلب', r.amount > 0 ? 'لن يتحول لصاحب المجتمع إلا بعد قبولك' : '', '');
         window.renderCommunitiesList?.();
