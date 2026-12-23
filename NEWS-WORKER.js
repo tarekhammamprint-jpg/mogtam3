@@ -25,15 +25,25 @@
  * (حتى لا تُنشر أخبار خارج موضوعها).
  */
 
-const UA = 'Mozilla/5.0 (compatible; MogtamNews/1.0; +https://mogtam3.vercel.app)';
-const CFG = { maxPerRun: 2, firstRunLimit: 1, maxAgeHours: 48, seenKeepDays: 7, timeoutMs: 9000, summaryChars: 300, budget: 44 };
+const UA = 'Mozilla/5.0 (compatible; MogtamNews/1.0; +https://tarekhammamprint-jpg.github.io/mogtam3/)';
+const CFG = { maxPerRun: 2, firstRunLimit: 2, maxAgeHours: 72, postKeepDays: 7, seenKeepDays: 10, timeoutMs: 9000, summaryChars: 300, budget: 44 };
 
-/* خلاصات افتراضية للقنوات العامة فقط — عدّلها أو اضبط الخلاصات لكل قناة في newsChannels (لم أتحقق منها مباشرة) */
+/* خلاصات افتراضية موثوقة لكل قناة عربية (تُستخدم إن لم تُضبط خلاصات مخصصة في newsChannels) */
 const GENERAL_FEEDS = [
   'https://feeds.bbci.co.uk/arabic/rss.xml',
-  'https://rss.dw.com/xml/rss-ar-all',
-  'https://www.france24.com/ar/rss'
+  'https://www.france24.com/ar/rss',
+  'https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9'
 ];
+const CHANNEL_DEFAULTS = {
+  news_arabic:   { topic: 'general',  feeds: GENERAL_FEEDS },
+  news_sports:   { topic: 'sports',   feeds: ['https://www.france24.com/ar/رياضة/rss', 'https://www.skynewsarabia.com/rss/sport.xml', 'https://feeds.bbci.co.uk/arabic/rss.xml'] },
+  news_tech:     { topic: 'tech',     feeds: ['https://www.tech-wd.com/wd/feed/', 'https://www.skynewsarabia.com/rss/technology.xml', 'https://news.google.com/rss/search?q=%D8%AA%D9%83%D9%86%D9%88%D9%84%D9%88%D8%AC%D9%8A%D8%A7+%D8%B0%D9%83%D8%A7%D8%A1+%D8%A7%D8%B5%D8%B7%D9%86%D8%A7%D8%B9%D9%8A&hl=ar&gl=EG&ceid=EG:ar'] },
+  news_economy:  { topic: 'economy',  feeds: ['https://www.france24.com/ar/اقتصاد/rss', 'https://www.skynewsarabia.com/rss/business.xml', 'https://www.cnbcarabia.com/rss'] },
+  news_health:   { topic: 'health',   feeds: ['https://news.google.com/rss/search?q=%D8%B5%D8%AD%D8%A9+%D9%88%D8%B7%D8%A8+%D9%86%D8%B5%D8%A7%D8%A6%D8%AD+%D8%B7%D8%A8%D9%8A%D8%A9&hl=ar&gl=EG&ceid=EG:ar', 'https://www.skynewsarabia.com/rss/varieties.xml'] },
+  news_cooking:  { topic: 'cooking',  feeds: ['https://news.google.com/rss/search?q=%D9%88%D8%B5%D9%81%D8%A7%D8%AA+%D8%B7%D8%A8%D8%AE+%D8%A3%D9%83%D9%84%D8%A7%D8%AA&hl=ar&gl=EG&ceid=EG:ar'] },
+  news_travel:   { topic: 'travel',   feeds: ['https://www.skynewsarabia.com/rss/varieties.xml', 'https://www.france24.com/ar/ثقافة/rss'] },
+  news_religion: { topic: 'religion', feeds: ['https://news.google.com/rss/search?q=%D8%A5%D8%B3%D9%84%D8%A7%D9%85%D9%8A%D8%A7%D8%AA+%D8%A7%D9%84%D8%A3%D8%B2%D9%87%D8%B1+%D9%81%D8%AA%D8%A7%D9%88%D9%89&hl=ar&gl=EG&ceid=EG:ar'] }
+};
 const TOPIC_WORDS = {
   sports: ['رياض', 'كرة', 'كورة', 'مباري', 'sport'],
   tech: ['تقن', 'تكنولوج', 'برمج', 'ذكاء', 'tech'],
@@ -53,8 +63,12 @@ async function fetchT(ctx, url, init = {}) {
 }
 const dbUrl = (env) => String(env.FIREBASE_DB_URL || '').replace(/\/$/, '');
 async function fb(ctx, method, path, body, query = '') {
-  const q = [query, ctx.env.FIREBASE_AUTH ? 'auth=' + encodeURIComponent(ctx.env.FIREBASE_AUTH) : ''].filter(Boolean).join('&');
-  const r = await fetchT(ctx, `${dbUrl(ctx.env)}/${path}.json${q ? '?' + q : ''}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const token = ctx.env.FIREBASE_ACCESS_TOKEN || '';
+  const legacyAuth = !token && ctx.env.FIREBASE_AUTH ? 'auth=' + encodeURIComponent(ctx.env.FIREBASE_AUTH) : '';
+  const q = [query, legacyAuth].filter(Boolean).join('&');
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetchT(ctx, `${dbUrl(ctx.env)}/${path}.json${q ? '?' + q : ''}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error(`Firebase ${method} ${path || '/'}: HTTP ${r.status}`);
   return r.json();
 }
@@ -106,21 +120,49 @@ function topicOf(user) {
 async function loadChannels(ctx) {
   const cfg = (await fb(ctx, 'GET', 'newsChannels')) || {};
   let users = {};
-  try { users = (await fb(ctx, 'GET', 'users', undefined, 'orderBy=%22isNewsBot%22&equalTo=true')) || {}; } catch (e) { /* بدون فهرس: نعتمد على newsChannels فقط */ }
-  const ids = new Set([...Object.keys(cfg), ...Object.keys(users)]);
+  try { users = (await fb(ctx, 'GET', 'users', undefined, 'orderBy=%22isNewsBot%22&equalTo=true')) || {}; } catch (e) { /* بدون فهرس */ }
+  const ids = new Set([...Object.keys(CHANNEL_DEFAULTS), ...Object.keys(cfg), ...Object.keys(users)]);
   return [...ids].map(id => {
-    const c = cfg[id] || {}, u = users[id] || {}, topic = c.topic || topicOf(u);
+    const c = cfg[id] || {}, u = users[id] || {}, def = CHANNEL_DEFAULTS[id] || {};
+    const topic = c.topic || def.topic || topicOf(u);
     let feeds = Array.isArray(c.feeds) ? c.feeds : (c.feeds ? Object.values(c.feeds) : []);
     feeds = feeds.filter(f => /^https?:\/\//i.test(f));
-    const usedDefault = !feeds.length && topic === 'general';
-    if (usedDefault) feeds = GENERAL_FEEDS;
+    let usedDefault = false;
+    if (!feeds.length && Array.isArray(def.feeds) && def.feeds.length) { feeds = def.feeds; usedDefault = true; }
+    else if (!feeds.length && topic === 'general') { feeds = GENERAL_FEEDS; usedDefault = true; }
     return { id, name: u.displayName || id, topic, feeds, usedDefault, sourceName: c.sourceName || '', active: c.active !== false };
   });
 }
 
+/** يحذف منشورات القنوات الإخبارية الأقدم من 7 أيام فقط. منشورات الأعضاء العاديين لا تُمسّ أبداً. */
+async function cleanupOldNewsPosts(ctx, dry = false) {
+  const cutoff = Date.now() - (CFG.postKeepDays || 7) * 86400000;
+  const updates = {};
+  try {
+    const news = (await fb(ctx, 'GET', 'newsPosts')) || {};
+    for (const [id, post] of Object.entries(news)) {
+      if (post && typeof post.timestamp === 'number' && post.timestamp < cutoff) {
+        updates[`newsPosts/${id}`] = null;
+      }
+    }
+  } catch (e) { /* تجاهل خطأ القراءة */ }
+  try {
+    // مسح المنشورات الإخبارية القديمة فقط (isNewsBot === true) إن وُجدت في posts؛ منشورات الأعضاء تبقى مدى الحياة
+    const legacy = (await fb(ctx, 'GET', 'posts')) || {};
+    for (const [id, post] of Object.entries(legacy)) {
+      if (post && post.isNewsBot === true && typeof post.timestamp === 'number' && post.timestamp < cutoff) {
+        updates[`posts/${id}`] = null;
+      }
+    }
+  } catch (e) { /* تجاهل */ }
+  const count = Object.keys(updates).length;
+  if (count && !dry) await fb(ctx, 'PATCH', '', updates);
+  return count;
+}
+
 /* ───────────── دورة النشر ───────────── */
 export async function runNewsCycle(env, opts = {}) {
-  const ctx = makeCtx(env), t0 = Date.now(), report = { startedAt: t0, channels: [], used: 0 };
+  const ctx = makeCtx(env), t0 = Date.now(), report = { startedAt: t0, channels: [], used: 0, cleaned: 0 };
   if (!dbUrl(env)) throw new Error('FIREBASE_DB_URL غير مضبوط');
   let chans = await loadChannels(ctx);
   if (opts.only) chans = chans.filter(c => c.id === opts.only);
@@ -169,9 +211,13 @@ export async function runNewsCycle(env, opts = {}) {
     } catch (e) { res.errors.push(e.message); }
     statusUpdate[`newsStatus/channels/${ch.id}`] = { lastRun: Date.now(), posted: res.posted, errors: res.errors.slice(0, 3) };
   }
+  // تنظيف منشورات القنوات الأقدم من 7 أيام (منشورات الأعضاء لا تُمسّ أبداً)
+  if (!opts.only) {
+    try { ctx.used = 0; report.cleaned = await cleanupOldNewsPosts(ctx, !!opts.dry); } catch (e) { /* لا يُفشل الدورة */ }
+  }
   report.used = ctx.used; report.durationMs = Date.now() - t0;
   if (!opts.dry) {
-    statusUpdate['newsStatus/lastRun'] = Date.now(); statusUpdate['newsStatus/summary'] = { channels: report.channels.length, posted: report.channels.reduce((n, c) => n + c.posted, 0), requests: ctx.used };
+    statusUpdate['newsStatus/lastRun'] = Date.now(); statusUpdate['newsStatus/summary'] = { channels: report.channels.length, posted: report.channels.reduce((n, c) => n + c.posted, 0), cleaned: report.cleaned, requests: ctx.used };
     try { ctx.used = 0; await fb(ctx, 'PATCH', '', statusUpdate); } catch (e) { /* التقرير لا يُفشل الدورة */ }
   }
   return report;

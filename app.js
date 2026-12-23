@@ -1052,14 +1052,6 @@ window.openFullMenu = () => {
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </a>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.openRewardsModal()">
-                <div class="fmenu-icon" style="background:#f5f3ff"><i class="fas fa-gem" style="color:#7c3aed"></i></div>
-                <div class="fmenu-txt">
-                    <div class="fmenu-title" style="color:#7c3aed">اربح نقاط <span class="fmenu-badge" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">جديد</span></div>
-                    <div class="fmenu-desc">أكمل مهام وعروض واربح نقاطاً فورية</div>
-                </div>
-                <i class="fas fa-chevron-left fmenu-chevron"></i>
-            </div>
             <div class="fmenu-card" onclick="window.closeFullMenu();window.dlgAlert('ميزة الربح من المنشورات قريباً! 🚀','info','قريباً')">
                 <div class="fmenu-icon" style="background:#f5f3ff"><i class="fas fa-money-bill-wave" style="color:#7c3aed"></i></div>
                 <div class="fmenu-txt">
@@ -4399,33 +4391,32 @@ document.addEventListener('error', e => {
 
 
 // ═══════════════════════════════════════════════════════
-//  تنظيف منشورات القنوات القديمة (أكثر من 4 أيام)
-//  يعمل مرة واحدة عند تسجيل الدخول
+//  تنظيف منشورات القنوات الإخبارية القديمة فقط (أكثر من 7 أيام)
+//  منشورات الأعضاء العاديين لا تُحذف تلقائياً أبداً وتبقى مدى الحياة.
 // ═══════════════════════════════════════════════════════
 window.cleanOldBotPosts = async () => {
-    if (!window.currentUser) return;
-    const FOUR_DAYS = 4 * 24 * 60 * 60 * 1000;
-    const cutoff = Date.now() - FOUR_DAYS;
+    if (!window.currentUser || !window.isPlatformAdmin?.(window.currentUser)) return;
+    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+    const cutoff = Date.now() - SEVEN_DAYS;
 
     try {
-        // جلب المنشورات القديمة فقط بـ query محدود
         const [newsSnap, legacySnap] = await Promise.all([
             get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(500))),
             get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(500)))
         ]);
         const updates = {};
         if (newsSnap.exists()) newsSnap.forEach(child => { const post = child.val(); if (post.timestamp && post.timestamp < cutoff) updates[`newsPosts/${child.key}`] = null; });
-        if (legacySnap.exists()) legacySnap.forEach(child => { const post = child.val(); if (post.isNewsBot && post.timestamp && post.timestamp < cutoff) updates[`posts/${child.key}`] = null; });
+        // يُحذف من posts فقط المنشورات القديمة الموسومة بـ isNewsBot === true؛ منشورات الأعضاء لا تُمسّ أبداً
+        if (legacySnap.exists()) legacySnap.forEach(child => { const post = child.val(); if (post.isNewsBot === true && post.timestamp && post.timestamp < cutoff) updates[`posts/${child.key}`] = null; });
         const ids = Object.keys(updates);
-        if (ids.length) { await update(ref(db), updates); console.log(`[BotCleanup] حُذف ${ids.length} مقال قناة أقدم من 4 أيام`); }
+        if (ids.length) { await update(ref(db), updates); console.log(`[BotCleanup] حُذف ${ids.length} مقال قناة أقدم من 7 أيام`); }
     } catch(e) {
         console.error('[BotCleanup] خطأ:', e);
     }
 };
 
-// تشغيل التنظيف مرة واحدة بعد 10 ثوان من تسجيل الدخول
+// تشغيل التنظيف مرة واحدة بعد 10 ثوان من تسجيل دخول الأدمن (بجانب التنظيف التلقائي على الخادم كل 30 دقيقة)
 window.scheduleBotCleanup = () => {
     setTimeout(window.cleanOldBotPosts, 10000);
-    // فحص دوري كل نصف ساعة؛ الحذف يعتمد على عمر المقال وليس على وقت تشغيل الصفحة.
     setInterval(window.cleanOldBotPosts, 30 * 60 * 1000);
 };
