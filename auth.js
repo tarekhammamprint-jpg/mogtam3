@@ -1,6 +1,6 @@
 import { ref, get, set, update, onDisconnect, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { db, auth, loginEmailFor } from "./firebase-config.js";
+import { db, auth, loginEmailFor } from "./firebase-config.js?v=20261223-sec6";
 
 const $ = (id) => document.getElementById(id);
 const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
@@ -105,24 +105,57 @@ const AUTH_ERRORS = {
 };
 function showAuthError(err) {
     console.error("Auth error:", err?.code || err);
-    const [msg, title] = AUTH_ERRORS[err?.code] || ["حدث خطأ غير متوقع، يرجى المحاولة مجدداً.", "خطأ"];
-    window.dlgAlert(msg, "danger", title);
+    const known = AUTH_ERRORS[err?.code];
+    if (known) return window.dlgAlert(known[0], "danger", known[1]);
+    const detail = err?.code || err?.message || '';
+    const msg = detail
+        ? `تعذر تسجيل الدخول (${detail}). يرجى المحاولة مجدداً.`
+        : "حدث خطأ غير متوقع، يرجى المحاولة مجدداً.";
+    window.dlgAlert(msg, "danger", "خطأ في الدخول");
+}
+
+const DB_REST_BASE = "https://mogtam3-1b98f-default-rtdb.firebaseio.com";
+
+function withTimeout(promise, ms, code) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject({ code }), ms))
+    ]);
+}
+
+/** قراءة سريعة من RTDB مع بديل HTTPS REST تلقائي عند بطء WebSocket في Android WebView */
+async function rtdbReadFast(path, idToken) {
+    try {
+        const snap = await withTimeout(get(ref(db, path)), 3500, 'rtdb-slow');
+        return snap.exists() ? snap.val() : null;
+    } catch (_) {
+        const encoded = path.split('/').map(encodeURIComponent).join('/');
+        const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
+        const res = await withTimeout(fetch(`${DB_REST_BASE}/${encoded}.json${q}`), 10000, 'auth/network-request-failed');
+        if (!res.ok) throw { code: `rtdb-http-${res.status}` };
+        return res.json();
+    }
 }
 
 /** يقرأ معرّف المستخدم المرتبط بحساب Firebase الحالي. */
-async function handleForUid(uid) {
-    const s = await get(ref(db, `uidNames/${uid}`));
-    return s.exists() ? s.val() : null;
+async function handleForUid(uid, idToken) {
+    return rtdbReadFast(`uidNames/${uid}`, idToken);
 }
 window.handleForUid = handleForUid;
 
 /** تسجيل الدخول: يرجع { handle, data } أو يرمي خطأ Firebase. */
 async function signInHandle(u, p) {
-    const cred = await signInWithEmailAndPassword(auth, loginEmailFor(u), p);
-    const handle = (await handleForUid(cred.user.uid)) || u;
-    const s = await get(ref(db, `users/${handle}`));
-    if (!s.exists()) { await signOut(auth); throw { code: 'auth/user-not-found' }; }
-    return { handle, data: s.val() };
+    const cred = await withTimeout(
+        signInWithEmailAndPassword(auth, loginEmailFor(u), p),
+        12000,
+        'auth/network-request-failed'
+    );
+    let idToken = '';
+    try { idToken = await withTimeout(cred.user.getIdToken(), 5000, 'token-timeout'); } catch (_) {}
+    const handle = (await handleForUid(cred.user.uid, idToken)) || u;
+    const data = await rtdbReadFast(`users/${handle}`, idToken);
+    if (!data) { try { await signOut(auth); } catch (_) {} throw { code: 'auth/user-not-found' }; }
+    return { handle, data };
 }
 
 function afterLoginRedirect() {
@@ -160,7 +193,7 @@ window.topLogin = async () => {
 // =============== دالة تسجيل الدخول الرئيسية ===============
 
 window.login = async () => {
-    if("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    try { if("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (_) {}
 
     let u = $('usernameInput').value.trim();
     if(u.startsWith('@')) u = u.substring(1);
