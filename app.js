@@ -833,12 +833,44 @@ window.goHome = () => {
     window.renderedPostIds = new Set(window.allPosts.map(p => p.id)); $('newPostsBtn').style.display='none'; window.feedLim=5; renderFeed();
 };
 
+window.compressImageWebP = (fileOrBlob) => new Promise((resolve) => {
+  try {
+    if (!fileOrBlob || !/^image\/(jpe?g|png|webp)$/i.test(fileOrBlob.type || '') || (fileOrBlob.size || 0) < 180 * 1024) {
+      return resolve(fileOrBlob);
+    }
+    const img = new Image();
+    const url = URL.createObjectURL(fileOrBlob);
+    img.onload = () => {
+      try {
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((b) => {
+          URL.revokeObjectURL(url);
+          if (b && b.size < fileOrBlob.size) {
+            const ext = b.type === 'image/webp' ? 'webp' : 'jpg';
+            resolve(new File([b], `photo.${ext}`, { type: b.type }));
+          } else {
+            resolve(fileOrBlob);
+          }
+        }, 'image/webp', 0.82);
+      } catch (_) { URL.revokeObjectURL(url); resolve(fileOrBlob); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(fileOrBlob); };
+    img.src = url;
+  } catch (_) { resolve(fileOrBlob); }
+});
+
 window.uploadToCloudinary = (file, type, onProgress, bucket) => {
   return new Promise(async (resolve, reject) => {
     try {
       let uploadFile = file;
       if (typeof file === 'string' && file.startsWith('data:')) { const r = await fetch(file); uploadFile = await r.blob(); }
       const mediaType = (type === 'video' || type === 'reel') ? 'video' : 'image';
+      if (mediaType === 'image') uploadFile = await window.compressImageWebP(uploadFile);
       const fd = new FormData();
       fd.append('file', uploadFile); fd.append('type', mediaType); fd.append('user_id', window.currentUser || 'guest');
       const xhr = new XMLHttpRequest();
@@ -869,6 +901,19 @@ window.videoObserver = new IntersectionObserver((entries) => { entries.forEach(e
 reelsObserver = new IntersectionObserver((entries) => { entries.forEach(entry => { let video = entry.target.querySelector('video'); if(!video) return; if(entry.isIntersecting) { try { video.muted = false; video.currentTime = 0; let p = video.play(); if(p !== undefined) p.catch(e => {}); } catch(e) {} let rid = entry.target.getAttribute('data-id'); if(rid && window.currentUser) { let vRef = ref(db, `posts/${rid}/views/${window.currentUser}`); get(vRef).then(s => { if(!s.exists()) set(vRef, true); }); } } else { try { if(!video.paused) video.pause(); } catch(e) {} } }); }, {threshold: 0.7});
 
 window.playNotifSound = () => { try { const now = Date.now(); if (window._lastNotifSoundAt && now - window._lastNotifSoundAt < 3000) return; window._lastNotifSoundAt = now; if (!window._notifAudio) { window._notifAudio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'); window._notifAudio.volume = 0.5; } window._notifAudio.currentTime = 0; window._notifAudio.play().catch(e => {}); } catch(err) {} };
+window.sendMobilePush = async (to, title, body) => {
+  try {
+    if (!to || to === window.currentUser || !window.MEDIA_WORKER_URL) return;
+    const { auth } = await import('./firebase-config.js?v=20261223-sec6');
+    const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+    if (!tok) return;
+    fetch(`${window.MEDIA_WORKER_URL.replace(/\/+$/, '')}/push/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+      body: JSON.stringify({ to, title, body })
+    }).catch(() => {});
+  } catch (_) {}
+};
 window.toastTimeout = null;
 window.showToast = (t, x, i) => { try { $('toastTitle').innerText = t; $('toastBody').innerText = x; $('toastImg').src = i || dA; let o = $('toastNotification'); o.classList.add('show'); if(window.toastTimeout) clearTimeout(window.toastTimeout); window.toastTimeout = setTimeout(() => o.classList.remove('show'), 5000); window.playNotifSound(); if("Notification" in window && Notification.permission === "granted") { try { let s = new Notification(t, {body:x, icon:i||dA}); setTimeout(() => s.close(), 5000); } catch(e) {} } } catch(err) {} };
 window.fullDateTime = (ts) => { if(!ts) return ''; let dt = new Date(ts); if(isNaN(dt)) return ''; return dt.toLocaleString('ar-EG', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'}); };
@@ -1186,7 +1231,7 @@ window.renderInterestsModal = () => { window.selectedInterests = new Set(); let 
 window.toggleInterest = (el, cat) => { if(window.selectedInterests.has(cat)) { window.selectedInterests.delete(cat); el.classList.remove('selected'); } else { window.selectedInterests.add(cat); el.classList.add('selected'); } };
 window.saveUserInterests = () => { if(window.selectedInterests.size < 3) return window.dlgAlert("الرجاء اختيار 3 اهتمامات على الأقل ليتم تخصيص المنصة لك.", "warning", "تنبيه"); let arr = Array.from(window.selectedInterests); let btn = $('saveInterestsBtn'), ot = btn.innerText; btn.innerText = "جاري الحفظ..."; btn.disabled = true; update(ref(db, `users/${window.currentUser}`), { interests: arr }).then(async () => { $('interestsModal').classList.remove('show'); document.body.style.overflow = 'auto'; btn.innerText = ot; btn.disabled = false; await window.dlgAlert("تم تخصيص تجربتك بنجاح! ✨", "success", "تم الحفظ"); if (window.pendingLocationStep) { window.pendingLocationStep = false; if (window.renderLocationStepModal) window.renderLocationStepModal(); } }).catch(e => { window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ"); btn.innerText = ot; btn.disabled = false; }); };
 
-function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(500)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
+function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(80)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
         if(window.isInitialLoad){
             // ── أول تحميل — اعرض كل المنشورات ──
             window.renderedPostIds = new Set(l.map(p=>p.id));

@@ -1,5 +1,5 @@
 import { ref, get, set, update, remove, push, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-import { db } from "./firebase-config.js";
+import { db, auth } from "./firebase-config.js?v=20261223-sec6";
 
 const DEFAULT_AVATAR = "https://cdn-icons-png.flaticon.com/512/149/149071.png";   // كان غير معرّف هنا فيُوقف مستمع إشعارات البث والمكالمات
 
@@ -275,9 +275,19 @@ window.startCommunityCall = async (commId, commName) => {
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري...'; }
 
     try {
-        // لا تُستدعَ واجهة Metered مباشرة من المتصفح؛ المفتاح السري يجب أن يبقى في API خادمي.
-        throw new Error('video_calls_require_secure_server_endpoint');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+        if (!idToken) throw new Error('يجب تسجيل الدخول أولاً.');
+        const workerBase = String(window.MEDIA_WORKER_URL || 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev').replace(/\/+$/, '');
+        const res = await fetch(`${workerBase}/video/room`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ commId })
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            if (res.status === 404 || res.status === 503) throw new Error('video_calls_require_secure_server_endpoint');
+            throw new Error(errData.error || `HTTP ${res.status}`);
+        }
         const room = await res.json();
         const roomName = room.roomName;
 

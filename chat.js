@@ -11,6 +11,9 @@ function roomWith(uid) { return [window.currentUser, uid].sort().join('_'); }
 function userName(uid) { return window.getDisplayName ? window.getDisplayName(uid) : uid; }
 function touchConversation(uid, timestamp) {
     if (!uid || !window.currentUser) return Promise.resolve();
+    if (typeof window.sendMobilePush === 'function') {
+        window.sendMobilePush(uid, 'رسالة جديدة — مجتمعنا', `أرسل ${userName(window.currentUser)} رسالة إليك`);
+    }
     return Promise.all([
         update(ref(db, `recentChats/${window.currentUser}`), {[uid]: timestamp}),
         update(ref(db, `recentChats/${uid}`), {[window.currentUser]: timestamp}),
