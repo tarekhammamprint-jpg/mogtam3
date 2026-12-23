@@ -1,6 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import {
+    initializeAuth,
+    getAuth,
+    browserLocalPersistence,
+    indexedDBLocalPersistence,
+    browserSessionPersistence,
+    inMemoryPersistence
+} from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
 // ملاحظة أمنية: إعدادات Firebase للويب (apiKey وغيرها) ليست أسرارًا؛ الحماية الفعلية تأتي من
 // Firebase Authentication + قواعد قاعدة البيانات (database.rules.json).
@@ -15,7 +22,17 @@ const app = initializeApp({
 });
 
 export const db = getDatabase(app);
-export const auth = getAuth(app);
+
+// browserLocalPersistence أولًا لتفادي تعليق IndexedDB في تطبيقات Android WebView (مثل AppCreator24)
+let authInstance;
+try {
+    authInstance = initializeAuth(app, {
+        persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, inMemoryPersistence]
+    });
+} catch (_) {
+    authInstance = getAuth(app);
+}
+export const auth = authInstance;
 
 /**
  * يحوّل معرّف المستخدم (@handle) إلى بريد داخلي ثابت لاستخدامه مع Firebase Authentication.

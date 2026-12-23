@@ -304,20 +304,23 @@ window.logoutUser = () => {
     }
 };
 
-/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth (وليس من localStorage). */
+/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth (وليس من localStorage) مع مهلة أمان للـ WebView. */
 window.restoreSession = () => new Promise(resolve => {
+    let settled = false;
+    const done = (val) => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } };
+    const timer = setTimeout(() => { try { unsub(); } catch (_) {} done(null); }, 5000);
     const unsub = onAuthStateChanged(auth, async (user) => {
-        unsub();
-        if (!user) { localStorage.removeItem('savedUser'); return resolve(null); }
+        try { unsub(); } catch (_) {}
+        if (!user) { localStorage.removeItem('savedUser'); return done(null); }
         try {
             const handle = await handleForUid(user.uid);
-            if (!handle) { await signOut(auth); return resolve(null); }
+            if (!handle) { await signOut(auth); return done(null); }
             const s = await get(ref(db, `users/${handle}`));
-            if (!s.exists()) { await signOut(auth); return resolve(null); }
-            resolve({ handle, data: s.val() });
+            if (!s.exists()) { await signOut(auth); return done(null); }
+            done({ handle, data: s.val() });
         } catch (e) {
             console.error("Session restore error:", e);
-            resolve(null);
+            done(null);
         }
     });
 });
