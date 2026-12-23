@@ -1,5 +1,7 @@
-import { ref, get, set, remove, push, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { ref, get, set, update, remove, push, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
+
+const DEFAULT_AVATAR = "https://cdn-icons-png.flaticon.com/512/149/149071.png";   // كان غير معرّف هنا فيُوقف مستمع إشعارات البث والمكالمات
 
 // =============== نظام مكالمات الفيديو — Metered.ca ===============
 const METERED_DOMAIN = 'eslam.metered.live';
@@ -73,7 +75,7 @@ window.sendLiveComment = async () => { const input=document.getElementById('vcCo
 
     /* إشعار المكالمة الواردة */
     #callIncomingOverlay {
-        position:fixed;inset:0;z-index:10001;
+        position:fixed;inset:0;z-index:2147483300;
         background:rgba(10,15,30,0.75);backdrop-filter:blur(8px);
         display:flex;align-items:center;justify-content:center;
         opacity:0;pointer-events:none;transition:opacity .3s;
@@ -180,7 +182,7 @@ window.startCallListener = () => {
             showIncomingCall(data, commId);
         });
     });
-    callNotifyUnsub = () => off(callsRef, 'value', handler);
+    callNotifyUnsub = handler;               // onValue يعيد دالة الإلغاء مباشرة (الصيغة السابقة لا تُلغي المستمع فيتراكم مع كل تحديث للمجتمعات)
 };
 
 // ══════════════════════════════════════════════

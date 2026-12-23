@@ -1,0 +1,27 @@
+# نشر مقالات القنوات الإخبارية كل 30 دقيقة (بديل مجاني عن Cloudflare Worker المجدول)
+# الإعداد: GitHub › Settings › Secrets and variables › Actions › New repository secret
+#   FIREBASE_DB_URL  (إجباري)  مثال: https://mogtam3-1b98f-default-rtdb.firebaseio.com
+#   FIREBASE_AUTH    (اختياري) سر قاعدة البيانات إن كانت القواعد تمنع الكتابة العامة
+name: news-channels
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: news-channels
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: نشر المقالات
+        run: node tools/run-news.mjs
+        env:
+          FIREBASE_DB_URL: ${{ secrets.FIREBASE_DB_URL }}
+          FIREBASE_AUTH: ${{ secrets.FIREBASE_AUTH }}
+          FETCH_OG: '1'

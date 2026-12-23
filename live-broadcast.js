@@ -112,6 +112,20 @@ function styles() {
   .lv-board-n{position:absolute;bottom:14px;left:14px;background:rgba(15,23,42,.8);color:#e2e8f0;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800}
   #lvRoom.audio.hasboard #lvStage{flex:0 0 130px;min-height:0}
   #lvRoom.audio.hasboard .lv-tile{min-height:80px}
+  /* تخطيط ثابت: الشريط (زر الإنهاء) واللوحة الجانبية (التبويبات) فوق كل المحتوى دائماً ولا يدفعهما شيء خارج الشاشة */
+  .lv-main{overflow:hidden}
+  .lv-top{position:relative;z-index:8}
+  .lv-top-end{border:0;cursor:pointer;background:#dc2626;color:#fff;border-radius:999px;height:30px;padding:0 12px;font:800 12px 'Cairo',sans-serif;display:inline-flex;align-items:center;gap:6px}
+  .lv-stage-wrap{min-height:0;overflow:hidden;position:relative}
+  #lvStage{flex:1 1 0;overflow:hidden;position:relative;z-index:1}
+  .lv-bar{position:relative;z-index:6}
+  .lv-panel{position:relative;z-index:7}
+  .lv-board{flex:0 1 auto;min-height:0;overflow:hidden}
+  .lv-board.on{display:flex;align-items:center;justify-content:center;max-height:52%}
+  .lv-board img{max-height:calc(52vh - 60px);width:auto}
+  #lvRoom.hasboard .lv-tile{min-height:60px}
+  #lvRoom.hasboard .lv-ph img{width:48px;height:48px}
+  @media(max-width:760px){.lv-board.on{max-height:40%}.lv-board img{max-height:calc(36vh - 30px)}}
 `;
   document.head.appendChild(s);
 }
@@ -386,7 +400,7 @@ function buildUI() {
   const s = L.session, host = L.host;
   const el = document.createElement('div'); el.id = 'lvRoom';
   el.innerHTML = `<div class="lv-top"><div class="lv-title"><span class="lv-live"><i></i> مباشر</span><div style="min-width:0"><b>${esc(s.title || s.communityName || 'بث المجتمع')}</b><small>${esc(s.communityName || '')} · بواسطة ${esc(nameOf(s.startedBy))}</small></div></div>
-    <div style="display:flex;gap:7px;align-items:center"><span class="lv-chip"><i class="fas fa-users"></i> <span id="lvCount">0</span></span><span class="lv-chip" id="lvTime">00:00</span></div></div>
+    <div style="display:flex;gap:7px;align-items:center"><span class="lv-chip"><i class="fas fa-users"></i> <span id="lvCount">0</span></span><span class="lv-chip" id="lvTime">00:00</span>${host ? `<button class="lv-top-end" onclick="window.lvEnd()" title="إنهاء البث"><i class="fas fa-power-off"></i> إنهاء</button>` : `<button class="lv-top-end" onclick="window.lvLeave()" title="مغادرة"><i class="fas fa-xmark"></i></button>`}</div></div>
     <div class="lv-main"><div class="lv-stage-wrap"><div id="lvBoard" class="lv-board"></div><div id="lvStage"></div><div class="lv-bar" id="lvBar"></div></div>
     <aside class="lv-panel"><div class="lv-tabs"><button id="lvTabC" class="active" onclick="window.lvTab('comments')"><i class="fas fa-comments"></i> التعليقات</button><button id="lvTabP" onclick="window.lvTab('people')"><i class="fas fa-user-group"></i> المشاركون <span id="lvHandBadge"></span></button></div>
       <div id="lvComments"></div><div id="lvPeople"></div>
@@ -401,7 +415,8 @@ function renderBar() {
   const hand = (!L.host && !L.publishing && !L.big) ? `<button class="lv-btn ${L.hands[me()] ? 'on' : ''}" onclick="window.lvHand()"><i class="fas fa-hand"></i> ${L.hands[me()] ? 'إلغاء الطلب' : 'طلب المشاركة'}</button>` : '';
   const stop = (!L.host && L.publishing) ? `<button class="lv-btn" onclick="window.lvStepDown()"><i class="fas fa-stop"></i> إنهاء مشاركتي</button>` : '';
   const board = L.host ? `<label class="lv-btn" title="ارفع صور الشرائح أو صفحات الدرس لتظهر للجميع"><i class="fas fa-image"></i> لوحة المحتوى<input type="file" accept="image/*" multiple style="display:none" onchange="window.lvBoardUpload(event)"></label>` : '';
-  b.innerHTML = pubBtns + board + hand + stop + (L.host ? `<button class="lv-btn end" onclick="window.lvEnd()"><i class="fas fa-power-off"></i> إنهاء البث</button>` : `<button class="lv-btn end" onclick="window.lvLeave()"><i class="fas fa-right-from-bracket"></i> مغادرة</button>`);
+  const html = pubBtns + board + hand + stop + (L.host ? `<button class="lv-btn end" onclick="window.lvEnd()"><i class="fas fa-power-off"></i> إنهاء البث</button>` : `<button class="lv-btn end" onclick="window.lvLeave()"><i class="fas fa-right-from-bracket"></i> مغادرة</button>`);
+  if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
 }
 function renderStage() {
   const st = $('lvStage'); if (!st || !L) return;
@@ -430,12 +445,13 @@ function renderPeople() {
   const hands = Object.keys(L.hands), badge = $('lvHandBadge');
   if (badge) badge.innerHTML = (L.host && hands.length) ? `<b>${hands.length} ✋</b>` : '';
   const uids = Object.keys(L.parts).sort((a, b) => (b === comm(L.cid).admin) - (a === comm(L.cid).admin) || (!!L.hands[b] - !!L.hands[a]) || nameOf(a).localeCompare(nameOf(b), 'ar'));
-  box.innerHTML = uids.map(u => {
+  const html = uids.map(u => {
     const sp = !!L.speakers[u], own = comm(L.cid).admin === u, hand = !!L.hands[u];
     let ctl = '';
     if (L.host && !own) ctl = `${sp ? `<button class="lv-mini r" onclick="window.lvRevoke('${esc(u)}')">سحب البث</button>` : `<button class="lv-mini g" onclick="window.lvGrant('${esc(u)}')">${hand ? 'قبول' : 'منح البث'}</button>`}<button class="lv-mini k" onclick="window.lvKick('${esc(u)}')" title="إخراج"><i class="fas fa-ban"></i></button>`;
     return `<div class="lv-p ${hand ? 'hand' : ''}"><img src="${esc(picOf(u))}" onerror="this.src='${dA}'"><div class="w">${esc(nameOf(u))}${u === me() ? ' (أنت)' : ''}<small>${own ? 'المالك · يبث' : sp ? 'يبث الآن' : hand ? '✋ يطلب المشاركة' : 'مستمع'}</small></div>${ctl}</div>`;
   }).join('') || '<div class="lv-empty" style="padding:20px;color:#64748b">لا مشاركين</div>';
+  if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
 }
 let cmTimer = null, cmSnap = null;
 function renderComments(snap) {

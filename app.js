@@ -3,7 +3,7 @@ import { db } from "./firebase-config.js";
 import "./auth.js?v=20260728f";
 import "./communities.js?v=20261220-fee1";
 import "./chat.js?v=20260728f";
-import "./video-call.js?v=20261219-live2";
+import "./video-call.js?v=20261222-vc2";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
 // حدود تاريخ الميلاد المسموح بها في نماذج التسجيل وتعديل البروفايل (13 سنة كحد أدنى، 100 سنة كحد أقصى منطقي)
@@ -41,6 +41,28 @@ window.followChannel = async (channelId, btn) => {
     window.feedLim = 5; renderFeed();
 };
 
+window.diagnoseChannels = async () => {
+    try {
+        const bots = Object.entries(window.allUsersData || {}).filter(([, u]) => u.isNewsBot), posts = window.allNewsPosts || [];
+        const newest = posts.reduce((m, p) => Math.max(m, p.timestamp || 0), 0);
+        const st = (await get(ref(db, 'newsStatus'))).val(), cfg = (await get(ref(db, 'newsChannels'))).val() || {};
+        const mins = (t) => t ? Math.round((Date.now() - t) / 60000) : null;
+        const fmt = (m) => m == null ? 'لا يوجد' : m < 90 ? m + ' دقيقة' : m < 2880 ? Math.round(m / 60) + ' ساعة' : Math.round(m / 1440) + ' يوماً';
+        const rows = [`حسابات القنوات: <b>${bots.length}</b>`, `مقالات محمّلة: <b>${posts.length}</b> — أحدثها قبل <b>${fmt(mins(newest))}</b>`,
+            `قنوات لها خلاصات في newsChannels: <b>${Object.keys(cfg).length}</b>`,
+            `آخر تشغيل للنشر الآلي: <b>${fmt(mins(st && st.lastRun))}</b>` + (st && st.summary ? ` (نشر ${st.summary.posted} مقالاً في ${st.summary.channels} قناة)` : '')];
+        const errs = Object.entries((st && st.channels) || {}).filter(([, c]) => c.errors && c.errors.length).slice(0, 5).map(([id, c]) => `${id}: ${c.errors[0]}`);
+        if (errs.length) rows.push('<span style="color:#b91c1c">أخطاء:</span><br>' + errs.join('<br>'));
+        const m = mins(st && st.lastRun);
+        const verdict = !bots.length ? 'لا توجد حسابات قنوات (isNewsBot).'
+            : !m && m !== 0 ? 'لا يوجد نشر آلي مسجّل: لم يُفعَّل بعد. اتبع NEWS-CHANNELS.md.'
+            : m > 70 ? 'النشر الآلي متوقف منذ أكثر من ساعة: افحص الـ Cron/الأخطاء.'
+            : !Object.keys(cfg).length && errs.length ? 'النشر يعمل لكن بعض القنوات بلا خلاصات: أضفها في newsChannels.'
+            : !posts.length ? 'النشر يعمل لكن لا مقالات في المنصة: افحص الخلاصات.'
+            : 'النشر يعمل. إن لم تظهر المقالات فتحقق من وضع الخلاصة (الأحدث / المتابَعون).';
+        window.dlgAlert(rows.join('<br>') + '<hr style="margin:10px 0;border:0;border-top:1px solid #e2e8f0"><b>' + verdict + '</b>', 'info', 'تشخيص القنوات');
+    } catch (e) { console.error(e); window.dlgAlert('تعذر التشخيص: ' + e.message, 'danger', 'خطأ'); }
+};
 window.renderNewsChannels = async () => {
     const area = document.getElementById('newsChannelsArea');
     if (!area) return;
@@ -50,6 +72,11 @@ window.renderNewsChannels = async () => {
         if (channels.length === 0) { area.style.display = 'none'; return; }
         const myI = new Set(window.allUsersData[window.currentUser]?.interests || []);
         channels.sort(([, a], [, b]) => { const am = (a.interests||[]).some(i=>myI.has(i))?1:0, bm = (b.interests||[]).some(i=>myI.has(i))?1:0; return bm-am; });
+        let warn = '';
+        if (window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser)) {          // للمشرف فقط: القنوات لا تنشر منذ فترة
+            const newest = (window.allNewsPosts || []).reduce((m, p) => Math.max(m, p.timestamp || 0), 0);
+            if (!newest || Date.now() - newest > 3 * 3600000) warn = '<div onclick="window.diagnoseChannels()" style="cursor:pointer;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12.5px;font-weight:800;">⚠️ القنوات لا تنشر مقالات جديدة' + (newest ? ' (آخر مقال قبل ' + Math.round((Date.now() - newest) / 3600000) + ' ساعة)' : ' (لا توجد مقالات)') + ' — اضغط للتشخيص</div>';
+        }
         let h = '<div style="margin:0 0 12px;font-size:15px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-satellite-dish" style="color:var(--primary);"></i> قنوات الأخبار</div><div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;">';
         for (const [id, u] of channels) {
             const fc = u.followers ? Object.keys(u.followers).length : 0;
@@ -57,7 +84,7 @@ window.renderNewsChannels = async () => {
             h += `<div class="channel-card" style="flex-shrink:0;width:140px;background:#fff;border-radius:16px;border:1px solid var(--border-color);overflow:hidden;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);"><div style="height:55px;background:url('${u.coverPic||''}') center/cover;position:relative;cursor:pointer;" onclick="window.openProfile('${id}')"><img src="${u.profilePic||dA}" style="width:50px;height:50px;border-radius:50%;border:3px solid #fff;position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);object-fit:cover;"></div><div style="padding:26px 10px 12px;"><div style="font-size:12px;font-weight:800;color:var(--text-main);cursor:pointer;margin-bottom:3px;" onclick="window.openProfile('${id}')">${u.displayName}</div><div class="followers-count" style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">${fc} متابع</div><button onclick="window.followChannel('${id}',this)" style="width:100%;border:none;padding:6px;border-radius:20px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;background:${isF?'#e0e7ff':'var(--primary)'};color:${isF?'var(--primary)':'#fff'};"><i class="fas fa-${isF?'check':'plus'}"></i> ${isF?'تتابع':'متابعة'}</button></div></div>`;
         }
         h += '</div>';
-        area.innerHTML = h;
+        area.innerHTML = warn + h;
         area.style.display = 'block';
     } catch(e) { console.log('renderNewsChannels error:', e); }
 };
