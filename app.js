@@ -973,7 +973,7 @@ window.handleNotifClick = (id, t, f, p, communityId, depositRequestId) => {
         window.openRequestsModal();
     } else if (t === 'follow' || t === 'follow_accept' || t === 'accept_req') {
         if (f && f !== 'undefined') window.openProfile(f);
-    } else if (['cpx_reward','earning','payout','withdrawal_approved','withdrawal_rejected'].includes(t)) {
+    } else if (['reward','cpx_reward','earning','payout','withdrawal_approved','withdrawal_rejected'].includes(t)) {
         if (window.openRewardsModal) window.openRewardsModal();
     } else if (t.startsWith('community_') && communityId) {
         if (window.openCommunityView) window.openCommunityView(communityId);
@@ -1056,7 +1056,7 @@ window.openFullMenu = () => {
                 <div class="fmenu-icon" style="background:#f5f3ff"><i class="fas fa-gem" style="color:#7c3aed"></i></div>
                 <div class="fmenu-txt">
                     <div class="fmenu-title" style="color:#7c3aed">اربح نقاط <span class="fmenu-badge" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">جديد</span></div>
-                    <div class="fmenu-desc">أكمل عروض AdGem واربح نقاطاً فورية</div>
+                    <div class="fmenu-desc">أكمل مهام وعروض واربح نقاطاً فورية</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
