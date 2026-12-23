@@ -199,8 +199,8 @@ export async function runNewsCycle(env, opts = {}) {
         if (res.posted >= limit || (it.date && it.date < cutoffAge)) { if (firstRun) updates[`newsSeen/${ch.id}/${h}`] = Date.now(); continue; }
         let image = it.image;
         if (!image && env.FETCH_OG === '1' && ctx.used < ctx.budget - 3) image = await ogImage(ctx, it.link);
-        const text = [it.title, it.summary && it.summary !== it.title ? clip(it.summary, CFG.summaryChars) : '', '🔗 ' + it.link].filter(Boolean).join('\n\n');
-        const post = { author: ch.id, channelId: ch.id, isNewsBot: true, text, title: it.title, link: it.link, timestamp: Date.now() + res.posted };
+        const text = [it.title, it.summary && it.summary !== it.title ? clip(it.summary, CFG.summaryChars) : ''].filter(Boolean).join('\n\n');
+        const post = { author: ch.id, channelId: ch.id, isNewsBot: true, text, title: it.title, timestamp: Date.now() + res.posted };
         if (image) post.ogImage = image;
         if (it.source) post.sourceName = it.source;
         updates[`newsPosts/${newKey()}`] = post; updates[`newsSeen/${ch.id}/${h}`] = Date.now(); res.posted++;

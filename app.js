@@ -1563,15 +1563,17 @@ function createPostHTML(p, cp, it=false, im=false) {
     let st = autoActionText || window.formatMentions(p.text), pb = '', ca = im ? '' : `onclick="window.openPostModal('${p.id}')"`; let isLongP = p.text && (p.text.length > 200 || p.text.split('\n').length > 3); let pTxt = `<div class="post-content ${isLongP && !im ? 'collapsed' : ''}" id="ptxt_${p.id}" style="${autoActionText ? 'font-weight:700;' : ''}">${st}</div>`; if(isLongP && !im) pTxt += `<div class="show-more-btn" onclick="document.getElementById('ptxt_${p.id}').classList.remove('collapsed'); this.style.display='none'; event.stopPropagation();">عرض المزيد</div>`;
     let headerLeft = `<div style="display:flex; gap:10px; align-items:center;"><a href="#/@${p.author}"><img src="${ap}" class="avatar-small"></a><div style="display:flex; flex-direction:column; line-height:1.2;"><div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;"><a href="#/@${p.author}" class="post-author" data-hc="${p.author}" style="color:inherit; text-decoration:none;">${ad}</a>${ah} ${abg} ${af} ${tbg}</div><a href="#/post/${p.id}" class="post-time" title="${dtFull}" style="color:inherit; text-decoration:none; margin-top:3px;">${dt}</a></div></div>`;
     if(p.isShare && p.sharedData) { let sap = window.allUsersData[p.sharedData.author]?.profilePic || dA, sst = window.formatMentions(p.sharedData.text), sd = window.getDisplayName(p.sharedData.author); let isLongS = p.sharedData.text && (p.sharedData.text.length > 200 || p.sharedData.text.split('\n').length > 3); let sTxt = `<div class="post-content ${isLongS && !im ? 'collapsed' : ''}" id="stxt_${p.id}" style="font-size:14px;">${sst}</div>`; if(isLongS && !im) sTxt += `<div class="show-more-btn" onclick="document.getElementById('stxt_${p.id}').classList.remove('collapsed'); this.style.display='none'; event.stopPropagation();">عرض المزيد</div>`; pb = `<div class="post-clickable" ${ca}>${pTxt}<div class="shared-post-box" onclick="event.stopPropagation();window.openProfile('${p.sharedData.author}')"><div class="post-header" style="margin-bottom:8px;"><a href="#/@${p.sharedData.author}"><img src="${sap}" class="avatar-small"></a><div style="display:flex; flex-direction:column; line-height:1.2; margin-right:8px;"><a href="#/@${p.sharedData.author}" class="post-author" style="color:inherit; text-decoration:none;">${sd} <span style="font-size:11px;color:#64748b;">@${p.sharedData.author}</span></a><span class="post-time" title="${window.fullDateTime(p.sharedData.timestamp)}">${window.timeAgo(p.sharedData.timestamp)}</span></div></div>${sTxt}${p.sharedData.image || p.sharedData.video ? window.renderMediaGallery(p.sharedData) : ''}</div></div>`; } else {
-        // صورة المقال الأصلي للقنوات — تفتح في viewer داخلي
+        // صورة المقال الأصلي للقنوات + اسم المصدر فقط بدون روابط
         let newsImgHtml = '';
         if (p.isNewsBot && p.ogImage) {
-            const safeImg = p.ogImage.replace(/'/g, "\'");
-            const safeName = (p.sourceName||'').replace(/'/g, "\'");
+            const safeImg = p.ogImage.replace(/'/g, "\\'");
+            const safeName = (p.sourceName||'').replace(/'/g, "\\'");
             newsImgHtml = `<div style="margin:8px 0;border-radius:12px;overflow:hidden;cursor:pointer;" onclick="event.stopPropagation();window.openNewsImageViewer('${safeImg}','${safeName}')">
                 <img src="${p.ogImage}" style="width:100%;max-height:280px;object-fit:cover;display:block;" onerror="this.parentElement.style.display='none'">
-                ${p.sourceName ? `<div style="padding:7px 12px;background:var(--bg-secondary,#f8fafc);border-top:1px solid var(--border-color,#e2e8f0);font-size:12px;color:var(--text-muted,#64748b);display:flex;align-items:center;gap:6px;"><i class='fas fa-newspaper'></i> ${p.sourceName}</div>` : ''}
+                ${p.sourceName ? `<div style="padding:7px 12px;background:var(--bg-secondary,#f8fafc);border-top:1px solid var(--border-color,#e2e8f0);font-size:12px;color:var(--text-muted,#64748b);display:flex;align-items:center;gap:6px;"><i class='fas fa-newspaper'></i> المصدر: ${window.escHtml ? window.escHtml(p.sourceName) : p.sourceName}</div>` : ''}
             </div>`;
+        } else if (p.isNewsBot && p.sourceName) {
+            newsImgHtml = `<div style="margin:8px 0 4px;padding:7px 12px;border-radius:10px;background:var(--bg-secondary,#f8fafc);border:1px solid var(--border-color,#e2e8f0);font-size:12px;color:var(--text-muted,#64748b);display:inline-flex;align-items:center;gap:6px;"><i class='fas fa-newspaper'></i> المصدر: ${window.escHtml ? window.escHtml(p.sourceName) : p.sourceName}</div>`;
         }
         pb = `<div class="post-clickable" ${ca}>${pTxt}${newsImgHtml}${window.renderMediaGallery(p)}</div>`;
     }
@@ -1623,30 +1625,31 @@ function renderFeed() {
         let im   = p.author === window.currentUser;
         let ifR  = window.myFriends.includes(p.author);
         let iBot = p._isBot || window.allUsersData[p.author]?.isNewsBot;
-        let iFollowed = myFollowing[p.author];
+        let iFollowed = !!(myFollowing[p.author] || (window.currentFollowing && window.currentFollowing[p.author]));
         let lc = p.likes    ? Object.keys(p.likes).length    : 0;
         let cc = p.comments ? Object.keys(p.comments).length : 0;
         let it = lc >= 10;
+
+        // أخبار القنوات الإخبارية تظهر فقط لمتابعي القناة وليس بشكل عشوائي
+        if (iBot && !iFollowed) return;
 
         // حساب نقاط التفاعل
         p._score = (lc * 3) + (cc * 5) + (p.views || 0);
 
         if (mode === 'following') {
-            // الأصدقاء + المتابَعون (بما فيهم قنوات البوتات)
+            // الأصدقاء + المتابَعون (بما فيهم القنوات التي يتابعها العضو فقط)
             if (im || ifR || iFollowed) vp.push({ p, it });
         } else if (mode === 'top') {
-            // الأكثر تفاعلاً — كل المنشورات
-            if (im || ifR || iFollowed || iBot) vp.push({ p, it });
+            // الأكثر تفاعلاً — منشوراتي + أصدقائي + المتابَعون (بما فيهم القنوات المتابَعة فقط) + الرائج من الأعضاء
+            if (im || ifR || iFollowed) vp.push({ p, it });
             else if (it) tr.push({ p, it: true });
         } else {
-            // الأحدث — منشوراتي + أصدقائي + المتابَعون
+            // الأحدث — منشوراتي + أصدقائي + المتابَعون (بما فيهم القنوات المتابَعة فقط) + الرائج من الأعضاء
             if (im || ifR || iFollowed) vp.push({ p, it });
-            else if (it || iBot) tr.push({ p, it: iBot ? false : true });
+            else if (it) tr.push({ p, it: true });
         }
     });
 
-    // مقالات القنوات جزء من الفيد العام، ولا ينبغي إخفاؤها لمجرد وجود أصدقاء؛
-    // في وضع «المتابَعون» فقط نلتزم بالقنوات التي يتابعها العضو.
     let final = mode === 'following' ? [...vp] : [...vp, ...tr];
 
     // ── الترتيب حسب الوضع المختار ──
