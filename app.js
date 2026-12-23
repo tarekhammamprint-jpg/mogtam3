@@ -4374,18 +4374,18 @@ window.checkBrokenProfilePic = async () => {
     const WORKER = window.MEDIA_WORKER_URL || '';
 
     const check = async (url, type) => {
-        if (!url || url === dA) return;
+        if (!url || url === dA || url.startsWith('data:')) return;
         // لو الصورة من الـ Worker — مش محتاجين نفحص (دايماً شغالة)
         if (url.includes(WORKER) || url.includes('workers.dev')) return;
-        // لو من Telegram مباشرة — نفحص بـ fetch
-        try {
-            const res = await fetch(url, { method: 'HEAD', mode: 'no-cors' });
-            // no-cors دايماً بترجع opaque — مش نقدر نحكم
-            // نستخدم Image بس بعد تأخير كافي
-        } catch(e) {
-            // فشل حقيقي — نعرض البنر
-            showBrokenBanner(type);
-        }
+        // فحص حقيقي بتحميل الصورة نفسها: لا يظهر التنبيه إلا إذا فشل تحميل الصورة فعلياً (onerror)
+        const ok = await new Promise((resolve) => {
+            const img = new Image();
+            const timer = setTimeout(() => resolve(true), 10000); // بطء الإنترنت لا يُعدّ عطلاً
+            img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth > 0); };
+            img.onerror = () => { clearTimeout(timer); resolve(false); };
+            img.src = url;
+        });
+        if (!ok) showBrokenBanner(type);
     };
 
     const showBrokenBanner = (type) => {
