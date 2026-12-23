@@ -3,25 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self';">
 <title>إنشاء إعلان ممول — مجتمعنا</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getDatabase, ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { db, auth } from "./firebase-config.js";
 import { initWalletCore, loadWallet, submitFundedAd, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261220-fee1";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
-const app = initializeApp({
-    apiKey: "AIzaSyAD5-oCqWmvrjKD24uSRNqqxoijQnsnqA4",
-    authDomain: "mogtam3-1b98f.firebaseapp.com",
-    databaseURL: "https://mogtam3-1b98f-default-rtdb.firebaseio.com",
-    projectId: "mogtam3-1b98f",
-    storageBucket: "mogtam3-1b98f.firebasestorage.app",
-    messagingSenderId: "948636671408",
-    appId: "1:948636671408:web:501b87559ed12ff09a8a75"
-});
-const db = getDatabase(app);
 initWalletCore(db);
 
 const MEDIA_WORKER_URL = 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev';
@@ -36,8 +29,19 @@ const PLATFORM_INTERESTS = [
     "عقارات واستثمار", "أدب وشعر", "تنمية بشرية", "حيوانات أليفة"
 ];
 
-const savedUser = localStorage.getItem('savedUser');
-if (!savedUser) { alert('يجب تسجيل الدخول أولاً'); window.location.href = 'index.html'; }
+let savedUser = null;
+const authReady = new Promise(resolve => {
+    const unsub = onAuthStateChanged(auth, async user => {
+        unsub();
+        if (!user) return resolve(null);
+        try {
+            const s = await get(ref(db, `uidNames/${user.uid}`));
+            resolve(s.exists() ? s.val() : null);
+        } catch (_) { resolve(null); }
+    });
+});
+savedUser = await authReady;
+if (!savedUser) { alert('يجب تسجيل الدخول أولاً'); window.location.href = 'index.html'; throw new Error('unauthenticated'); }
 
 let adData = {
     owner: savedUser,

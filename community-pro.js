@@ -225,7 +225,7 @@ window.publishCommunityPost = async () => {
     const pr = push(ref(db, `communityPosts/${id}`));
     await set(pr, data);
     if (!when) Object.keys(c.members || {}).filter(u => u !== me).slice(0, 200).forEach(u =>
-      push(ref(db, `users/${u}/notifications`), { type: 'community_post', from: me, communityId: id, communityName: c.name || '', postId: pr.key, timestamp: Date.now(), read: false }).catch(() => {}));
+      push(ref(db, `notifications/${u}`), { type: 'community_post', from: me, communityId: id, communityName: c.name || '', postId: pr.key, timestamp: Date.now(), read: false }).catch(() => {}));
     $('communityPostContent').value = ''; window.cpSetType('discussion'); window.clearCommunityPostMedia(); progress(0, 0);
     if (poll) { const l = $('cpPollList'); if (l) l.innerHTML = ''; }
     if (when) { window.cpToggleSched(); toast('تمت جدولة المنشور', 'سيظهر للأعضاء في الموعد المحدد'); }
@@ -370,7 +370,7 @@ window.addCommPostComment = async (commId, postId) => {
   try { await push(ref(db, `communityPosts/${commId}/${postId}/comments`), data); }
   catch (e) { console.error(e); inp.value = txt; return window.dlgAlert?.('تعذر نشر التعليق.', 'danger', 'خطأ'); }
   const c = getComm(commId), post = S.data[commId]?.posts.find(x => x.id === postId) || {};
-  const notify = (uid, extra) => { if (uid && uid !== window.currentUser) push(ref(db, `users/${uid}/notifications`), { ...extra, from: window.currentUser, communityId: commId, communityName: c.name || '', postId, timestamp: Date.now(), read: false }).catch(() => { }); };
+  const notify = (uid, extra) => { if (uid && uid !== window.currentUser) push(ref(db, `notifications/${uid}`), { ...extra, from: window.currentUser, communityId: commId, communityName: c.name || '', postId, timestamp: Date.now(), read: false }).catch(() => { }); };
   notify(post.author, { type: 'community_comment' });
   Object.keys(window.allUsersData || {}).forEach(uid => {
     if (uid !== window.currentUser && txt && new RegExp(`(^|\\s)@${uid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|$)`, 'i').test(txt)) notify(uid, { type: 'mention' });

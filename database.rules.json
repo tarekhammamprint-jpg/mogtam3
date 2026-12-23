@@ -1,0 +1,445 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "usernames": {
+      "$handle": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $handle.matches(/^[a-zA-Z0-9_]{3,30}$/)",
+        ".validate": "newData.isString()"
+      }
+    },
+
+    "uidNames": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.isString() && root.child('usernames').child(newData.val()).val() === auth.uid"
+      }
+    },
+
+    "users": {
+      ".read": true,
+      "$u": {
+        ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+
+        "password": {
+          ".read": false,
+          ".write": false
+        },
+        "displayName": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "bio": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "profilePic": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 2000"
+        },
+        "coverPic": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 2000"
+        },
+        "location": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "locationPrecise": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isBoolean()"
+        },
+        "birthdate": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "gender": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "job": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "education": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 150"
+        },
+        "hobbies": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "interests": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+        },
+        "online": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isBoolean()"
+        },
+        "isPrivate": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isBoolean()"
+        },
+        "joinDate": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u && !data.exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "following": {
+          "$target": {
+            ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+          }
+        },
+        "followers": {
+          "$follower": {
+            ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $follower"
+          }
+        },
+        "banned": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && newData.val() === false && data.parent().child('banUntil').val() > 0 && data.parent().child('banUntil').val() < now))"
+        },
+        "banUntil": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && !newData.exists() && data.val() > 0 && data.val() < now))"
+        },
+        "banReason": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && !newData.exists() && data.parent().child('banUntil').val() > 0 && data.parent().child('banUntil').val() < now))"
+        },
+        "points": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "pointsHistory": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "verified": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "role": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "isBot": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "isNewsBot": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "accountType": {
+          ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "$other": {
+          ".write": false
+        }
+      }
+    },
+
+    "notifications": {
+      "$u": {
+        ".read": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        "$nid": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (!data.exists() && newData.exists() && newData.child('from').val() === root.child('uidNames').child(auth.uid).val()))"
+        }
+      }
+    },
+
+    "recentChats": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$peer": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $peer)"
+        }
+      }
+    },
+
+    "unreadChats": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$peer": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $peer)"
+        }
+      }
+    },
+
+    "incomingPersonalCalls": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$callId": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || newData.child('from').val() === root.child('uidNames').child(auth.uid).val() || data.child('from').val() === root.child('uidNames').child(auth.uid).val())"
+        }
+      }
+    },
+
+    "personalCallSessions": {
+      "$sid": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+
+    "chats": {
+      "$roomId": {
+        ".read": "auth != null && ($roomId.beginsWith(root.child('uidNames').child(auth.uid).val() + '_') || $roomId.endsWith('_' + root.child('uidNames').child(auth.uid).val()))",
+        "$msgId": {
+          ".write": "auth != null && ($roomId.beginsWith(root.child('uidNames').child(auth.uid).val() + '_') || $roomId.endsWith('_' + root.child('uidNames').child(auth.uid).val())) && (!data.exists() ? newData.child('sender').val() === root.child('uidNames').child(auth.uid).val() : true)"
+        }
+      }
+    },
+
+    "chats_typing": {
+      "$roomId": {
+        ".read": "auth != null && ($roomId.beginsWith(root.child('uidNames').child(auth.uid).val() + '_') || $roomId.endsWith('_' + root.child('uidNames').child(auth.uid).val()))",
+        "$u": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u && ($roomId.beginsWith($u + '_') || $roomId.endsWith('_' + $u))"
+        }
+      }
+    },
+
+    "posts": {
+      ".read": true,
+      ".indexOn": ["timestamp", "author"],
+      "$postId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('uidNames').child(auth.uid).val()) || (data.exists() && (data.child('author').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')))",
+        "likes": {
+          "$u": {
+            ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+          }
+        },
+        "views": {
+          "$u": {
+            ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+          }
+        },
+        "comments": {
+          "$cid": {
+            ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('uidNames').child(auth.uid).val()) || (data.exists() && (data.child('author').val() === root.child('uidNames').child(auth.uid).val() || data.parent().parent().child('author').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')))",
+            "likes": {
+              "$u": {
+                ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+              }
+            },
+            "replies": {
+              "$rid": {
+                ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('uidNames').child(auth.uid).val()) || (data.exists() && (data.child('author').val() === root.child('uidNames').child(auth.uid).val() || data.parent().parent().parent().parent().child('author').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')))",
+                "likes": {
+                  "$u": {
+                    ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "newsPosts": {
+      ".read": true,
+      ".indexOn": ["timestamp"],
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    },
+
+    "newsChannels": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    },
+
+    "newsStatus": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    },
+
+    "reports": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      "$rid": {
+        ".write": "auth != null && ((!data.exists() && newData.exists()) || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+      }
+    },
+
+    "friends": {
+      ".read": true,
+      "$u": {
+        "$target": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $target || auth.token.admin === true)"
+        }
+      }
+    },
+
+    "friendRequests": {
+      "$u": {
+        ".read": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true)",
+        "$from": {
+          ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $from",
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $from)"
+        }
+      }
+    },
+
+    "followers": {
+      ".read": true,
+      "$u": {
+        "$follower": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $follower)"
+        }
+      }
+    },
+
+    "following": {
+      ".read": true,
+      "$u": {
+        "$target": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $target)"
+        }
+      }
+    },
+
+    "followRequests": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$from": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $from)"
+        }
+      }
+    },
+
+    "outgoingFollowRequests": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$target": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('uidNames').child(auth.uid).val() === $target)"
+        }
+      }
+    },
+
+    "communities": {
+      ".read": true,
+      "$cid": {
+        ".write": "auth != null && ((!data.exists() && newData.child('admin').val() === root.child('uidNames').child(auth.uid).val()) || (data.exists() && (data.child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')))",
+        "requests": {
+          "$u": {
+            ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || data.parent().parent().child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+          }
+        },
+        "members": {
+          "$u": {
+            ".write": "auth != null && (data.parent().parent().child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && !newData.exists()))"
+          }
+        }
+      }
+    },
+
+    "communityPosts": {
+      "$cid": {
+        ".read": "root.child('communities').child($cid).child('price').val() == null || root.child('communities').child($cid).child('price').val() <= 0 || (auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام'))",
+        "$postId": {
+          ".write": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام') && (!data.exists() ? newData.child('author').val() === root.child('uidNames').child(auth.uid).val() : (data.child('author').val() === root.child('uidNames').child(auth.uid).val() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام'))",
+          "likes": {
+            "$u": {
+              ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+            }
+          },
+          "votes": {
+            "$u": {
+              ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+            }
+          },
+          "comments": {
+            "$commentId": {
+              ".write": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+            }
+          }
+        }
+      }
+    },
+
+    "communityVideos": {
+      "$cid": {
+        ".read": "root.child('communities').child($cid).child('price').val() == null || root.child('communities').child($cid).child('price').val() <= 0 || (auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام'))",
+        "$vid": {
+          ".write": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        }
+      }
+    },
+
+    "communityCalls": {
+      "$cid": {
+        ".read": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        ".write": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+      }
+    },
+
+    "communityLiveComments": {
+      "$cid": {
+        ".read": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        ".write": "auth != null && (root.child('communities').child($cid).child('members').child(root.child('uidNames').child(auth.uid).val()).exists() || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+      }
+    },
+
+    "communitySubscriptionHistory": {
+      "$cid": {
+        "$u": {
+          ".read": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+          ".write": "auth != null && (root.child('communities').child($cid).child('admin').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        }
+      }
+    },
+
+    "wallets": {
+      "$u": {
+        ".read": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        "lock": {
+          ".write": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+        },
+        "ledger": {
+          "$entryId": {
+            ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && ((!data.exists() && newData.child('direction').val() === 'debit' && newData.child('status').val() === 'held' && newData.child('amount').isNumber() && newData.child('amount').val() > 0) || (data.exists() && data.child('direction').val() === 'debit' && data.child('status').val() === 'held' && newData.child('status').val() === 'reversed' && newData.child('amount').val() === data.child('amount').val() && newData.child('direction').val() === 'debit'))))"
+          }
+        },
+        "withdrawals": {
+          "$wid": {
+            ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (root.child('uidNames').child(auth.uid).val() === $u && ((!data.exists() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0) || (data.exists() && data.child('status').val() === 'pending' && newData.child('status').val() === 'cancelled'))))"
+          }
+        }
+      }
+    },
+
+    "depositRequests": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      "$rid": {
+        ".read": "auth != null && (data.child('userId').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (!data.exists() && newData.child('userId').val() === root.child('uidNames').child(auth.uid).val() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0))"
+      }
+    },
+
+    "withdrawalRequests": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      "$wid": {
+        ".read": "auth != null && (data.child('userId').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (!data.exists() && newData.child('userId').val() === root.child('uidNames').child(auth.uid).val() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0) || (data.exists() && data.child('userId').val() === root.child('uidNames').child(auth.uid).val() && data.child('status').val() === 'pending' && newData.child('status').val() === 'cancelled'))"
+      }
+    },
+
+    "ads": {
+      ".read": true,
+      ".indexOn": ["owner", "status"],
+      "$adId": {
+        ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام' || (!data.exists() && newData.child('owner').val() === root.child('uidNames').child(auth.uid).val() && newData.child('status').val() === 'pending_review') || (data.exists() && data.child('owner').val() === root.child('uidNames').child(auth.uid).val() && (newData.child('status').val() === 'cancelled' || newData.child('status').val() === 'stopped')))"
+      }
+    },
+
+    "platformLedger": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    },
+
+    "cpx_users": {
+      "$u": {
+        ".read": "auth != null && (root.child('uidNames').child(auth.uid).val() === $u || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+        ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+      }
+    },
+
+    "rewardTransactions": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    }
+  }
+}

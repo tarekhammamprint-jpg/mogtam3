@@ -573,7 +573,7 @@ window.showPointsToast = (points, offerName) => {
 window.listenToPointsNotifications = () => {
   if (!window.currentUser) return;
   let isFirst = true;
-  onValue(ref(db, `users/${window.currentUser}/notifications`), snap => {
+  onValue(ref(db, `notifications/${window.currentUser}`), snap => {
     if (isFirst) { isFirst = false; return; }
     if (!snap.exists()) return;
     snap.forEach(child => {

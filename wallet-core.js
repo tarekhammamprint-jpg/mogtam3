@@ -222,7 +222,7 @@ export const reverseHold = (uid, key, extra) => transitionLedger(uid, key, 'held
 
 export async function notify(uid, data) {
   if (!uid) return;
-  try { await push(ref(need(), `users/${uid}/notifications`), { type: 'system', timestamp: Date.now(), read: false, ...data }); } catch (_) {}
+  try { await push(ref(need(), `notifications/${uid}`), { type: 'system', timestamp: Date.now(), read: false, ...data }); } catch (_) {}
 }
 const adminHandle = () => (window.PLATFORM_ADMIN_HANDLES || ['اسلام'])[0].replace(/^@/, '');
 

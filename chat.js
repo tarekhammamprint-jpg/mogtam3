@@ -12,9 +12,9 @@ function userName(uid) { return window.getDisplayName ? window.getDisplayName(ui
 function touchConversation(uid, timestamp) {
     if (!uid || !window.currentUser) return Promise.resolve();
     return Promise.all([
-        update(ref(db, `users/${window.currentUser}/recentChats`), {[uid]: timestamp}),
-        update(ref(db, `users/${uid}/recentChats`), {[window.currentUser]: timestamp}),
-        get(ref(db, `users/${uid}/unreadChats/${window.currentUser}`)).then(s => set(ref(db, `users/${uid}/unreadChats/${window.currentUser}`), (s.exists() ? Number(s.val()) : 0) + 1))
+        update(ref(db, `recentChats/${window.currentUser}`), {[uid]: timestamp}),
+        update(ref(db, `recentChats/${uid}`), {[window.currentUser]: timestamp}),
+        get(ref(db, `unreadChats/${uid}/${window.currentUser}`)).then(s => set(ref(db, `unreadChats/${uid}/${window.currentUser}`), (s.exists() ? Number(s.val()) : 0) + 1))
     ]);
 }
 

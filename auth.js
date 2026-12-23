@@ -1,5 +1,6 @@
 import { ref, get, set, update, onDisconnect, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-import { db } from "./firebase-config.js";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { db, auth, loginEmailFor } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
 const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
@@ -87,118 +88,96 @@ window.closeRegisterModal = () => {
     } 
 };
 
+// =============== المصادقة عبر Firebase Authentication ===============
+// لم تعد كلمات المرور تُخزّن أو تُقارن في قاعدة البيانات إطلاقًا.
+// المعرّف (@handle) يتحول إلى بريد داخلي ثابت (loginEmailFor) وتتحقق Firebase من كلمة المرور على خوادمها.
+
+const AUTH_ERRORS = {
+    'auth/invalid-credential': ["اسم المستخدم أو كلمة المرور غير صحيحة.", "خطأ في الدخول"],
+    'auth/wrong-password': ["اسم المستخدم أو كلمة المرور غير صحيحة.", "خطأ في الدخول"],
+    'auth/user-not-found': ["اسم المستخدم أو كلمة المرور غير صحيحة.", "خطأ في الدخول"],
+    'auth/invalid-email': ["اسم المستخدم غير صالح.", "خطأ في الدخول"],
+    'auth/too-many-requests': ["محاولات كثيرة خاطئة. تم إيقاف الدخول مؤقتًا لحماية الحساب، حاول بعد قليل.", "محاولات كثيرة"],
+    'auth/user-disabled': ["هذا الحساب موقوف.", "حساب موقوف"],
+    'auth/network-request-failed': ["فشل الاتصال بالخادم، يرجى التحقق من الإنترنت.", "خطأ في الاتصال"],
+    'auth/email-already-in-use': ["هذا المعرف محجوز، يرجى اختيار معرف آخر.", "المعرف محجوز"],
+    'auth/weak-password': ["كلمة المرور ضعيفة، استخدم 8 أحرف على الأقل.", "كلمة مرور ضعيفة"]
+};
+function showAuthError(err) {
+    console.error("Auth error:", err?.code || err);
+    const [msg, title] = AUTH_ERRORS[err?.code] || ["حدث خطأ غير متوقع، يرجى المحاولة مجدداً.", "خطأ"];
+    window.dlgAlert(msg, "danger", title);
+}
+
+/** يقرأ معرّف المستخدم المرتبط بحساب Firebase الحالي. */
+async function handleForUid(uid) {
+    const s = await get(ref(db, `uidNames/${uid}`));
+    return s.exists() ? s.val() : null;
+}
+window.handleForUid = handleForUid;
+
+/** تسجيل الدخول: يرجع { handle, data } أو يرمي خطأ Firebase. */
+async function signInHandle(u, p) {
+    const cred = await signInWithEmailAndPassword(auth, loginEmailFor(u), p);
+    const handle = (await handleForUid(cred.user.uid)) || u;
+    const s = await get(ref(db, `users/${handle}`));
+    if (!s.exists()) { await signOut(auth); throw { code: 'auth/user-not-found' }; }
+    return { handle, data: s.val() };
+}
+
+function afterLoginRedirect() {
+    if (window._returnAfterLogin) {
+        setTimeout(() => {
+            window.location.hash = window._returnAfterLogin;
+            window._returnAfterLogin = null;
+        }, 400);
+    }
+}
+
 // =============== دالة تسجيل الدخول العلوية (في النافبار) ===============
 
-window.topLogin = () => {
-    let u = $('topLoginUser').value.trim(); 
-    if(u.startsWith('@')) u = u.substring(1); 
-    let p = $('topLoginPass').value.trim();
+window.topLogin = async () => {
+    let u = $('topLoginUser').value.trim();
+    if(u.startsWith('@')) u = u.substring(1);
+    let p = $('topLoginPass').value;
     if(!u || !p) return window.dlgAlert("الرجاء إدخال اسم المستخدم وكلمة المرور.", "warning", "بيانات ناقصة");
-    
+
     let btn = $('topLoginBtn');
     let originalText = btn ? btn.innerHTML : '';
-    if(btn) {
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        btn.disabled = true;
+    if(btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; btn.disabled = true; }
+    try {
+        const { handle, data } = await signInHandle(u, p);
+        window.closeRegisterModal();
+        window.fL(handle, data);
+        afterLoginRedirect();
+    } catch (err) {
+        showAuthError(err);
+    } finally {
+        if(btn) { btn.innerHTML = originalText; btn.disabled = false; }
     }
-    
-    let timeoutId = setTimeout(() => {
-        if(btn) {
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-        }
-        window.dlgAlert("انتهى وقت الاتصال، يرجى المحاولة مجدداً.", "warning", "انتهى الوقت");
-    }, 15000);
-    
-    get(ref(db, `users/${u}`)).then(s => {
-        clearTimeout(timeoutId);
-        if(btn) {
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-        }
-        if(s.exists()){ 
-            if(s.val().password === p) { 
-                window.closeRegisterModal();
-                window.fL(u, s.val());
-                // رجوع للصفحة التي كان عليها الزائر قبل نافذة الدخول
-                if (window._returnAfterLogin) {
-                    setTimeout(() => {
-                        window.location.hash = window._returnAfterLogin;
-                        window._returnAfterLogin = null;
-                    }, 400);
-                } 
-            } else { 
-                window.dlgAlert("كلمة المرور غير صحيحة.", "danger", "خطأ في الدخول"); 
-            }
-        } else { 
-            window.dlgAlert("هذا الحساب غير موجود.", "warning", "غير موجود"); 
-        }
-    }).catch((err) => {
-        clearTimeout(timeoutId);
-        if(btn) {
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-        }
-        console.error("TopLogin error:", err);
-        window.dlgAlert("فشل الاتصال بالخادم، يرجى المحاولة لاحقاً.", "danger", "خطأ في الاتصال");
-    });
 };
 
 // =============== دالة تسجيل الدخول الرئيسية ===============
 
-window.login = () => { 
-    if("Notification" in window && Notification.permission === "default") Notification.requestPermission(); 
-    
-    let u = $('usernameInput').value.trim(); 
-    if(u.startsWith('@')) u = u.substring(1); 
-    let p = $('passwordInput').value.trim(); 
-    
-    if(!u || !p) return window.dlgAlert("الرجاء إدخال اسم المستخدم وكلمة المرور.", "warning", "بيانات ناقصة"); 
-    
-    let b = $('loginBtn'), ot = b.innerText; 
-    b.innerText = "جاري..."; 
-    b.disabled = true; 
-    
-    let timeoutId = setTimeout(() => { 
-        b.innerText = ot; 
-        b.disabled = false; 
-        window.dlgAlert("انتهى وقت الاتصال، يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً.", "warning", "انتهى الوقت"); 
-    }, 15000); 
-    
+window.login = async () => {
+    if("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+
+    let u = $('usernameInput').value.trim();
+    if(u.startsWith('@')) u = u.substring(1);
+    let p = $('passwordInput').value;
+
+    if(!u || !p) return window.dlgAlert("الرجاء إدخال اسم المستخدم وكلمة المرور.", "warning", "بيانات ناقصة");
+
+    let b = $('loginBtn'), ot = b.innerText;
+    b.innerText = "جاري...";
+    b.disabled = true;
     try {
-        get(ref(db, `users/${u}`)).then(s => { 
-            clearTimeout(timeoutId); 
-            if(s.exists()){ 
-                if(s.val().password === p) {
-                    window.closeRegisterModal();
-                    window.fL(u, s.val());
-                    if (window._returnAfterLogin) {
-                        setTimeout(() => {
-                            window.location.hash = window._returnAfterLogin;
-                            window._returnAfterLogin = null;
-                        }, 400);
-                    }
-                } else { 
-                    window.dlgAlert("كلمة المرور غير صحيحة.", "danger", "خطأ في الدخول"); 
-                    b.innerText = ot; 
-                    b.disabled = false; 
-                } 
-            } else { 
-                window.dlgAlert("هذا الحساب غير موجود.", "warning", "غير موجود"); 
-                b.innerText = ot; 
-                b.disabled = false; 
-            } 
-        }).catch((err) => { 
-            clearTimeout(timeoutId); 
-            console.error("Login error:", err);
-            window.dlgAlert("فشل الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً.", "danger", "خطأ"); 
-            b.innerText = ot; 
-            b.disabled = false; 
-        });
-    } catch(err) {
-        clearTimeout(timeoutId);
-        console.error("Login exception:", err);
-        window.dlgAlert("حدث خطأ غير متوقع، يرجى المحاولة مجدداً.", "danger", "خطأ");
+        const { handle, data } = await signInHandle(u, p);
+        window.closeRegisterModal();
+        window.fL(handle, data);
+        afterLoginRedirect();
+    } catch (err) {
+        showAuthError(err);
         b.innerText = ot;
         b.disabled = false;
     }
@@ -209,131 +188,139 @@ window.login = () => {
 window.registerUser = () => {
     let d = $('regDisplayName').value.trim();
     let dbv = $('regDob').value;
-    let p = $('regPassword').value.trim();
+    let p = $('regPassword').value;
     let r = document.getElementsByName('selectedHandle'), sh = null;
-    
-    for(let i=0; i<r.length; i++) { 
-        if(r[i].checked) { 
-            sh = r[i].value; 
-            break; 
-        } 
+
+    for(let i=0; i<r.length; i++) {
+        if(r[i].checked) {
+            sh = r[i].value;
+            break;
+        }
     }
-    
-    if(!d || !dbv || !p || !sh) return window.dlgAlert("الرجاء إكمال جميع البيانات المطلوبة.", "warning", "بيانات ناقصة"); 
-    if(p.length < 6) return window.dlgAlert("كلمة المرور يجب أن تكون 6 أحرف على الأقل.", "warning", "كلمة مرور ضعيفة");
+
+    if(!d || !dbv || !p || !sh) return window.dlgAlert("الرجاء إكمال جميع البيانات المطلوبة.", "warning", "بيانات ناقصة");
+    if(!/^[a-zA-Z0-9_]{3,30}$/.test(sh)) return window.dlgAlert("المعرف يجب أن يحتوي على حروف إنجليزية وأرقام و _ فقط.", "warning", "معرف غير صالح");
+    if(d.length > 60) return window.dlgAlert("الاسم طويل جدًا.", "warning", "اسم غير صالح");
+    if(p.length < 8) return window.dlgAlert("كلمة المرور يجب أن تكون 8 أحرف على الأقل.", "warning", "كلمة مرور ضعيفة");
 
     let regAge = window.calcAge ? window.calcAge(dbv) : null;
     if(regAge == null || isNaN(regAge)) return window.dlgAlert("تاريخ الميلاد غير صحيح.", "warning", "تاريخ ميلاد غير صالح");
     if(regAge < 13) return window.dlgAlert("يجب أن يكون عمرك 13 سنة على الأقل لإنشاء حساب.", "warning", "العمر غير كافٍ");
     if(regAge > 100) return window.dlgAlert("تاريخ الميلاد المُدخل غير منطقي، يرجى التأكد منه.", "warning", "تاريخ ميلاد غير صالح");
-    
-    let btn = $('regBtn'), ot = btn.innerText; 
-    btn.innerText = "جاري..."; 
+
+    let btn = $('regBtn'), ot = btn.innerText;
+    btn.innerText = "جاري...";
     btn.disabled = true;
-    
+
     async function getLoc() {
         return new Promise(resolve => {
-            let isResolved = false; 
-            let finish = (loc) => { 
-                if(!isResolved){ 
-                    isResolved=true; 
-                    resolve(loc || "غير محدد");
+            let isResolved = false;
+            let finish = (loc) => {
+                if(!isResolved){
+                    isResolved=true;
+                    resolve(String(loc || "غير محدد").slice(0, 100));
                 }
-            }; 
-            setTimeout(() => finish("غير محدد"), 6000); 
-            
-            async function fallback() { 
-                try { 
-                    let res = await fetch('https://ipapi.co/json/'); 
-                    let data = await res.json(); 
-                    finish(data.country_name ? (data.country_name + (data.city ? " - "+data.city : "")) : "غير محدد"); 
-                } catch(e) { 
-                    finish("غير محدد"); 
-                } 
+            };
+            setTimeout(() => finish("غير محدد"), 6000);
+
+            async function fallback() {
+                try {
+                    let res = await fetch('https://ipapi.co/json/');
+                    let data = await res.json();
+                    finish(data.country_name ? (data.country_name + (data.city ? " - "+data.city : "")) : "غير محدد");
+                } catch(e) {
+                    finish("غير محدد");
+                }
             }
-            
-            if(navigator.geolocation) { 
-                navigator.geolocation.getCurrentPosition(async pos => { 
-                    try { 
-                        let res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=ar`); 
-                        let l = await res.json(); 
-                        let c = l.address.city || l.address.town || l.address.state || ""; 
-                        finish((l.address.country||"") + (c ? " - "+c : "")); 
-                    } catch(e) { 
-                        fallback(); 
-                    } 
-                }, fallback, {timeout:4000}); 
+
+            if(navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(async pos => {
+                    try {
+                        let res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=ar`);
+                        let l = await res.json();
+                        let c = l.address.city || l.address.town || l.address.state || "";
+                        finish((l.address.country||"") + (c ? " - "+c : ""));
+                    } catch(e) {
+                        fallback();
+                    }
+                }, fallback, {timeout:4000});
             } else fallback();
         });
     }
-    
-    getLoc().then(loc => { 
-        get(ref(db,`users/${sh}`)).then(s => { 
-            if(s.exists()) { 
-                window.dlgAlert("هذا المعرف محجوز، يرجى اختيار معرف آخر.", "warning", "المعرف محجوز"); 
-                btn.innerText = ot; 
-                btn.disabled = false; 
-            } else { 
-                const joinDate = Date.now();
-                set(ref(db,`users/${sh}`), { 
-                    displayName: d, 
-                    birthdate: dbv, 
-                    password: p, 
-                    online: true, 
-                    profilePic: dA, 
-                    bio: "مستخدم جديد", 
-                    isBot: false, 
-                    location: loc, 
-                    job: "", 
-                    education: "", 
-                    hobbies: "", 
-                    interests: [],
-                    joinDate: joinDate
-                }).then(() => { 
-                    $('usernameInput').value = sh; 
-                    $('passwordInput').value = p; 
-                    window.login(); 
-                }).catch(err => {
-                    window.dlgAlert("حدث خطأ أثناء إنشاء الحساب، يرجى المحاولة مجدداً.", "danger", "خطأ");
-                    btn.innerText = ot;
-                    btn.disabled = false;
-                });
-            } 
-        }).catch((err) => { 
-            console.error("Register error:", err);
-            window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ"); 
-            btn.innerText = ot; 
-            btn.disabled = false; 
-        }); 
-    }).catch(err => {
-        console.error("Location error:", err);
-        window.dlgAlert("حدث خطأ في تحديد الموقع، يرجى المحاولة مجدداً.", "danger", "خطأ");
-        btn.innerText = ot;
-        btn.disabled = false;
-    });
+
+    (async () => {
+        let createdUser = null;
+        try {
+            const loc = await getLoc();
+            if ((await get(ref(db, `usernames/${sh}`))).exists()) {
+                throw { code: 'auth/email-already-in-use' };
+            }
+            const cred = await createUserWithEmailAndPassword(auth, loginEmailFor(sh), p);
+            createdUser = cred.user;
+            const uid = cred.user.uid;
+            // 1) حجز المعرّف لهذا الحساب (القواعد تمنع حجزه مرتين)
+            await set(ref(db, `usernames/${sh}`), uid);
+            // 2) ربط الحساب بالمعرّف
+            await set(ref(db, `uidNames/${uid}`), sh);
+            // 3) إنشاء الملف الشخصي — بدون أي كلمة مرور
+            const userData = {
+                displayName: d,
+                birthdate: dbv,
+                online: true,
+                profilePic: dA,
+                bio: "مستخدم جديد",
+                location: loc,
+                job: "",
+                education: "",
+                hobbies: "",
+                joinDate: Date.now()
+            };
+            await update(ref(db, `users/${sh}`), userData);
+            window.closeRegisterModal();
+            window.fL(sh, userData);
+        } catch (err) {
+            // لو فشل إنشاء الملف بعد إنشاء الحساب، نحذف الحساب حتى لا يبقى معلّقًا
+            if (createdUser && err?.code !== 'auth/email-already-in-use') { try { await createdUser.delete(); } catch (_) {} }
+            showAuthError(err);
+            btn.innerText = ot;
+            btn.disabled = false;
+        }
+    })();
 };
 
 // =============== دالة تسجيل الخروج ===============
 
-window.logoutUser = () => { 
-    if(window.currentUser) { 
-        window.dlgConfirm("هل تريد تسجيل الخروج؟", "تسجيل الخروج", "question", "خروج").then(ok => { 
-            if(!ok) return; 
+window.logoutUser = () => {
+    if(window.currentUser) {
+        window.dlgConfirm("هل تريد تسجيل الخروج؟", "تسجيل الخروج", "question", "خروج").then(async ok => {
+            if(!ok) return;
             let user = window.currentUser;
-            
-            // محاولة تحديث الحالة اونلاين إلى false
-            set(ref(db, `users/${user}/online`), false).then(() => { 
-                localStorage.removeItem('savedUser'); 
-                window.location.replace(window.location.pathname + '#/login'); 
-                setTimeout(() => window.location.reload(), 100);
-            }).catch(() => { 
-                localStorage.removeItem('savedUser'); 
-                window.location.replace(window.location.pathname + '#/login'); 
-                setTimeout(() => window.location.reload(), 100);
-            }); 
-        }); 
-    } 
+            try { await set(ref(db, `users/${user}/online`), false); } catch (_) {}
+            try { await signOut(auth); } catch (_) {}
+            localStorage.removeItem('savedUser');
+            window.location.replace(window.location.pathname + '#/login');
+            setTimeout(() => window.location.reload(), 100);
+        });
+    }
 };
+
+/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth (وليس من localStorage). */
+window.restoreSession = () => new Promise(resolve => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+        unsub();
+        if (!user) { localStorage.removeItem('savedUser'); return resolve(null); }
+        try {
+            const handle = await handleForUid(user.uid);
+            if (!handle) { await signOut(auth); return resolve(null); }
+            const s = await get(ref(db, `users/${handle}`));
+            if (!s.exists()) { await signOut(auth); return resolve(null); }
+            resolve({ handle, data: s.val() });
+        } catch (e) {
+            console.error("Session restore error:", e);
+            resolve(null);
+        }
+    });
+});
 
 // =============== الدالة الرئيسية لتسجيل الدخول وإعداد الجلسة ===============
 
@@ -557,6 +544,13 @@ window.rU = function() {
 
 // =============== دوال إضافية لشاشة الحظر ===============
 
+window.escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+window.forceSignOutAndReload = async () => {
+    try { await signOut(auth); } catch (_) {}
+    localStorage.removeItem('savedUser');
+    location.reload();
+};
+
 window.showBanScreen = function(d) {
     let now = Date.now();
     let perm = !d.banUntil || d.banUntil === 0;
@@ -567,7 +561,7 @@ window.showBanScreen = function(d) {
         let hours = Math.floor((ms % 86400000) / 3600000);
         remaining = days > 0 ? `متبقي ${days} يوم و${hours} ساعة` : `متبقي ${hours} ساعة`;
     }
-    let reason = d.banReason || 'مخالفة سياسة المنصة';
+    let reason = window.escHtml(d.banReason || 'مخالفة سياسة المنصة');
     document.body.innerHTML = `
         <div style="min-height:100vh;background:#0f172a;display:flex;align-items:center;justify-content:center;font-family:Cairo,sans-serif;padding:20px;">
             <div style="background:#1e293b;border-radius:24px;padding:40px 35px;max-width:480px;width:100%;text-align:center;border:1px solid #334155;">
@@ -585,7 +579,7 @@ window.showBanScreen = function(d) {
                 ${perm ? '' : `<div style="background:#f59e0b15;border:1px solid #f59e0b40;border-radius:12px;padding:14px;margin-bottom:20px;color:#fbbf24;font-size:13px;">
                     <i class="fas fa-clock"></i> سيُرفع الإيقاف تلقائياً عند انتهاء المدة
                 </div>`}
-                <button onclick="localStorage.removeItem('savedUser');location.reload();" 
+                <button onclick="window.forceSignOutAndReload()" 
                     style="background:#334155;color:#94a3b8;border:none;padding:12px 30px;border-radius:12px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
                     <i class="fas fa-sign-out-alt"></i> تسجيل الخروج
                 </button>
