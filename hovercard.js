@@ -311,7 +311,7 @@
   }
 
   function buildButtons(username, isSelf, isFriend, sentReq, gotReq, me) {
-    if (isSelf || !me) return '';
+    if (isSelf || !me || window.allUsersData?.[username]?.isNewsBot) return '';
 
     let friendBtn = '';
     if (isFriend) {
