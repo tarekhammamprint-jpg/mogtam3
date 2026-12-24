@@ -22,7 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="style.css?v=20261223-pro6" />
-    <link rel="stylesheet" href="classic-theme.css?v=20261224-pro18" />
+    <link rel="stylesheet" href="classic-theme.css?v=20261224-pro19" />
     <script src="classic-theme.js?v=20261224-pro15"></script>
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
@@ -544,6 +544,28 @@ body { padding-top: var(--nav-h, 60px) !important; }
                 </span>
                 مركز المتابعات والطلبات
             </h3>
+        </div>
+        <div class="fh-privacy-bar" id="fhPrivacyBar">
+            <label class="fh-switch-item" for="fhPrivateToggle">
+                <div class="fh-switch-txt">
+                    <strong><i class="fas fa-lock"></i> حساب خاص</strong>
+                    <span>الموافقة على طلبات المتابعة أولاً</span>
+                </div>
+                <span class="fh-switch">
+                    <input type="checkbox" id="fhPrivateToggle" onchange="window.toggleQuickAccountPrivacy(this.checked)">
+                    <span class="fh-slider"></span>
+                </span>
+            </label>
+            <label class="fh-switch-item" for="fhMutualMsgToggle">
+                <div class="fh-switch-txt">
+                    <strong><i class="fas fa-comments"></i> الرسائل للمتابعين المتبادلين فقط</strong>
+                    <span>يراسلك فقط من تتابعه ويتابعك</span>
+                </div>
+                <span class="fh-switch">
+                    <input type="checkbox" id="fhMutualMsgToggle" onchange="window.toggleQuickMessagePrivacy(this.checked)">
+                    <span class="fh-slider"></span>
+                </span>
+            </label>
         </div>
         <div class="fh-tabs" id="followHubTabs">
             <button type="button" class="fh-tab active" data-tab="incoming" onclick="window.switchFollowHubTab('incoming')">
@@ -1259,7 +1281,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
 })();
 </script>
 <script src="composer-rich.js?v=20261223-rc3"></script>
-<script type="module" src="app.js?v=20261224-pro19"></script>
+<script type="module" src="app.js?v=20261224-pro20"></script>
 <script type="module" src="paid-communities.js?v=20261223-sec1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
 <script type="module" src="community-pro.js?v=20261223-pro7"></script>

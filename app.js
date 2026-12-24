@@ -2,7 +2,7 @@ import { ref, set, get, update, push, remove, onValue, query, orderByChild, limi
 import { db } from "./firebase-config.js?v=20261223-sec6";
 import "./auth.js?v=20261223-pro12";
 import "./communities.js?v=20261223-pro7";
-import "./chat.js?v=20261223-pro7";
+import "./chat.js?v=20261224-pro8";
 import "./video-call.js?v=20261223-pro7";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
@@ -1139,7 +1139,77 @@ window.handleNotifClick = (id, t, f, p, communityId, depositRequestId) => {
 };
 window.markNotifsAsRead = () => { get(ref(db, `notifications/${window.currentUser}`)).then(s => { if(s.exists()) { let updates = {}; s.forEach(c => { if(c.val().read === false) updates[`${c.key}/read`] = true; }); if(Object.keys(updates).length > 0) update(ref(db, `notifications/${window.currentUser}`), updates); } }); };
 
-function renderSidebarTop() { let h=''; let reqArr = Object.entries(window.currentRequests||{}).map(([k,v]) => ({id:k, time: v===true ? 0 : v})).sort((a,b) => b.time - a.time); let rc = reqArr.length; if(rc > 0) { h += `<div class="sidebar-title" style="color:var(--primary);"><em class="fas fa-user-friends"></em> طلبات المتابعة (${rc})</div>`; let maxReq = Math.min(rc, 3); for(let i=0; i<maxReq; i++) { let s = reqArr[i].id, p = window.allUsersData[s]?.profilePic || dA, d = window.getDisplayName(s); h += `<div class="user-row"><a href="#/@${s}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${p}" class="avatar-small"><span>${d}</span></a><div style="display:flex;gap:5px;"><button class="btn-primary" style="background:#10b981;padding:4px 10px;border-radius:6px;" onclick="window.acceptFollowRequest('${s}',this)"><i class="fas fa-check"></i></button><button class="btn-secondary" style="padding:4px 10px;border-radius:6px;" onclick="window.rejectFollowRequest('${s}')"><i class="fas fa-times"></i></button></div></div>`; } } else { let sg = window.getSuggestions ? window.getSuggestions().filter(x => !window.currentFollowing[x.name] && !window.sentFollowRequests[x.name]) : [], t3 = sg.slice(0,3); if(t3.length > 0) { h += `<div class="sidebar-title" style="color:var(--secondary);"><em class="fas fa-user-plus"></em> مقترحون</div>`; t3.forEach(s => { let p = s.data.profilePic || dA, d = window.getDisplayName(s.name); h += `<div class="user-row"><a href="#/@${s.name}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${p}" class="avatar-small"><span>${d}</span></a><button type="button" data-follow-target="${s.name}" class="btn-primary" style="padding:4px 10px;font-size:12px;border-radius:6px;" onclick="event.preventDefault();event.stopPropagation();window.followUser('${s.name}',this);return false;"><i class="fas fa-user-plus"></i></button></div>`; }); } } let c = $('sidebarTopSection'); if(c) c.innerHTML = h; }; window.renderSidebarTop = renderSidebarTop;
+function renderSidebarTop() {
+    const c = $('sidebarTopSection');
+    if (!c) return;
+    const avFor = (u) => (window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData?.[u]?.profilePic || dA));
+    let h = '';
+
+    // 1) طلبات المتابعة الواردة (تظهر أولاً عند وجودها)
+    const reqArr = Object.entries(window.currentRequests || {})
+        .filter(([k]) => k && k !== window.currentUser && window.allUsersData?.[k])
+        .map(([k, v]) => ({ id: k, time: typeof v === 'number' ? v : 0 }))
+        .sort((a, b) => b.time - a.time);
+
+    if (reqArr.length > 0) {
+        h += `<div class="sg-side-box">
+            <div class="sg-side-hdr">
+                <span class="sg-side-title"><i class="fas fa-user-clock"></i> طلبات المتابعة <b>${reqArr.length}</b></span>
+                <button type="button" class="sg-see-all" onclick="window.openRequestsLogic('incoming')">عرض الكل</button>
+            </div>
+            <div class="sg-side-list">`;
+        reqArr.slice(0, 3).forEach(req => {
+            const s = req.id, dn = window.getDisplayName(s);
+            h += `<div class="sg-side-row">
+                <a href="#/@${s}" class="sg-side-user">
+                    <span class="sg-av-wrap"><img src="${avFor(s)}" onerror="this.src='avatar-male.jpg'"></span>
+                    <span class="sg-side-meta"><strong>${dn}</strong><span>طلب متابعة</span></span>
+                </a>
+                <div class="sg-side-acts">
+                    <button type="button" class="sg-ico-btn accept" title="قبول" onclick="window.acceptFollowRequest('${s}',this)"><i class="fas fa-check"></i></button>
+                    <button type="button" class="sg-ico-btn reject" title="رفض" onclick="window.rejectFollowRequest('${s}')"><i class="fas fa-times"></i></button>
+                </div>
+            </div>`;
+        });
+        h += `</div></div>`;
+    }
+
+    // 2) مقترحون للمتابعة (يظهر دائماً بشكل أنيق في العمود اليسار)
+    const sg = window.getSuggestions ? window.getSuggestions().slice(0, 4) : [];
+    if (sg.length > 0) {
+        h += `<div class="sg-side-box">
+            <div class="sg-side-hdr">
+                <span class="sg-side-title"><i class="fas fa-sparkles"></i> مقترحون للمتابعة</span>
+                <button type="button" class="sg-see-all" onclick="window.openRequestsLogic('discover')">عرض الكل</button>
+            </div>
+            <div class="sg-side-list">`;
+        sg.forEach(s => {
+            const dn = window.getDisplayName(s.name);
+            const isPriv = s.data?.accountPrivacy === 'private';
+            const sub = s.followsMe
+                ? '<span class="sg-badge-follows">يتابعك</span>'
+                : (s.mutualCount > 0 ? `${s.mutualCount} مشترك`
+                    : (s.isSameLocation && s.data?.location ? `من ${s.data.location}`
+                        : (s.data?.job || `@${s.name}`)));
+            const btnTxt = isPriv ? 'طلب' : (s.followsMe ? 'رد المتابعة' : 'متابعة');
+            const btnIco = isPriv ? 'fa-lock' : 'fa-user-plus';
+            h += `<div class="sg-side-row" data-sugg-row="${s.name}">
+                <a href="#/@${s.name}" class="sg-side-user">
+                    <span class="sg-av-wrap"><img src="${avFor(s.name)}" onerror="this.src='avatar-male.jpg'">${s.data?.online ? '<i class="sg-dot"></i>' : ''}</span>
+                    <span class="sg-side-meta"><strong>${dn}</strong><span>${sub}</span></span>
+                </a>
+                <div class="sg-side-acts">
+                    <button type="button" class="sg-follow-btn" data-follow-target="${s.name}" onclick="event.preventDefault();event.stopPropagation();window.followUser('${s.name}',this);return false;"><i class="fas ${btnIco}"></i> ${btnTxt}</button>
+                    <button type="button" class="sg-dismiss-btn" title="إخفاء" aria-label="إخفاء الاقتراح" onclick="event.preventDefault();event.stopPropagation();window.dismissSuggestion('${s.name}',this)"><i class="fas fa-times"></i></button>
+                </div>
+            </div>`;
+        });
+        h += `</div></div>`;
+    }
+
+    c.innerHTML = h;
+}
+window.renderSidebarTop = renderSidebarTop;
 const eRE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); window.formatMentions = (t) => { if(!t) return ''; let s = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); const urlRe = /(^|[\s\n])((?:https?:\/\/|www\.)[^\s<>"'`)\]]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|eg|io|app|me|tv|co|edu|gov|site|online|store|ai|dev|info|news|sa|ae|ly|ma|dz|tn|jo|kw|qa|bh|om)(?:\/[^\s<>"'`)\]]*)?)/gi; s = s.replace(urlRe, (m, pre, raw) => { const clean = raw.replace(/[.,،؛!?]+$/, ''); const trail = raw.slice(clean.length); const href = /^https?:\/\//i.test(clean) ? clean : ('https://' + clean); const safeHref = href.replace(/"/g, '&quot;'); return `${pre}<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="color:var(--primary,#2563eb);text-decoration:underline;word-break:break-all;font-weight:700;">${clean}</a>${trail}`; }); if(window.myFriends) { window.myFriends.forEach(f => { s = s.replace(new RegExp('@'+eRE(f)+'(?=\\s|$)', 'g'), `<a href="#/@${f}" style="color:var(--primary);cursor:pointer;background:#eef2ff;padding:2px 5px;border-radius:4px;text-decoration:none;" onclick="event.stopPropagation();">@${f}</a>`); }); } return s; };
 window.handleMentionInput = (e) => { window.activeMentionInput = e; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), mb = $('globalMentionBox'); if(la !== -1 && (la === 0 || tb[la-1] === ' ')) { let q = tb.substring(la+1), m = window.myFriends.filter(f => f.toLowerCase().includes(q.toLowerCase()) || window.getDisplayName(f).toLowerCase().includes(q.toLowerCase())); if(m.length > 0) { let h = ''; m.forEach(x => { h += `<div class="mention-item" onclick="window.insertMention('${x}')"><img src="${window.allUsersData[x]?.profilePic||dA}"> <span>${window.getDisplayName(x)} (@${x})</span></div>`; }); mb.innerHTML = h; mb.style.display = 'block'; let r = e.getBoundingClientRect(); mb.style.left = r.left + 'px'; mb.style.top = (r.top - mb.offsetHeight - 5) + 'px'; if(r.top < mb.offsetHeight) mb.style.top = (r.bottom + 5) + 'px'; } else mb.style.display = 'none'; } else mb.style.display = 'none'; }; window.insertMention = (f) => { let e = window.activeMentionInput; if(!e) return; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), ta = v.substring(c); if(la !== -1) { let n = v.substring(0,la) + '@' + f + ' '; e.value = n + ta; e.focus(); e.selectionStart = e.selectionEnd = n.length; } $('globalMentionBox').style.display = 'none'; };
 
@@ -3391,13 +3461,20 @@ function renderProfilePosts(u) {
 window.updateSuggestedFollowButtons = (target, following, isPrivate = false) => {
     const buttons = Array.from(document.querySelectorAll('[data-follow-target]'))
         .filter(el => el.getAttribute('data-follow-target') === target);
+    const followsMe = Boolean(window.currentFollowers && window.currentFollowers[target]);
     buttons.forEach(btn => {
         btn.disabled = false;
+        btn.classList.toggle('is-followed', !!following);
         btn.style.background = following ? '#10b981' : '';
         btn.style.color = following ? '#fff' : '';
-        btn.innerHTML = following
-            ? `<i class="fas fa-check"></i> ${isPrivate ? 'تم إرسال الطلب' : 'تمت المتابعة'}`
-            : '<i class="fas fa-user-plus"></i> متابعة';
+        const isCompact = btn.classList.contains('sg-follow-btn');
+        if (following) {
+            btn.innerHTML = `<i class="fas fa-check"></i> ${isPrivate ? (isCompact ? 'مرسل' : 'تم إرسال الطلب') : (isCompact ? 'تتابعه' : 'تمت المتابعة')}`;
+        } else {
+            const ico = isPrivate ? 'fa-lock' : 'fa-user-plus';
+            const lbl = isPrivate ? (isCompact ? 'طلب' : 'طلب متابعة') : (followsMe ? 'رد المتابعة' : 'متابعة');
+            btn.innerHTML = `<i class="fas ${ico}"></i> ${lbl}`;
+        }
         btn.onclick = (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -3499,7 +3576,76 @@ window.switchFollowHubTab = (tab) => {
     if (window._activeFollowHubTab === 'discover') window.renderSuggestedUsersModal();
 };
 
-window.openRequestsLogic = () => {
+window.canMessageUser = (targetUid) => {
+    if (!targetUid || !window.currentUser || targetUid === window.currentUser) return true;
+    if (window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser)) return true;
+    const td = window.allUsersData?.[targetUid];
+    if (!td || td.messagePrivacy !== 'mutual') return true;
+    const iFollow = Boolean(window.currentFollowing && window.currentFollowing[targetUid]);
+    const followsMe = Boolean(window.currentFollowers && window.currentFollowers[targetUid]);
+    const legacyFriend = Array.isArray(window.myFriends) && window.myFriends.includes(targetUid);
+    return (iFollow && followsMe) || legacyFriend;
+};
+
+window.syncFollowHubPrivacyUI = () => {
+    const me = window.currentUser ? window.allUsersData?.[window.currentUser] : null;
+    const privEl = $('fhPrivateToggle');
+    const msgEl = $('fhMutualMsgToggle');
+    if (privEl) privEl.checked = (me?.accountPrivacy === 'private');
+    if (msgEl) msgEl.checked = (me?.messagePrivacy === 'mutual');
+};
+
+window.toggleQuickAccountPrivacy = async (isPrivate) => {
+    if (!window.currentUser) return;
+    const val = isPrivate ? 'private' : 'public';
+    try {
+        await update(ref(db, `users/${window.currentUser}`), { accountPrivacy: val });
+        if (window.allUsersData?.[window.currentUser]) {
+            window.allUsersData[window.currentUser].accountPrivacy = val;
+            if (window.updateSessionCache) window.updateSessionCache(window.currentUser, window.allUsersData[window.currentUser]);
+        }
+        const editSel = $('editAccountPrivacy');
+        if (editSel) editSel.value = val;
+        if (window.showToast) {
+            window.showToast(
+                isPrivate ? 'تم تفعيل الحساب الخاص' : 'أصبح حسابك عاماً',
+                isPrivate ? 'سيحتاج المتابعون الجدد إلى موافقتك أولاً' : 'يمكن للجميع متابعتك مباشرةً',
+                ''
+            );
+        }
+    } catch (e) {
+        console.error('toggleQuickAccountPrivacy error:', e);
+        window.syncFollowHubPrivacyUI();
+        window.dlgAlert('تعذر تحديث خصوصية الحساب، حاول مجدداً.', 'danger', 'خطأ');
+    }
+};
+
+window.toggleQuickMessagePrivacy = async (isMutualOnly) => {
+    if (!window.currentUser) return;
+    const val = isMutualOnly ? 'mutual' : 'everyone';
+    try {
+        await update(ref(db, `users/${window.currentUser}`), { messagePrivacy: val });
+        if (window.allUsersData?.[window.currentUser]) {
+            window.allUsersData[window.currentUser].messagePrivacy = val;
+            if (window.updateSessionCache) window.updateSessionCache(window.currentUser, window.allUsersData[window.currentUser]);
+        }
+        if (window.showToast) {
+            window.showToast(
+                isMutualOnly ? 'الرسائل للمتابعين المتبادلين فقط' : 'الرسائل مفتوحة للجميع',
+                isMutualOnly ? 'لن يتمكن من مراسلتك إلا من تتابعه ويتابعك' : 'يمكن لجميع الأعضاء مراسلتك الآن',
+                ''
+            );
+        }
+    } catch (e) {
+        console.error('toggleQuickMessagePrivacy error:', e);
+        window.syncFollowHubPrivacyUI();
+        window.dlgAlert('تعذر تحديث خصوصية الرسائل، حاول مجدداً.', 'danger', 'خطأ');
+    }
+};
+
+window.openRequestsLogic = (initialTab) => {
+    if (initialTab && typeof initialTab === 'string') window._activeFollowHubTab = initialTab;
+    window.syncFollowHubPrivacyUI();
     renderRequests();
     window.renderSuggestedUsersModal();
     window.switchFollowHubTab(window._activeFollowHubTab || 'incoming');
@@ -3662,23 +3808,57 @@ function listenToFollowData() {
 
 function renderSidebarUsers() { let fh = '', fa = [], rh = '', ra = []; window.myFriends.forEach(f => { if(window.allUsersData[f]) fa.push({name:f, time:window.recentChatsData[f] || 0, uc:window.unreadChatsData[f] || 0, d:window.allUsersData[f]}); }); let cu = new Set([...Object.keys(window.recentChatsData || {}), ...Object.keys(window.unreadChatsData || {})]); cu.forEach(c => { if(!window.myFriends.includes(c) && c !== window.currentUser && window.allUsersData[c]) ra.push({name:c, time:window.recentChatsData[c] || 0, uc:window.unreadChatsData[c] || 0, d:window.allUsersData[c]}); }); fa.sort((a,b) => b.time - a.time); fa.forEach(f => { fh += `<div class="user-row"><a href="#/@${f.name}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${f.d.profilePic||dA}" class="avatar-small"><span>${window.getDisplayName(f.name)}</span></a><div style="display:flex;align-items:center;gap:10px;">${f.uc>0?`<span class="unread-msg-badge">${f.uc}</span>`:''}<button class="btn-primary" style="padding:4px 10px;font-size:12px;border-radius:4px;" onclick="event.stopPropagation();window.openChat('${f.name}')"><i class="fas fa-comment-dots"></i></button><span class="status-dot ${f.d.online?'online':'offline'}"></span></div></div>`; }); $('friendsList').innerHTML = fh || '<span style="color:#888;font-size:13px;">لا أصدقاء</span>'; ra.sort((a,b) => b.time - a.time); ra.forEach(r => { rh += `<div class="user-row" style="background:#fffbeb;border:1px solid #fde68a;"><a href="#/@${r.name}" class="user-info" style="color:inherit; text-decoration:none;"><img src="${r.d.profilePic||dA}" class="avatar-small"><span>${window.getDisplayName(r.name)}</span></a><div style="display:flex;align-items:center;gap:10px;">${r.uc>0?`<span class="unread-msg-badge">${r.uc}</span>`:''}<button class="btn-primary" style="background:#f59e0b;padding:4px 10px;font-size:12px;border-radius:4px;" onclick="event.stopPropagation();window.openChat('${r.name}')"><i class="fas fa-comment-dots"></i></button></div></div>`; }); let h = $('msgRequestsHeader'); if(ra.length > 0) { h.style.display = 'block'; $('msgRequestsList').innerHTML = rh; } else { h.style.display = 'none'; $('msgRequestsList').innerHTML = ''; } }
 
+function getDismissedSuggestions() {
+    try {
+        const raw = localStorage.getItem('mogtam3_dismissed_sugg_' + (window.currentUser || 'guest'));
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+    } catch (_) { return new Set(); }
+}
+
+window.dismissSuggestion = (u, el) => {
+    if (!u) return;
+    try {
+        const set = getDismissedSuggestions();
+        set.add(u);
+        localStorage.setItem('mogtam3_dismissed_sugg_' + (window.currentUser || 'guest'), JSON.stringify([...set].slice(-100)));
+    } catch (_) {}
+    const card = el?.closest ? el.closest('[data-sugg-row], [data-sugg-card]') : null;
+    if (card) {
+        card.style.transition = 'opacity .18s ease, transform .18s ease';
+        card.style.opacity = '0';
+        card.style.transform = 'scale(0.94)';
+        setTimeout(() => {
+            card.remove();
+            if (typeof window.renderSidebarTop === 'function') window.renderSidebarTop();
+        }, 180);
+    } else if (typeof window.renderSidebarTop === 'function') {
+        window.renderSidebarTop();
+    }
+};
+
 window.getSuggestions = () => {
     const ml = window.currentUser ? (window.allUsersData[window.currentUser]?.location || "غير محدد") : "غير محدد";
     const followingMap = window.currentFollowing || {};
+    const followersMap = window.currentFollowers || {};
     const sentMap = window.sentFollowRequests || {};
+    const dismissed = getDismissedSuggestions();
     const sg = [];
     for (let u in (window.allUsersData || {})) {
-        if (u === window.currentUser || followingMap[u] || sentMap[u]) continue;
+        if (u === window.currentUser || followingMap[u] || sentMap[u] || dismissed.has(u)) continue;
         const d = window.allUsersData[u];
-        if (!d || d.isNewsChannel || u.startsWith('news_') || d.isBot) continue;
+        if (!d || d.isNewsChannel || d.isNewsBot || u.startsWith('news_') || d.isBot) continue;
         const tf = Object.keys(window.allFriendsData[u] || {});
         const mc = tf.filter(f => window.myFriends.includes(f)).length;
         const isl = !!(d.location && d.location === ml && ml !== "غير محدد");
-        sg.push({ name: u, data: d, mutualCount: mc, isSameLocation: isl });
+        const followsMe = !!followersMap[u];
+        sg.push({ name: u, data: d, mutualCount: mc, isSameLocation: isl, followsMe });
     }
     sg.sort((a, b) => {
+        if (b.followsMe !== a.followsMe) return b.followsMe ? 1 : -1;
         if (b.mutualCount !== a.mutualCount) return b.mutualCount - a.mutualCount;
         if (b.isSameLocation !== a.isSameLocation) return b.isSameLocation ? 1 : -1;
+        if (!!b.data?.online !== !!a.data?.online) return b.data?.online ? 1 : -1;
         return 0;
     });
     return sg;
@@ -3738,6 +3918,9 @@ window.searchMessagesPageList = (q) => window.renderMessagesPageList(q);
 
 window.openMessagesPageChat = (t) => {
     if (!window.currentUser) return window.showRegisterModal();
+    if (window.canMessageUser && !window.canMessageUser(t)) {
+        return window.dlgAlert(`هذا العضو (${window.getDisplayName(t)}) يقبل الرسائل من <b>المتابعين المتبادلين فقط</b>.<br>قم بمتابعته وانتظر متابعته لك لبدء المحادثة.`, 'info', 'خصوصية الرسائل');
+    }
     window.mpCurrentTarget = t;
     const messagesModal = $('messagesPageModal');
     if (messagesModal && window.innerWidth <= 900) messagesModal.classList.add('mobile-thread-open');
@@ -3839,20 +4022,39 @@ window.sendMessagesPageMedia = async (e, type) => {
 };
 
 function createSuggestedFriendsWidget() {
-    let suggestions = (window.getSuggestions ? window.getSuggestions() : []).filter(x => !window.currentFollowing[x.name] && !window.sentFollowRequests[x.name]).slice(0, 10);
+    const suggestions = (window.getSuggestions ? window.getSuggestions() : []).slice(0, 10);
     if (suggestions.length === 0) return '';
-    let cards = suggestions.map(x => {
+    const avFor = (u) => (window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData?.[u]?.profilePic || dA));
+    const cards = suggestions.map(x => {
         const name = window.getDisplayName(x.name);
-        const pic = x.data.profilePic || dA;
-        return `<div class="suggested-card">
-            <a href="#/@${x.name}" style="color:inherit;text-decoration:none;">
-                <img src="${pic}"><span class="s-name" style="display:block;">${name}</span>
-                <span class="s-mutual" style="display:block;margin-bottom:5px;"><i class="fas ${x.mutualCount > 0 ? 'fa-user-friends' : 'fa-map-marker-alt'}"></i> ${x.mutualCount > 0 ? `مشتركون: ${x.mutualCount}` : 'منطقتك'}</span>
+        const pic = avFor(x.name);
+        const isPriv = x.data?.accountPrivacy === 'private';
+        const sub = x.followsMe
+            ? `<span class="sg-badge-follows"><i class="fas fa-user-check"></i> يتابعك</span>`
+            : (x.mutualCount > 0
+                ? `<i class="fas fa-user-friends"></i> مشتركون: ${x.mutualCount}`
+                : (x.isSameLocation && x.data?.location
+                    ? `<i class="fas fa-map-marker-alt"></i> من ${x.data.location}`
+                    : (x.data?.job ? `<i class="fas fa-briefcase"></i> ${x.data.job}` : `@${x.name}`)));
+        const btnTxt = isPriv ? 'طلب متابعة' : (x.followsMe ? 'رد المتابعة' : 'متابعة');
+        const btnIco = isPriv ? 'fa-lock' : 'fa-user-plus';
+        return `<div class="sg-feed-card" data-sugg-card="${x.name}">
+            <button type="button" class="sg-card-x" title="إخفاء" aria-label="إخفاء الاقتراح" onclick="event.preventDefault();event.stopPropagation();window.dismissSuggestion('${x.name}',this)"><i class="fas fa-times"></i></button>
+            <a href="#/@${x.name}" class="sg-card-link">
+                <span class="sg-card-av"><img src="${pic}" onerror="this.src='avatar-male.jpg'">${x.data?.online ? '<i class="sg-dot"></i>' : ''}</span>
+                <span class="sg-card-name">${name}</span>
+                <span class="sg-card-sub">${sub}</span>
             </a>
-            <button type="button" data-follow-target="${x.name}" onclick="event.preventDefault();event.stopPropagation();window.followUser('${x.name}',this);return false;"><i class="fas fa-user-plus"></i> متابعة</button>
+            <button type="button" class="sg-card-btn" data-follow-target="${x.name}" onclick="event.preventDefault();event.stopPropagation();window.followUser('${x.name}',this);return false;"><i class="fas ${btnIco}"></i> ${btnTxt}</button>
         </div>`;
     }).join('');
-    return `<div class="suggested-widget"><h4><i class="fas fa-users"></i> مقترحات</h4><div class="suggested-carousel">${cards}</div></div>`;
+    return `<div class="sg-feed-box">
+        <div class="sg-feed-hdr">
+            <div class="sg-feed-title"><span class="sg-feed-ico"><i class="fas fa-user-plus"></i></span><div><strong>أشخاص قد تعرفهم</strong><span>اكتشف أعضاء جدد في مجتمعك</span></div></div>
+            <button type="button" class="sg-see-all" onclick="window.openRequestsLogic('discover')">عرض الكل <i class="fas fa-chevron-left"></i></button>
+        </div>
+        <div class="sg-feed-track">${cards}</div>
+    </div>`;
 }
 
 // ══════════════════════════════════════

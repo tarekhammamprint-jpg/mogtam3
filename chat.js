@@ -43,6 +43,10 @@ function renderFloatingMessages(snap, uid) {
 window.openChat = (uid) => {
     if (!window.currentUser) return window.showRegisterModal?.();
     if (!uid || uid === window.currentUser) return;
+    if (window.canMessageUser && !window.canMessageUser(uid)) {
+        const dn = userName(uid);
+        return window.dlgAlert?.(`هذا العضو (${dn}) يقبل الرسائل من <b>المتابعين المتبادلين فقط</b>.<br>قم بمتابعته وانتظر متابعته لك لبدء المحادثة.`, 'info', 'خصوصية الرسائل');
+    }
     if (document.getElementById('messagesPageModal')?.classList.contains('show')) return window.openMessagesPageChat?.(uid);
     window.currentChatTarget = uid; window.isChatBoxVisible = true;
     const data = window.allUsersData?.[uid] || {};
