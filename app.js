@@ -1456,13 +1456,14 @@ window.openMediaViewer = (items, startIdx, post) => {
             <button onclick="window.mvAddComment('${post.id}','${post.author}')" style="background:linear-gradient(135deg,#6366f1,#2a5298);color:#fff;border:none;border-radius:50%;width:36px;height:36px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;"><i class="fas fa-paper-plane" style="font-size:13px;"></i></button>
         </div>` : '';
     let actionBar = `
-        <div style="display:flex;border-top:1px solid #e2e8f0;padding:4px 0;">
-            <button class="action-btn" data-count="${likeCount}" onclick="window.toggleLike('${post.id}','${post.author}',this);setTimeout(()=>window.mvRefreshLikeCount('${post.id}'),300)" style="flex:1;">
-                <i class="${isLiked?'fas':'far'} fa-heart" style="${isLiked?'color:#ef4444;':''}"></i>
-                <span class="lc-count">${likeCount || 'إعجاب'}</span>
+        <div class="post-actions-bar pro-actions-bar" style="padding:8px 12px;">
+            <button class="pro-react-pill pro-like-pill${isLiked ? ' is-liked' : ''}" data-count="${likeCount}" onclick="window.toggleLike('${post.id}','${post.author}',this);setTimeout(()=>window.mvRefreshLikeCount('${post.id}'),300)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                <span class="lc-count">${likeCount || 'تقدير'}</span>
             </button>
-            <button class="action-btn" style="flex:1;" onclick="document.getElementById('mvCommentInput')?.focus()">
-                <i class="far fa-comment-alt"></i> تعليق
+            <button class="pro-react-pill" onclick="document.getElementById('mvCommentInput')?.focus()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 21l1.5-4.9A8.5 8.5 0 1 1 21 12z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="14" x2="13" y2="14"/></svg>
+                <span>نقاش</span>
             </button>
         </div>`;
 
@@ -1673,7 +1674,12 @@ function createPostHTML(p, cp, it=false, im=false) {
     let myPic = (window.allUsersData && window.allUsersData[window.currentUser]?.profilePic) || dA;
     let cia = (!window.currentUser || cp === 'modal') ? '' : `<div class="comment-input-area" data-cmt-area="1"><div class="cmt-prev"></div><img src="${myPic}" class="avatar-small" style="width:32px;height:32px;" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput(this)" id="commentInp_${cp}_${p.id}" class="comment-input" placeholder="اكتب تعليقاً..." onkeypress="if(event.key==='Enter') window.addComment('${p.id}','${p.author}','${cp}')">${window.cmtAttachHTML()}<button class="btn-primary" style="padding:8px 15px;border-radius:20px;" onclick="window.addComment('${p.id}','${p.author}','${cp}')"><i class="fas fa-paper-plane"></i></button></div>`;
     let admC = (window.currentUser && window.isPlatformAdmin?.(window.currentUser)) ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;gap:10px;justify-content:flex-end;"><button onclick="window.warnUser('${p.author}')" style="background:#f59e0b;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-exclamation-triangle"></i> تحذير</button><button onclick="window.adminDeletePost('${p.id}')" style="background:#ef4444;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-trash"></i> حذف إداري</button></div>` : '';
-    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar"><button class="action-btn" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)"><i class="${hl?'fas':'far'} fa-heart" style="${hl ? 'color:#ef4444;' : 'color:#64748b;'}"></i> <span class="lc-count">${lt}</span></button><button class="action-btn" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}"><i class="far fa-comment-alt"></i> تعليق</button><button class="action-btn" onclick="window.openShareModal('${p.id}')"><i class="fas fa-share"></i> مشاركة</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
+    const cmtCount = (p.comments && typeof p.comments === 'object') ? Object.keys(p.comments).length : 0;
+    const likeSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${hl ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>`;
+    const discussSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 20.5l1.4-5.1A8.5 8.5 0 1 1 21 11.5z"/></svg>`;
+    const repostSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+    const linkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>`;
+    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'تقدير'}</span></button><button class="pro-react-pill" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
 }
 
 // ── نظام الخوارزمية ──────────────────────────────
@@ -1820,21 +1826,25 @@ window.toggleLike = (id, htmlAuthor, btn) => {
     let cachedPost = window.postCache[id] || (window.allNewsPosts || []).find(x => x.id === id);
     let isNewsBotPost = cachedPost ? !!cachedPost.isNewsBot : !!(window.allUsersData[htmlAuthor]?.isNewsBot);
     let r = ref(db, `${isNewsBotPost ? 'newsPosts' : 'posts'}/${id}/likes/${window.currentUser}`);
-    let i = btn ? btn.querySelector('i') : null, sp = btn ? btn.querySelector('.lc-count') : null;
-    let wasLiked = i ? i.classList.contains('fas') : false;
+    let i = btn ? btn.querySelector('i') : null, svg = btn ? btn.querySelector('svg') : null, sp = btn ? btn.querySelector('.lc-count') : null;
+    let wasLiked = btn ? (btn.classList.contains('is-liked') || (i ? i.classList.contains('fas') : false)) : false;
     // تحديث فوري للواجهة (متفائل) قبل تأكيد الخادم — يجعل التفاعل سريعًا وحيويًا
     if (btn) {
         let count = parseInt(btn.dataset.count, 10); if (isNaN(count)) count = 0;
         if (wasLiked) {
+            btn.classList.remove('is-liked');
             if (i) { i.className = 'far fa-heart'; i.style.color = '#64748b'; }
+            if (svg) svg.setAttribute('fill', 'none');
             count = Math.max(0, count - 1);
         } else {
+            btn.classList.add('is-liked');
             if (i) { i.className = 'fas fa-heart'; i.style.color = '#ef4444'; i.style.animation = 'likePopAnim .45s ease'; setTimeout(() => { if (i) i.style.animation = ''; }, 450); }
+            if (svg) { svg.setAttribute('fill', 'currentColor'); svg.style.animation = 'likePopAnim .45s ease'; setTimeout(() => { if (svg) svg.style.animation = ''; }, 450); }
             count = count + 1;
             window.playLikeSound();
         }
         btn.dataset.count = count;
-        if (sp) sp.innerText = count > 0 ? count : 'إعجاب';
+        if (sp) sp.innerText = count > 0 ? count : 'تقدير';
     }
     get(r).then(s => {
         if (s.exists()) { remove(r); }
