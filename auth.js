@@ -123,7 +123,23 @@ function withTimeout(promise, ms, code) {
     ]);
 }
 
-/** قراءة فائقة السرعة من RTDB: تُطلق WebSocket وHTTPS REST بالتوازي وتأخذ الأسرع فوراً (تحل بطء Android WebView) */
+/** بديل متوافق مع كل نسخ Android WebView لـ Promise.any */
+function firstFulfilled(promises) {
+    return new Promise((resolve, reject) => {
+        let pending = promises.length, lastErr = null, settled = false;
+        if (!pending) return reject({ code: 'auth/network-request-failed' });
+        promises.forEach(p => {
+            Promise.resolve(p).then(val => {
+                if (!settled) { settled = true; resolve(val); }
+            }).catch(err => {
+                lastErr = err;
+                if (--pending === 0 && !settled) reject(lastErr || { code: 'auth/network-request-failed' });
+            });
+        });
+    });
+}
+
+/** قراءة فائقة السرعة من RTDB: تُطلق WebSocket وHTTPS REST بالتوازي وتأخذ الأسرع فوراً (متوافقة مع كل WebView) */
 async function rtdbReadFast(path, idToken) {
     const encoded = path.split('/').map(encodeURIComponent).join('/');
     const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
@@ -132,13 +148,12 @@ async function rtdbReadFast(path, idToken) {
             if (!res.ok) throw { code: `rtdb-http-${res.status}` };
             return res.json();
         });
-    const sdkPromise = withTimeout(get(ref(db, path)), 4000, 'rtdb-slow')
-        .then(snap => (snap.exists() ? snap.val() : null));
-    try {
-        return await Promise.any([sdkPromise, restPromise]);
-    } catch (agg) {
-        throw (agg && agg.errors && agg.errors[1]) || (agg && agg.errors && agg.errors[0]) || { code: 'auth/network-request-failed' };
-    }
+    const sdkPromise = withTimeout(get(ref(db, path)), 3500, 'rtdb-slow')
+        .then(snap => {
+            if (snap.exists()) return snap.val();
+            throw { code: 'rtdb-empty-sdk' };
+        });
+    return firstFulfilled([sdkPromise, restPromise]);
 }
 
 /** يقرأ معرّف المستخدم المرتبط بحساب Firebase الحالي. */
@@ -333,6 +348,29 @@ window.registerUser = () => {
 
 // =============== دالة تسجيل الخروج ===============
 
+const SESSION_CACHE_KEY = 'mogtam3_session_cache';
+function readSessionCache() {
+    try { const r = localStorage.getItem(SESSION_CACHE_KEY); return r ? JSON.parse(r) : null; } catch (_) { return null; }
+}
+function writeSessionCache(uid, handle, d) {
+    try {
+        if (!handle || !d) return;
+        const lite = {
+            displayName: d.displayName || handle,
+            profilePic: d.profilePic || '',
+            gender: d.gender || '',
+            bio: d.bio || '',
+            location: d.location || '',
+            birthdate: d.birthdate || '',
+            interests: Array.isArray(d.interests) ? d.interests : [],
+            accountPrivacy: d.accountPrivacy || 'public',
+            banned: !!d.banned,
+            banUntil: d.banUntil || 0
+        };
+        localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ uid: uid || '', handle, data: lite, ts: Date.now() }));
+    } catch (_) {}
+}
+
 window.logoutUser = () => {
     if(window.currentUser) {
         window.dlgConfirm("هل تريد تسجيل الخروج؟", "تسجيل الخروج", "question", "خروج").then(async ok => {
@@ -341,35 +379,53 @@ window.logoutUser = () => {
             try { await set(ref(db, `users/${user}/online`), false); } catch (_) {}
             try { await signOut(auth); } catch (_) {}
             localStorage.removeItem('savedUser');
+            localStorage.removeItem(SESSION_CACHE_KEY);
             window.location.replace(window.location.pathname + '#/login');
             setTimeout(() => window.location.reload(), 100);
         });
     }
 };
 
-/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth بسرعة فائقة عبر القراءة المتوازية بدون تسجيل خروج خاطئ. */
+/** يُستدعى عند فتح الصفحة: يستعيد الجلسة فوراً من Firebase Auth + الكاش المحلي بدون تسجيل خروج خاطئ. */
 window.restoreSession = () => new Promise(resolve => {
     let settled = false;
     const done = (val) => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } };
     const timer = setTimeout(() => { try { unsub(); } catch (_) {} done(null); }, 12000);
     const unsub = onAuthStateChanged(auth, async (user) => {
         try { unsub(); } catch (_) {}
-        if (!user) { localStorage.removeItem('savedUser'); return done(null); }
+        if (!user) {
+            localStorage.removeItem('savedUser');
+            localStorage.removeItem(SESSION_CACHE_KEY);
+            return done(null);
+        }
+        // استعادة فورية (0ms) إذا كان هناك كاش مطابق لنفس حساب Firebase الموثّق
+        const cache = readSessionCache();
+        if (cache && cache.handle && cache.data && (!cache.uid || cache.uid === user.uid) && !cache.data.banned) {
+            return done({ handle: cache.handle, data: cache.data });
+        }
         try {
             let idToken = '';
             try { idToken = await withTimeout(user.getIdToken(), 4000, 'token-timeout'); } catch (_) {}
-            const hint = localStorage.getItem('savedUser') || '';
+            const hint = (cache && cache.handle) || localStorage.getItem('savedUser') || '';
             const [handle, hintData] = await Promise.all([
                 handleForUid(user.uid, idToken).catch(() => null),
                 hint ? rtdbReadFast(`users/${hint}`, idToken).catch(() => null) : Promise.resolve(null)
             ]);
             const finalHandle = handle || hint;
-            if (!finalHandle) { await signOut(auth); return done(null); }
-            const data = (finalHandle === hint && hintData) ? hintData : await rtdbReadFast(`users/${finalHandle}`, idToken);
-            if (!data) { await signOut(auth); return done(null); }
-            done({ handle: finalHandle, data });
+            if (!finalHandle) return done(null);
+            const data = (finalHandle === hint && hintData)
+                ? hintData
+                : await rtdbReadFast(`users/${finalHandle}`, idToken).catch(() => null);
+            if (data) {
+                writeSessionCache(user.uid, finalHandle, data);
+                return done({ handle: finalHandle, data });
+            }
+            // عند ضعف الشبكة المؤقت: ندخل بالبيانات المتاحة ولا نطرد المستخدم من حسابه
+            return done({ handle: finalHandle, data: (cache && cache.data) || { displayName: finalHandle } });
         } catch (e) {
             console.error("Session restore error:", e);
+            const fallbackHandle = (cache && cache.handle) || localStorage.getItem('savedUser');
+            if (fallbackHandle) return done({ handle: fallbackHandle, data: (cache && cache.data) || { displayName: fallbackHandle } });
             done(null);
         }
     });
@@ -385,6 +441,7 @@ window.fL = function(u, d) {
         let expired = !perm && d.banUntil < now;
         if (!expired) {
             localStorage.removeItem('savedUser');
+            localStorage.removeItem(SESSION_CACHE_KEY);
             window.showBanScreen(d);
             return;
         } else {
@@ -395,9 +452,10 @@ window.fL = function(u, d) {
         }
     }
     
-    // حفظ المستخدم في localStorage
+    // حفظ المستخدم وكاش الجلسة في localStorage لاستعادة فورية عند إعادة فتح التطبيق
     window.currentUser = u;
     localStorage.setItem('savedUser', u);
+    writeSessionCache(auth.currentUser && auth.currentUser.uid, u, d);
     window.isInitialNotifLoad = true;
     window.alertedNotifs = new Set();
     

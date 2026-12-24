@@ -984,14 +984,23 @@ try { applyAdsTheme(localStorage.getItem('mogtam3_theme') || 'navy'); } catch (_
 function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
+function firstFulfilled(list) {
+  return new Promise((resolve, reject) => {
+    let left = list.length, settled = false;
+    if (!left) return reject(new Error('empty'));
+    list.forEach(p => Promise.resolve(p).then(v => {
+      if (!settled) { settled = true; resolve(v); }
+    }).catch(err => { if (--left === 0 && !settled) reject(err); }));
+  });
+}
 async function rtdbReadFast(path, idToken) {
   const enc = path.split('/').map(encodeURIComponent).join('/');
   const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
   const restP = withTimeout(fetch(`${DB_REST_BASE}/${enc}.json${q}`), 9000)
     .then(r => { if (!r.ok) throw new Error('http-' + r.status); return r.json(); });
   const sdkP = withTimeout(get(ref(db, path)), 3500)
-    .then(s => (s.exists() ? s.val() : null));
-  try { return await Promise.any([sdkP, restP]); }
+    .then(s => { if (s.exists()) return s.val(); throw new Error('empty'); });
+  try { return await firstFulfilled([sdkP, restP]); }
   catch (_) { return null; }
 }
 

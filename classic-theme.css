@@ -93,14 +93,14 @@ body {
 }
 
 .navbar {
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
+  background: var(--card-bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid var(--border-color) !important;
   box-shadow: var(--shadow-sm) !important;
 }
 body.theme-midnight .navbar {
-  background: rgba(20, 31, 46, 0.94) !important;
+  background: var(--card-bg) !important;
 }
 
 .nav-brand {
@@ -195,11 +195,11 @@ body.theme-midnight .navbar {
 
 .post {
   padding: 20px 22px !important;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+  contain: layout style;
+  transition: none !important;
 }
 .post:hover {
   transform: none !important;
-  box-shadow: var(--shadow-lg) !important;
   border-color: var(--border-accent) !important;
 }
 .post-content {
