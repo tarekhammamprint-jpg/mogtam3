@@ -348,7 +348,7 @@ window.registerUser = () => {
 
 // =============== دالة تسجيل الخروج ===============
 
-const SESSION_CACHE_KEY = 'mogtam3_session_cache';
+const SESSION_CACHE_KEY = 'mogtam3_session_cache_v2';
 function readSessionCache() {
     try { const r = localStorage.getItem(SESSION_CACHE_KEY); return r ? JSON.parse(r) : null; } catch (_) { return null; }
 }
@@ -361,6 +361,7 @@ function writeSessionCache(uid, handle, d) {
             gender: d.gender || '',
             bio: d.bio || '',
             location: d.location || '',
+            locationPrecise: !!d.locationPrecise,
             birthdate: d.birthdate || '',
             interests: Array.isArray(d.interests) ? d.interests : [],
             accountPrivacy: d.accountPrivacy || 'public',
@@ -370,6 +371,7 @@ function writeSessionCache(uid, handle, d) {
         localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ uid: uid || '', handle, data: lite, ts: Date.now() }));
     } catch (_) {}
 }
+window.updateSessionCache = (handle, d) => writeSessionCache(auth.currentUser && auth.currentUser.uid, handle, d);
 
 window.logoutUser = () => {
     if(window.currentUser) {
