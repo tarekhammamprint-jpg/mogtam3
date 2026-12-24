@@ -19,9 +19,8 @@
     document.documentElement.classList.remove(rm);
     document.documentElement.classList.add(cls);
     if (document.body) {
-      document.body.classList.remove(rm);
+      document.body.classList.remove(rm, 'dark-mode');
       document.body.classList.add(cls);
-      document.body.classList.toggle('dark-mode', isNight);
     }
     try { localStorage.setItem(STORAGE_KEY, mode); } catch (_) {}
     syncThemeButtons(mode);

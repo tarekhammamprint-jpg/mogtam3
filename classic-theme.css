@@ -42,35 +42,36 @@ body.theme-navy {
 
 html.theme-midnight,
 body.theme-midnight {
-  --primary: #28B5C7 !important;
-  --primary-hover: #3BC7D9 !important;
-  --accent: #28B5C7 !important;
-  --accent-soft: rgba(40, 181, 199, 0.14) !important;
-  --violet: #28B5C7 !important;
-  --secondary: #28B5C7 !important;
-  --secondary-hover: #1E98A8 !important;
-  --bg-color: #0D1520 !important;
-  --bg-secondary: #1A2738 !important;
-  --card-bg: #141F2E !important;
+  --primary: #38BDF8 !important;
+  --primary-hover: #0EA5E9 !important;
+  --accent: #38BDF8 !important;
+  --accent-soft: rgba(56, 189, 248, 0.14) !important;
+  --violet: #38BDF8 !important;
+  --secondary: #1D8A99 !important;
+  --secondary-hover: #0EA5E9 !important;
+  --bg-color: #0D1623 !important;
+  --bg-secondary: #1A293E !important;
+  --card-bg: #142031 !important;
   --text-main: #F1F5F9 !important;
+  --text-heading: #E6F0FA !important;
   --text-muted: #94A3B8 !important;
-  --border-color: #233349 !important;
-  --border: #233349 !important;
-  --border-soft: #1B283A !important;
-  --border-accent: rgba(40, 181, 199, 0.40) !important;
-  --gold: #F5A63B;
-  --gold-soft: rgba(245, 166, 59, 0.16);
-  --brand-grad: linear-gradient(135deg, #1D8A99 0%, #28B5C7 100%);
-  --brand-stripe: linear-gradient(90deg, #1D8A99 0%, #28B5C7 55%, #F5A63B 100%);
-  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.30) !important;
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38) !important;
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.50) !important;
-  --shadow-glow: 0 0 0 3px rgba(40, 181, 199, 0.22) !important;
-  --mag-paper: #0D1520 !important;
+  --border-color: #24354D !important;
+  --border: #24354D !important;
+  --border-soft: #1A293E !important;
+  --border-accent: rgba(56, 189, 248, 0.38) !important;
+  --gold: #FBBF24;
+  --gold-soft: rgba(251, 191, 36, 0.14);
+  --brand-grad: linear-gradient(135deg, #1D8A99 0%, #0EA5E9 100%);
+  --brand-stripe: linear-gradient(90deg, #1D8A99 0%, #38BDF8 55%, #FBBF24 100%);
+  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28) !important;
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45) !important;
+  --shadow-glow: 0 0 0 3px rgba(56, 189, 248, 0.18) !important;
+  --mag-paper: #0D1623 !important;
   --mag-ink: #F1F5F9 !important;
-  --mag-violet: #28B5C7 !important;
-  --mag-coral: #F5A63B !important;
-  --mag-line: #233349 !important;
+  --mag-violet: #38BDF8 !important;
+  --mag-coral: #FBBF24 !important;
+  --mag-line: #24354D !important;
   --mag-muted: #94A3B8 !important;
 }
 
@@ -380,7 +381,7 @@ body.theme-midnight .navbar {
   border-radius: 10px !important;
 }
 
-/* ─── تناسق الوضع الليلي الاحترافي مع كل الشاشات ─── */
+/* ─── تناسق المظهر الداكن (نفس ألوان وتفاصيل استوديو الإعلانات) مع كل الشاشات ─── */
 body.theme-midnight .comment-text-box,
 body.theme-midnight .shared-post-box,
 body.theme-midnight .notif-panel-header,
@@ -388,8 +389,16 @@ body.theme-midnight .notif-item,
 body.theme-midnight .dropdown-item,
 body.theme-midnight .fmenu-card,
 body.theme-midnight .channel-card,
+body.theme-midnight .community-card,
+body.theme-midnight .cm-card,
+body.theme-midnight .wallet-card,
+body.theme-midnight .friend-card,
+body.theme-midnight .req-row,
+body.theme-midnight .profile-header,
+body.theme-midnight .profile-tabs,
 body.theme-midnight .messages-page-inner,
 body.theme-midnight .messages-page-list-col,
+body.theme-midnight .messages-page-list-header,
 body.theme-midnight .messages-page-thread-header,
 body.theme-midnight .messages-page-input-area,
 body.theme-midnight .chat-box,
@@ -400,12 +409,14 @@ body.theme-midnight .cp-post,
 body.theme-midnight #cpComposer,
 body.theme-midnight #walletPage,
 body.theme-midnight #fullMenuOverlay,
+body.theme-midnight #feedFilterSticky,
 body.theme-midnight .post-options-menu {
   background: var(--card-bg) !important;
   color: var(--text-main) !important;
   border-color: var(--border-color) !important;
 }
 
+body.theme-midnight .modal,
 body.theme-midnight .messages-page-thread-col,
 body.theme-midnight .chat-messages,
 body.theme-midnight .login-wrapper,
@@ -414,12 +425,40 @@ body.theme-midnight #initialLoader {
   color: var(--text-main) !important;
 }
 
+body.theme-midnight .nav-brand,
+body.theme-midnight .text-name,
+body.theme-midnight h1,
+body.theme-midnight h2,
+body.theme-midnight h3,
+body.theme-midnight h4 {
+  color: var(--text-heading, #E6F0FA) !important;
+}
+
+body.theme-midnight .ff-btn,
+body.theme-midnight .show-all-comments,
+body.theme-midnight .pro-nav-btn,
+body.theme-midnight .nav-user,
+body.theme-midnight .pro-react-pill {
+  background: var(--bg-secondary) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-color) !important;
+}
+
+body.theme-midnight .ff-btn.active,
+body.theme-midnight .pro-nav-btn:hover,
+body.theme-midnight .nav-user:hover,
+body.theme-midnight .pro-react-pill:hover {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--border-accent) !important;
+}
+
 body.theme-midnight .mp-conv-row:hover,
 body.theme-midnight .mp-conv-row.active,
 body.theme-midnight .dropdown-item:hover,
 body.theme-midnight .search-result-item:hover,
 body.theme-midnight .user-row:hover {
-  background: var(--border-soft) !important;
+  background: var(--bg-secondary) !important;
 }
 
 body.theme-midnight .login-input,
@@ -429,6 +468,13 @@ body.theme-midnight select {
   background: var(--bg-secondary) !important;
   color: var(--text-main) !important;
   border-color: var(--border-color) !important;
+}
+body.theme-midnight input:focus,
+body.theme-midnight textarea:focus,
+body.theme-midnight select:focus {
+  background: var(--card-bg) !important;
+  border-color: var(--accent) !important;
+  box-shadow: var(--shadow-glow) !important;
 }
 
 body.theme-midnight .msg.me {
