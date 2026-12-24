@@ -3,7 +3,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, on
 import { db, auth, loginEmailFor } from "./firebase-config.js?v=20261223-sec6";
 
 const $ = (id) => document.getElementById(id);
-const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+const dA = "avatar-male.jpg";
 
 const PLATFORM_INTERESTS = [
     "أخبار وسياسة", "رياضة وكرة قدم", "طبخ ووصفات", "دين وإسلاميات", 
@@ -296,11 +296,13 @@ window.registerUser = () => {
             // 2) ربط الحساب بالمعرّف
             await set(ref(db, `uidNames/${uid}`), sh);
             // 3) إنشاء الملف الشخصي — بدون أي كلمة مرور
+            const regGender = ($('regGender') && $('regGender').value) || 'male';
             const userData = {
                 displayName: d,
                 birthdate: dbv,
+                gender: regGender,
                 online: true,
-                profilePic: dA,
+                profilePic: window.getDefaultAvatar ? window.getDefaultAvatar(regGender) : dA,
                 bio: "مستخدم جديد",
                 location: loc,
                 job: "",
@@ -418,9 +420,9 @@ window.fL = function(u, d) {
     // تحديث الصورة والاسم
     let n = d.displayName || u; 
     $('currentUserDisplay').innerText = n; 
-    let p = d.profilePic || dA; 
+    let p = window.getUserAvatar ? window.getUserAvatar(d) : (d.profilePic || dA); 
     
-    ['myNavAvatar','composerAvatar','myShareAvatar','mobileNavAvatar','modalMyPic'].forEach(x => { 
+    ['myNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','mobileNavAvatar','modalMyPic'].forEach(x => { 
         let el = $(x); 
         if(el) el.src = p; 
     }); 

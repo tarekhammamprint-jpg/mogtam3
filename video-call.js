@@ -1,7 +1,7 @@
 import { ref, get, set, update, remove, push, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db, auth } from "./firebase-config.js?v=20261223-sec6";
 
-const DEFAULT_AVATAR = "https://cdn-icons-png.flaticon.com/512/149/149071.png";   // كان غير معرّف هنا فيُوقف مستمع إشعارات البث والمكالمات
+const DEFAULT_AVATAR = "avatar-male.jpg";   // كان غير معرّف هنا فيُوقف مستمع إشعارات البث والمكالمات
 
 // =============== نظام مكالمات الفيديو — Metered.ca ===============
 const METERED_DOMAIN = 'eslam.metered.live';
@@ -191,7 +191,7 @@ window.startCallListener = () => {
 let ciTimer = null;
 const showIncomingCall = (data, commId) => {
     const overlay = document.getElementById('callIncomingOverlay');
-    const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+    const dA = "avatar-male.jpg";
     const starter = window.allUsersData?.[data.startedBy] || {};
 
     document.getElementById('ciCommName').innerText    = data.communityName || 'مجتمع';

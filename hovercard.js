@@ -249,7 +249,7 @@
       mutual = window.myFriends.filter(f => theirFriends.includes(f));
     }
 
-    const dA = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+    const dA = 'avatar-male.jpg';
     const pic = data.profilePic || dA;
     const cover = data.coverPic || '';
     const displayName = data.displayName || username;
@@ -295,7 +295,7 @@
 
   function buildMutual(mutual) {
     const max = Math.min(mutual.length, 3);
-    const dA = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+    const dA = 'avatar-male.jpg';
     let pics = '';
     for (let i = 0; i < max; i++) {
       const p = window.allUsersData?.[mutual[i]]?.profilePic || dA;

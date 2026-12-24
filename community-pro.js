@@ -15,7 +15,7 @@ import { ref, set, update, push } from "https://www.gstatic.com/firebasejs/10.8.
 import { db } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
-const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+const dA = "avatar-male.jpg";
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 const getComm = (id) => window.allCommunities?.[id] || {};
 const isMember = (c) => !!(c.members && c.members[window.currentUser]) || c.admin === window.currentUser;

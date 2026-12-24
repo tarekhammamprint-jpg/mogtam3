@@ -4,7 +4,7 @@ import { initWalletCore, approveSubscription, rejectSubscription, WalletError, f
 initWalletCore(db);
 
 const $ = (id) => document.getElementById(id);
-const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+const dA = "avatar-male.jpg";
 const notifyCommunityUser = (uid, data) => {
     if (!uid || uid === window.currentUser) return;
     return push(ref(db, `notifications/${uid}`), { ...data, timestamp: Date.now(), read: false });

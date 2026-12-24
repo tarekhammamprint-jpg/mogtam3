@@ -100,12 +100,64 @@
     });
   }
 
+  /* ───────────── الصور الشخصية الكارتونية الاحترافية (ذكر / أنثى) ───────────── */
+  window.AVATAR_MALE = 'avatar-male.jpg';
+  window.AVATAR_FEMALE = 'avatar-female.jpg';
+
+  window.isDefaultAvatarUrl = function (url) {
+    if (!url || typeof url !== 'string') return true;
+    const u = url.trim().toLowerCase();
+    return !u || u.includes('149071') || u.includes('flaticon.com') || u.endsWith('avatar-male.jpg') || u.endsWith('avatar-female.jpg');
+  };
+
+  window.getDefaultAvatar = function (userOrGender) {
+    let g = '';
+    if (typeof userOrGender === 'string') {
+      const uObj = window.allUsersData && window.allUsersData[userOrGender];
+      g = (uObj && uObj.gender) ? uObj.gender : userOrGender;
+    } else if (userOrGender && typeof userOrGender === 'object') {
+      g = userOrGender.gender || '';
+    }
+    const norm = String(g || '').trim().toLowerCase();
+    if (norm === 'female' || norm === 'أنثى' || norm === 'انثى' || norm === 'f') {
+      return window.AVATAR_FEMALE;
+    }
+    return window.AVATAR_MALE;
+  };
+
+  window.getUserAvatar = function (userOrUsername) {
+    let u = null;
+    if (typeof userOrUsername === 'string') {
+      u = (window.allUsersData && window.allUsersData[userOrUsername]) || null;
+    } else if (userOrUsername && typeof userOrUsername === 'object') {
+      u = userOrUsername;
+    }
+    if (u && u.profilePic && !window.isDefaultAvatarUrl(u.profilePic)) {
+      return u.profilePic;
+    }
+    return window.getDefaultAvatar(u || userOrUsername);
+  };
+
+  function bindEditGenderAvatarPreview() {
+    const sel = document.getElementById('editGender');
+    if (!sel || sel.dataset.ctGenderBound === '1') return;
+    sel.dataset.ctGenderBound = '1';
+    sel.addEventListener('change', () => {
+      const inp = document.getElementById('editPicBase64');
+      const prev = document.getElementById('editModalPicPreview');
+      if (prev && (!inp || window.isDefaultAvatarUrl(inp.value))) {
+        prev.src = window.getDefaultAvatar(sel.value);
+      }
+    });
+  }
+
   applyTheme(getSavedTheme());
 
   function boot() {
     applyTheme(getSavedTheme());
     enhanceBrand();
     enhanceComposer();
+    bindEditGenderAvatarPreview();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -115,5 +167,7 @@
     syncThemeButtons(getSavedTheme());
     enhanceBrand();
     enhanceComposer();
+    bindEditGenderAvatarPreview();
   });
 })();
+

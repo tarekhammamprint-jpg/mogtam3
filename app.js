@@ -1,9 +1,9 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js?v=20261223-sec6";
-import "./auth.js?v=20261223-sec6";
-import "./communities.js?v=20261223-sec1";
-import "./chat.js?v=20261223-sec1";
-import "./video-call.js?v=20261223-sec1";
+import "./auth.js?v=20261223-pro7";
+import "./communities.js?v=20261223-pro7";
+import "./chat.js?v=20261223-pro7";
+import "./video-call.js?v=20261223-pro7";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
 // حدود تاريخ الميلاد المسموح بها في نماذج التسجيل وتعديل البروفايل (13 سنة كحد أدنى، 100 سنة كحد أقصى منطقي)
@@ -253,7 +253,7 @@ window.getDisplayName = (id) => window.allUsersData[id]?.displayName || id;
 window.getDisplayHandle = (id) => '@' + id;
 window.allReels = []; let reelsObserver = null;
 
-const dA = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+const dA = "avatar-male.jpg";
 
 // ════ العمود الأيمن ════
 window.initRightSidebar = async () => {
@@ -729,7 +729,7 @@ window.openShareModal = (id) => {
 };
 
 window._showSharePopup = (id, p) => {
-    const dA = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+    const dA = 'avatar-male.jpg';
     // تحديث avatar
     let av = document.getElementById('myShareAvatar');
     if(av) av.src = window.allUsersData[window.currentUser]?.profilePic || dA;
@@ -1073,7 +1073,7 @@ function renderSidebarTop() { let h=''; let reqArr = Object.entries(window.curre
 const eRE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); window.formatMentions = (t) => { if(!t) return ''; let s = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); const urlRe = /(^|[\s\n])((?:https?:\/\/|www\.)[^\s<>"'`)\]]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|eg|io|app|me|tv|co|edu|gov|site|online|store|ai|dev|info|news|sa|ae|ly|ma|dz|tn|jo|kw|qa|bh|om)(?:\/[^\s<>"'`)\]]*)?)/gi; s = s.replace(urlRe, (m, pre, raw) => { const clean = raw.replace(/[.,،؛!?]+$/, ''); const trail = raw.slice(clean.length); const href = /^https?:\/\//i.test(clean) ? clean : ('https://' + clean); const safeHref = href.replace(/"/g, '&quot;'); return `${pre}<a href="${safeHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" style="color:var(--primary,#2563eb);text-decoration:underline;word-break:break-all;font-weight:700;">${clean}</a>${trail}`; }); if(window.myFriends) { window.myFriends.forEach(f => { s = s.replace(new RegExp('@'+eRE(f)+'(?=\\s|$)', 'g'), `<a href="#/@${f}" style="color:var(--primary);cursor:pointer;background:#eef2ff;padding:2px 5px;border-radius:4px;text-decoration:none;" onclick="event.stopPropagation();">@${f}</a>`); }); } return s; };
 window.handleMentionInput = (e) => { window.activeMentionInput = e; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), mb = $('globalMentionBox'); if(la !== -1 && (la === 0 || tb[la-1] === ' ')) { let q = tb.substring(la+1), m = window.myFriends.filter(f => f.toLowerCase().includes(q.toLowerCase()) || window.getDisplayName(f).toLowerCase().includes(q.toLowerCase())); if(m.length > 0) { let h = ''; m.forEach(x => { h += `<div class="mention-item" onclick="window.insertMention('${x}')"><img src="${window.allUsersData[x]?.profilePic||dA}"> <span>${window.getDisplayName(x)} (@${x})</span></div>`; }); mb.innerHTML = h; mb.style.display = 'block'; let r = e.getBoundingClientRect(); mb.style.left = r.left + 'px'; mb.style.top = (r.top - mb.offsetHeight - 5) + 'px'; if(r.top < mb.offsetHeight) mb.style.top = (r.bottom + 5) + 'px'; } else mb.style.display = 'none'; } else mb.style.display = 'none'; }; window.insertMention = (f) => { let e = window.activeMentionInput; if(!e) return; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), ta = v.substring(c); if(la !== -1) { let n = v.substring(0,la) + '@' + f + ' '; e.value = n + ta; e.focus(); e.selectionStart = e.selectionEnd = n.length; } $('globalMentionBox').style.display = 'none'; };
 
-document.addEventListener('click', (e) => { if(!e.target || typeof e.target.closest !== 'function') return; if(!e.target.closest('#globalMentionBox') && !e.target.classList.contains('comment-input') && !e.target.classList.contains('composer-input')) { $('globalMentionBox').style.display = 'none'; } if(!e.target.closest('.search-container')) { $('searchResults').style.display = 'none'; } if(!e.target.closest('.notif-container') && !e.target.closest('#notifDropdown')) { window.closeNotifPanel(); } if(!e.target.closest('.nav-user-container') && !e.target.closest('.b-nav-item')) { let u = $('userMenuDropdown'), m = $('mobileUserMenuDropdown'); if(u) u.style.display = 'none'; if(m) m.style.display = 'none'; } });
+document.addEventListener('click', (e) => { if(!e.target || typeof e.target.closest !== 'function') return; if(!e.target.closest('#globalMentionBox') && !e.target.classList.contains('comment-input') && !e.target.classList.contains('composer-input')) { $('globalMentionBox').style.display = 'none'; } if(!e.target.closest('.search-container') && !e.target.closest('#searchResults')) { const sr = $('searchResults'); if(sr) sr.style.display = 'none'; } if(!e.target.closest('.notif-container') && !e.target.closest('#notifDropdown')) { window.closeNotifPanel(); } if(!e.target.closest('.nav-user-container') && !e.target.closest('.b-nav-item')) { let u = $('userMenuDropdown'), m = $('mobileUserMenuDropdown'); if(u) u.style.display = 'none'; if(m) m.style.display = 'none'; } });
 // ── القائمة كاملة الشاشة (تستبدل الـ dropdown القديم) ──────
 window.openFullMenu = () => {
     let ov = document.getElementById('fullMenuOverlay');
@@ -1106,7 +1106,7 @@ window.openFullMenu = () => {
             <button class="fmenu-close" onclick="window.closeFullMenu()"><i class="fas fa-times"></i></button>
         </div>
         <div class="fmenu-hero">
-            <img class="fmenu-hero-av" id="fullMenuAvatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png">
+            <img class="fmenu-hero-av" id="fullMenuAvatar" src="avatar-male.jpg">
             <div>
                 <div class="fmenu-hero-name" id="fullMenuName"></div>
                 <div class="fmenu-hero-handle" id="fullMenuHandle"></div>
@@ -1268,7 +1268,59 @@ window.closeMessagesPage = () => {
     if (history.state && history.state.__messagesRoute) history.back();
     else window.location.hash = window.messagesReturnHash || '#/';
 }; window.switchProfileTab = (t) => { ['posts','reels','photos','friends','about'].forEach(x => { let e = $('tab-'+x), b = $('btnTab'+x.charAt(0).toUpperCase()+x.slice(1)); if(e) e.style.display = 'none'; if(b) b.classList.remove('active'); }); $('tab-'+t).style.display = 'block'; $('btnTab'+t.charAt(0).toUpperCase()+t.slice(1)).classList.add('active'); };
-window.handleGlobalSearch = (q) => { let r = $('searchResults'); if(!q.trim()){ r.style.display='none'; return; } let h=''; for(let u in window.allUsersData) { let d = window.getDisplayName(u); if(d.toLowerCase().includes(q.toLowerCase()) || u.toLowerCase().includes(q.toLowerCase())) { h += `<a href="#/@${u}" class="search-result-item" onclick="$('searchResults').style.display='none'; $('globalSearch').value='';" style="text-decoration:none; color:inherit;"><img src="${window.allUsersData[u].profilePic||dA}" class="avatar-small"> <div style="display:flex;flex-direction:column;line-height:1.2;"><span>${d}</span><span style="font-size:11px;color:#64748b;">@${u}</span></div></a>`; } } r.innerHTML = h || '<div style="padding:10px;text-align:center;color:#666;">لا توجد نتائج</div>'; r.style.display='block'; }; window.searchChatUsers = (q) => { let r=$('chatSearchBox'), f=$('friendsList'), rh=$('msgRequestsHeader'), rl=$('msgRequestsList'); if(!q.trim()){ r.style.display='none'; f.style.display='block'; if(rl&&rl.innerHTML!==''){ rh.style.display='block'; rl.style.display='block'; } return; } f.style.display='none'; rh.style.display='none'; rl.style.display='none'; let h=''; for(let u in window.allUsersData){ if(u===window.currentUser) continue; let d = window.getDisplayName(u); if(d.toLowerCase().includes(q.toLowerCase()) || u.toLowerCase().includes(q.toLowerCase())){ h += `<div class="user-row" onclick="window.openChat('${u}')"><div class="user-info"><img src="${window.allUsersData[u].profilePic||dA}" class="avatar-small"><span>${d}</span></div><button class="btn-primary" style="padding:4px 10px;font-size:12px;border-radius:4px;"><i class="fas fa-comment-dots"></i></button></div>`; } } r.innerHTML = h || '<div style="padding:10px;text-align:center;color:#64748b;font-size:14px;">لا توجد نتائج</div>'; r.style.display='block'; };
+window.handleGlobalSearch = (q) => {
+    let r = $('searchResults');
+    if (!r) return;
+    if (r.parentElement !== document.body) document.body.appendChild(r);
+    const term = String(q || '').trim();
+    if (!term) { r.style.display = 'none'; return; }
+    const ql = term.toLowerCase();
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let usersHtml = '';
+    let uCount = 0;
+    for (let u in (window.allUsersData || {})) {
+        let d = window.getDisplayName(u);
+        if (d.toLowerCase().includes(ql) || u.toLowerCase().includes(ql)) {
+            const av = window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData[u]?.profilePic || dA);
+            usersHtml += `<a href="#/@${encodeURIComponent(u)}" class="search-result-item" onclick="document.getElementById('searchResults').style.display='none';var g=document.getElementById('globalSearch');if(g)g.value='';" style="text-decoration:none;color:inherit;"><img src="${av}" class="avatar-small" onerror="this.src='avatar-male.jpg'"><div style="display:flex;flex-direction:column;line-height:1.25;min-width:0;"><span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(d)}</span><span style="font-size:11px;color:var(--text-muted,#64748b);">@${esc(u)}</span></div></a>`;
+            if (++uCount >= 12) break;
+        }
+    }
+    let postsHtml = '';
+    let pCount = 0;
+    const allP = Array.isArray(window.allPosts) ? window.allPosts : [];
+    for (let i = 0; i < allP.length && pCount < 6; i++) {
+        const p = allP[i];
+        const txt = String(p?.text || p?.content || '').trim();
+        if (!txt || !txt.toLowerCase().includes(ql)) continue;
+        const snippet = txt.length > 70 ? txt.slice(0, 70) + '…' : txt;
+        const dn = window.getDisplayName ? window.getDisplayName(p.author) : (p.author || '');
+        postsHtml += `<div class="search-result-item" style="cursor:pointer;" onclick="document.getElementById('searchResults').style.display='none';var g=document.getElementById('globalSearch');if(g)g.value='';window.openPostModal&&window.openPostModal('${p.id}');"><div style="width:36px;height:36px;border-radius:10px;background:var(--accent-soft,rgba(29,138,153,0.12));color:var(--accent,#1D8A99);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fas fa-newspaper"></i></div><div style="display:flex;flex-direction:column;line-height:1.3;min-width:0;text-align:right;"><span style="font-size:12px;font-weight:800;color:var(--text-main);">${esc(dn)}</span><span style="font-size:12px;color:var(--text-muted,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(snippet)}</span></div></div>`;
+        pCount++;
+    }
+    let out = '';
+    if (usersHtml) out += `<div style="font-size:11px;font-weight:800;color:var(--text-muted,#64748b);padding:4px 8px 6px;">الأشخاص والقنوات</div>${usersHtml}`;
+    if (postsHtml) out += `<div style="font-size:11px;font-weight:800;color:var(--text-muted,#64748b);padding:8px 8px 6px;${usersHtml ? 'border-top:1px solid var(--border-color,#e2e8f0);margin-top:6px;' : ''}">المنشورات</div>${postsHtml}`;
+    r.innerHTML = out || '<div style="padding:14px;text-align:center;color:var(--text-muted,#64748b);font-weight:600;">لا توجد نتائج مطابقة</div>';
+    const inp = $('globalSearch');
+    r.style.position = 'fixed';
+    r.style.zIndex = '2147483150';
+    if (window.innerWidth <= 768) {
+        const navH = document.querySelector('.navbar')?.getBoundingClientRect().bottom || 56;
+        r.style.top = (navH + 6) + 'px';
+        r.style.left = '10px';
+        r.style.right = '10px';
+        r.style.width = 'auto';
+    } else if (inp) {
+        const rect = inp.getBoundingClientRect();
+        r.style.top = (rect.bottom + 8) + 'px';
+        r.style.right = Math.max(12, window.innerWidth - rect.right) + 'px';
+        r.style.left = 'auto';
+        r.style.width = Math.max(320, rect.width) + 'px';
+    }
+    r.style.display = 'block';
+};
+window.searchChatUsers = (q) => { let r=$('chatSearchBox'), f=$('friendsList'), rh=$('msgRequestsHeader'), rl=$('msgRequestsList'); if(!q.trim()){ r.style.display='none'; f.style.display='block'; if(rl&&rl.innerHTML!==''){ rh.style.display='block'; rl.style.display='block'; } return; } f.style.display='none'; rh.style.display='none'; rl.style.display='none'; let h=''; for(let u in window.allUsersData){ if(u===window.currentUser) continue; let d = window.getDisplayName(u); if(d.toLowerCase().includes(q.toLowerCase()) || u.toLowerCase().includes(q.toLowerCase())){ const av = window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData[u]?.profilePic||dA); h += `<div class="user-row" onclick="window.openChat('${u}')"><div class="user-info"><img src="${av}" class="avatar-small"><span>${d}</span></div><button class="btn-primary" style="padding:4px 10px;font-size:12px;border-radius:4px;"><i class="fas fa-comment-dots"></i></button></div>`; } } r.innerHTML = h || '<div style="padding:10px;text-align:center;color:#64748b;font-size:14px;">لا توجد نتائج</div>'; r.style.display='block'; };
 
 window.renderSuggestedUsersModal = () => { let s = window.getSuggestions ? window.getSuggestions().slice(0,15) : [], h=''; if(s.length===0) h='<p style="text-align:center;color:#666;font-size:14px;padding:20px;">لا يوجد مقترحات حالياً (تظهر فقط للأصدقاء المشتركين أو المقربين).</p>'; else s.forEach(x => { let p=x.data.profilePic||dA, d=window.getDisplayName(x.name), st=x.mutualCount>0?`مشترون: ${x.mutualCount}`:'من منطقتك', rr = window.currentRequests && window.currentRequests[x.name], b=''; if(window.sentRequests && window.sentRequests[x.name]) b=`<button class="btn-secondary" disabled style="padding:6px 12px;font-size:13px;"><i class="fas fa-clock"></i> أرسل</button>`; else if(rr) b=`<button class="btn-primary" style="background:#10b981;padding:6px 12px;font-size:13px;" onclick="event.stopPropagation();window.acceptRequestFromFeed('${x.name}')"><i class="fas fa-check"></i> قبول</button>`; else b=`<button class="btn-primary" data-action="add" data-target="${x.name}" style="padding:6px 12px;font-size:13px;" onclick="event.stopPropagation();window.sendFriendRequestToFromFeed('${x.name}',this)"><i class="fas fa-user-plus"></i> إضافة</button>`; h += `<div class="req-row"><a href="#/@${x.name}" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;"><img src="${p}" class="avatar-small"><div style="display:flex;flex-direction:column;cursor:pointer;"><strong style="font-size:15px;color:var(--text-main);text-align:right;">${d}</strong><span style="font-size:12px;color:var(--text-muted);text-align:right;">${st}</span></div></a><div class="req-actions">${b}</div></div>`; }); let u = $('usersList'); if(u) u.innerHTML=h; };
 
@@ -1406,14 +1458,14 @@ window.openMediaViewer = (items, startIdx, post) => {
     let commentsHTML = '';
     if (post.comments && typeof post.comments === 'object') {
         Object.entries(post.comments).map(([id,val]) => ({id,...val})).sort((a,b) => a.timestamp - b.timestamp).forEach(c => {
-            let cPic = window.allUsersData[c.author]?.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+            let cPic = window.allUsersData[c.author]?.profilePic || 'avatar-male.jpg';
             let cD = window.getDisplayName(c.author);
             let cLikes = c.likes ? Object.keys(c.likes).length : 0;
             let cLiked = window.currentUser && c.likes && !!c.likes[window.currentUser];
             let repliesHTML = '';
             if (c.replies && typeof c.replies === 'object') {
                 Object.entries(c.replies).map(([rid,rv]) => ({rid,...rv})).sort((a,b) => a.timestamp - b.timestamp).forEach(r => {
-                    let rPic = window.allUsersData[r.author]?.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+                    let rPic = window.allUsersData[r.author]?.profilePic || 'avatar-male.jpg';
                     let rD = window.getDisplayName(r.author);
                     let rLikes = r.likes ? Object.keys(r.likes).length : 0;
                     let rLiked = window.currentUser && r.likes && !!r.likes[window.currentUser];
@@ -1473,7 +1525,7 @@ window.openMediaViewer = (items, startIdx, post) => {
     ov.innerHTML = `
         <div class="fb-comments-panel">
             <div class="fb-panel-header">
-                <img src="${window.allUsersData[post.author]?.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;">
+                <img src="${window.allUsersData[post.author]?.profilePic || 'avatar-male.jpg'}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;">
                 <div>
                     <div style="font-weight:700;font-size:14px;">${window.getDisplayName(post.author)}</div>
                     <div style="font-size:11px;color:#64748b;">${window.timeAgo(post.timestamp)}</div>
@@ -2551,7 +2603,7 @@ window.confirmLocationStep = () => {
     });
 };
 
-window.openEditProfileLogic = () => { let d = window.allUsersData[window.currentUser] || {}; $('editModalPicPreview').src = d.profilePic || dA; $('editPicBase64').value = d.profilePic || ''; $('editBio').value = d.bio || ''; $('editAccountPrivacy').value = d.accountPrivacy || 'public'; $('editJob').value = d.job || ''; $('editEducation').value = d.education || ''; $('editHobbies').value = d.hobbies || ''; $('editDobProfile').value = d.birthdate || ''; $('editGender').value = d.gender || ''; if ($('geoLocStatus')) $('geoLocStatus').innerText = ''; let loc = window.parseLocationValue(d.location); window.populateCountrySelect($('editCountrySelect'), loc.country); window.populateGovernorateSelect($('editGovernorateSelect'), loc.country, loc.gov); $('editLocation').value = d.location || ''; $('editProfileModal').classList.add('show'); document.body.style.overflow = 'hidden'; };
+window.openEditProfileLogic = () => { let d = window.allUsersData[window.currentUser] || {}; $('editModalPicPreview').src = window.getUserAvatar ? window.getUserAvatar(d) : (d.profilePic || dA); $('editPicBase64').value = (d.profilePic && (!window.isDefaultAvatarUrl || !window.isDefaultAvatarUrl(d.profilePic))) ? d.profilePic : ''; $('editBio').value = d.bio || ''; $('editAccountPrivacy').value = d.accountPrivacy || 'public'; $('editJob').value = d.job || ''; $('editEducation').value = d.education || ''; $('editHobbies').value = d.hobbies || ''; $('editDobProfile').value = d.birthdate || ''; $('editGender').value = d.gender || ''; if ($('geoLocStatus')) $('geoLocStatus').innerText = ''; let loc = window.parseLocationValue(d.location); window.populateCountrySelect($('editCountrySelect'), loc.country); window.populateGovernorateSelect($('editGovernorateSelect'), loc.country, loc.gov); $('editLocation').value = d.location || ''; $('editProfileModal').classList.add('show'); document.body.style.overflow = 'hidden'; };
 
 // =============== دوال البروفايل المطور (عامودين) ===============
 
@@ -3233,7 +3285,7 @@ window.uploadReelFromProfile = async (event) => {
 // =============== نهاية دوال البروفايل المطور ===============
 
 function renderProfileData(u, d) { $('profPic').src = d.profilePic || dA; $('profName').innerText = window.getDisplayName(u); $('profHandle').innerText = '@' + u; $('profBio').innerText = d.bio || "لا نبذة."; $('profLocText').innerText = d.location || "غير محدد"; $('profileAboutArea').innerHTML = `<div style="background:#fff;border-radius:12px;padding:20px;border:1px solid var(--border-color);text-align:right;"><h4 style="margin-top:0;color:var(--primary);border-bottom:1px solid #e2e8f0;padding-bottom:10px;">معلومات</h4><div><strong>المدينة:</strong> <br>${d.location||'غير محدد'}</div><div><strong>تاريخ الميلاد:</strong> <br>${d.birthdate||'غير محدد'}</div><div><strong>المهنة:</strong> <br>${d.job||'غير محدد'}</div><div><strong>الدراسة:</strong> <br>${d.education||'غير محدد'}</div><div><strong>الهوايات:</strong> <br>${d.hobbies||'غير محدد'}</div></div>`; let intArea = $('profInterestsArea'); if(d.interests && d.interests.length > 0) { intArea.style.display = 'flex'; intArea.innerHTML = d.interests.map(i => `<span style="background:#eef2ff; color:var(--primary); padding:4px 10px; border-radius:12px; font-size:12px; font-weight:700;">${i}</span>`).join(''); } else { intArea.style.display = 'none'; } let ce = $('profCoverImg'); if(d.coverPic) { ce.src = d.coverPic; ce.style.display = 'block'; } else ce.style.display = 'none'; $('statPosts').innerText = window.allPosts.filter(p => p.author === u && !p.isReel).length; $('statPhotos').innerText = window.allPosts.filter(p => p.author === u && (p.image || p.video) && !p.isReel).length; $('statFriends').innerText = Object.keys(window.allFriendsData[u] || {}).length; let ac = $('profActions'); let ism = (u === window.currentUser), isf = window.currentUser ? window.myFriends.includes(u) : false, rr = window.currentRequests && window.currentRequests[u]; if(!window.currentUser) { $('coverEditBtn').style.display = 'none'; ac.innerHTML = `<button class="btn-primary" onclick="window.showRegisterModal()"><i class="fas fa-user-plus"></i> تسجيل الدخول للتفاعل</button>`; } else if(ism) { $('coverEditBtn').style.display = 'flex'; ac.innerHTML = `<button class="btn-primary" onclick="window.openEditProfileModal()"><i class="fas fa-edit"></i> تعديل</button><a href="ads.html" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:8px 16px;border-radius:20px;border:1px solid #e2e8f0;font-weight:700;font-size:14px;font-family:Cairo,sans-serif;background:#fff;color:#0f172a;"><i class="fas fa-bullhorn" style="color:#f59e0b;"></i> إعلان ممول</a><button class="btn-secondary" onclick="window.location.hash=''; window.scrollTo({top:0, behavior:'smooth'}); let c = $('postContent'); c.value = 'حساب رائع: @${u} ✨'; c.focus();"><i class="fas fa-share"></i> مشاركة</button>`; } else { $('coverEditBtn').style.display = 'none'; let sb = `<button class="btn-secondary" onclick="window.location.hash=''; window.scrollTo({top:0, behavior:'smooth'}); let c = $('postContent'); c.value = 'حساب رائع: @${u} ✨'; c.focus();"><i class="fas fa-share"></i> مشاركة</button>`; if(isf) ac.innerHTML = `<button class="btn-secondary" style="background:#ef4444;color:#fff;" onclick="window.unfriend('${u}')"><i class="fas fa-user-minus"></i></button><button class="btn-primary" onclick="window.location.hash=''; setTimeout(()=>window.openChat('${u}'),300)"><i class="fas fa-comment-dots"></i> رسالة</button> ${sb}`; else if(rr) ac.innerHTML = `<button class="btn-primary" style="background:#10b981;" onclick="window.acceptRequestFromProfile('${u}',this)"><i class="fas fa-check"></i> قبول</button> ${sb}`; else if(window.sentRequests && window.sentRequests[u]) ac.innerHTML = `<button class="btn-secondary" onclick="window.cancelFriendRequest('${u}')"><i class="fas fa-user-times"></i> إلغاء</button> ${sb}`; else { ac.innerHTML = `<button class="btn-secondary" disabled>جاري...</button>`; get(ref(db, `friendRequests/${u}/${window.currentUser}`)).then(s => { if($('profHandle').innerText.replace('@', '') === u) { if(s.exists()) { window.sentRequests[u] = true; ac.innerHTML = `<button class="btn-secondary" onclick="window.cancelFriendRequest('${u}')"><i class="fas fa-user-times"></i> إلغاء</button> ${sb}`; } else ac.innerHTML = `<button class="btn-primary" data-action="add" data-target="${u}" onclick="window.sendFriendRequestToFromFeed('${u}',this)"><i class="fas fa-user-plus"></i> إضافة</button> ${sb}`; } }).catch(e => console.log(e)); } } $('profileModal').classList.add('show'); document.body.style.overflow = 'hidden'; try { renderProfilePosts(u) } catch(e) {} }
-window.previewCoverImage = async (e) => { let f = e.target.files[0]; if(!f) return; let bt = $('coverEditBtn'), ot = bt.innerHTML; bt.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; try { let url = await window.uploadToCloudinary(f, 'image'); $('profCoverImg').src = url; $('profCoverImg').style.display = 'block'; await update(ref(db, `users/${window.currentUser}`), {coverPic:url}); } catch(err) { window.dlgAlert('فشل رفع الصورة، حاول مجدداً.', 'danger', 'خطأ'); } bt.innerHTML = ot; }; window.saveProfile = async () => { let p = $('editPicBase64').value; if(p && p.startsWith('data:')) { let b = $('saveProfileBtn'), ot = b.innerHTML; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...'; b.disabled = true; try { p = await window.uploadToCloudinary(p, 'image'); } catch(e) { window.dlgAlert('فشل رفع الصورة، حاول مجدداً.', 'danger', 'خطأ'); b.innerHTML = ot; b.disabled = false; return; } b.innerHTML = ot; b.disabled = false; } let locVal = $('editLocation').value.trim(); let dobVal = $('editDobProfile').value; if(dobVal) { let ageChk = window.calcAge(dobVal); if(ageChk == null || isNaN(ageChk)) return window.dlgAlert("تاريخ الميلاد غير صحيح.", "warning", "تاريخ ميلاد غير صالح"); if(ageChk < 13) return window.dlgAlert("يجب أن يكون عمرك 13 سنة على الأقل.", "warning", "العمر غير كافٍ"); if(ageChk > 100) return window.dlgAlert("تاريخ الميلاد المُدخل غير منطقي، يرجى التأكد منه.", "warning", "تاريخ ميلاد غير صالح"); } let up = {bio:$('editBio').value.trim(), location:locVal, job:$('editJob').value.trim(), education:$('editEducation').value.trim(), hobbies:$('editHobbies').value.trim(), birthdate:dobVal, gender:$('editGender').value, accountPrivacy:$('editAccountPrivacy').value}; if(locVal) up.locationPrecise = true; if(p) up.profilePic = p; await update(ref(db, `users/${window.currentUser}`), up); if(p) { $('myNavAvatar').src = p; $('mobileNavAvatar').src = p; } window.location.hash = '#/@' + window.currentUser; };
+window.previewCoverImage = async (e) => { let f = e.target.files[0]; if(!f) return; let bt = $('coverEditBtn'), ot = bt.innerHTML; bt.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; try { let url = await window.uploadToCloudinary(f, 'image'); $('profCoverImg').src = url; $('profCoverImg').style.display = 'block'; await update(ref(db, `users/${window.currentUser}`), {coverPic:url}); } catch(err) { window.dlgAlert('فشل رفع الصورة، حاول مجدداً.', 'danger', 'خطأ'); } bt.innerHTML = ot; }; window.saveProfile = async () => { let p = $('editPicBase64').value; if(p && p.startsWith('data:')) { let b = $('saveProfileBtn'), ot = b.innerHTML; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...'; b.disabled = true; try { p = await window.uploadToCloudinary(p, 'image'); } catch(e) { window.dlgAlert('فشل رفع الصورة، حاول مجدداً.', 'danger', 'خطأ'); b.innerHTML = ot; b.disabled = false; return; } b.innerHTML = ot; b.disabled = false; } let locVal = $('editLocation').value.trim(); let dobVal = $('editDobProfile').value; if(dobVal) { let ageChk = window.calcAge(dobVal); if(ageChk == null || isNaN(ageChk)) return window.dlgAlert("تاريخ الميلاد غير صحيح.", "warning", "تاريخ ميلاد غير صالح"); if(ageChk < 13) return window.dlgAlert("يجب أن يكون عمرك 13 سنة على الأقل.", "warning", "العمر غير كافٍ"); if(ageChk > 100) return window.dlgAlert("تاريخ الميلاد المُدخل غير منطقي، يرجى التأكد منه.", "warning", "تاريخ ميلاد غير صالح"); } let up = {bio:$('editBio').value.trim(), location:locVal, job:$('editJob').value.trim(), education:$('editEducation').value.trim(), hobbies:$('editHobbies').value.trim(), birthdate:dobVal, gender:$('editGender').value, accountPrivacy:$('editAccountPrivacy').value}; if(locVal) up.locationPrecise = true; if(p && (!window.isDefaultAvatarUrl || !window.isDefaultAvatarUrl(p))) up.profilePic = p; else up.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(up.gender) : dA; await update(ref(db, `users/${window.currentUser}`), up); const finalAv = up.profilePic; ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => { const el = $(id); if(el) el.src = finalAv; }); window.location.hash = '#/@' + window.currentUser; };
 function renderProfilePosts(u) { 
     let pp = window.allUsersData[u]?.profilePic || dA; 
     $('profilePostsFeed').innerHTML = '<div style="text-align:center;padding:20px;color:var(--primary);"><i class="fas fa-spinner fa-spin fa-2x"></i><br>جاري جلب المنشورات...</div>';
@@ -3857,7 +3909,7 @@ function coalesce(minGapMs, handler) {
         if (wait === 0) run(); else timer = setTimeout(run, wait);
     };
 }
-function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ window.allUsersData = s.val(); if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
+function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ const raw = s.val(); for (const uname in raw) { const u = raw[uname]; if (u && (!u.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(u.profilePic)))) { u.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(u) : 'avatar-male.jpg'; } } window.allUsersData = raw; if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ const me = raw[window.currentUser]; if (me && me.profilePic) { ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => { const el = $(id); if(el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic; }); } renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
 function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } })); }
 function listenToUnreadChats(){ let isInitialUnreadLoad = true; onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } let unreadSenders = []; for(let x in window.unreadChatsData){ let c = Number(window.unreadChatsData[x]) || 0, p = Number(window.previousUnreadChats[x]) || 0; t+=c; if(c>0 && x!==window.currentChatTarget && x!==window.mpCurrentTarget){ if(isInitialUnreadLoad) unreadSenders.push(x); else if(c>p) window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(x)} رسالة`, window.allUsersData[x]?.profilePic); } } if(isInitialUnreadLoad && unreadSenders.length > 0){ let first = unreadSenders[0], name = window.getDisplayName(first); let body = unreadSenders.length === 1 ? `لديك رسالة واردة من ${name}` : `لديك رسائل واردة من ${name} و${unreadSenders.length - 1} آخرين`; window.showToast("رسالة واردة", body, window.allUsersData[first]?.profilePic); } isInitialUnreadLoad = false; window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToRecentChats(){ onValue(ref(db,`recentChats/${window.currentUser}`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
@@ -4427,7 +4479,7 @@ window.getMediaUrl = async (url, fileId) => {
 window.checkBrokenProfilePic = async () => {
     if (!window.currentUser) return;
     const d = window.allUsersData?.[window.currentUser]; if (!d) return;
-    const dA = 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+    const dA = 'avatar-male.jpg';
     const WORKER = window.MEDIA_WORKER_URL || '';
 
     const check = async (url, type) => {
@@ -4476,7 +4528,7 @@ document.addEventListener('error', e => {
         // التعرف على الصور الشخصية (دائرية أو بأسماء كلاسات خاصة بالصور الشخصية)
         let roundish = false;
         try { roundish = /50%|999px/.test(getComputedStyle(img).borderRadius || '') || /border-radius:\s*50%/.test(img.getAttribute('style') || ''); } catch (_) {}
-        const isAvatar = img.src?.includes('149071')
+        const isAvatar = (window.isDefaultAvatarUrl ? window.isDefaultAvatarUrl(img.src) : img.src?.includes('avatar-'))
             || /avatar|profile-pic|rs-user-pic|rs-channel-pic|r-author-pic|ad-owner-pic/i.test(img.className || '')
             || img.id === 'hc-avatar' || !!img.closest('#hc-mutual-pics, .suggested-card, .user-row, .mention-item, .mp-conv-row, .friend-card-enhanced, .comment, .post-header')
             || roundish;

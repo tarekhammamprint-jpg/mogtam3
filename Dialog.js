@@ -322,7 +322,7 @@
     card.innerHTML = `
       <div class="hc-cover">
         ${coverStyle}
-        <img class="hc-avatar" src="${userData.pic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" alt="" />
+        <img class="hc-avatar" src="${userData.pic || 'avatar-male.jpg'}" alt="" />
       </div>
       <div class="hc-body">
         <div class="hc-name">${userData.displayName || userData.username || '—'}</div>

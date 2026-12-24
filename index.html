@@ -22,8 +22,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="style.css?v=20261223-pro6" />
-    <link rel="stylesheet" href="classic-theme.css?v=20261223-pro6" />
-    <script src="classic-theme.js?v=20261223-pro4"></script>
+    <link rel="stylesheet" href="classic-theme.css?v=20261223-pro7" />
+    <script src="classic-theme.js?v=20261223-pro7"></script>
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
         .interests-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-height:300px;overflow-y:auto;padding:10px}
@@ -330,6 +330,11 @@ body { padding-top: var(--nav-h, 60px) !important; }
                 <input placeholder="مثال: إسلام أبو همام" class="login-input" id="regDisplayName" type="text" oninput="window.generateHandles(this.value)" />
                 <div style="color:rgba(255,255,255,0.55);font-size:12px;font-weight:600;margin-bottom:6px;text-align:right;">تاريخ الميلاد</div>
                 <input type="date" class="login-input" id="regDob" />
+                <div style="color:rgba(255,255,255,0.55);font-size:12px;font-weight:600;margin-bottom:6px;text-align:right;">الجنس</div>
+                <select class="login-input" id="regGender">
+                    <option value="male">ذكر</option>
+                    <option value="female">أنثى</option>
+                </select>
                 <div style="color:rgba(255,255,255,0.55);font-size:12px;font-weight:600;margin-bottom:6px;text-align:right;">كلمة المرور</div>
                 <input placeholder="كلمة المرور" class="login-input" id="regPassword" type="password" />
                 <div id="handleSuggestions" style="display:flex;flex-direction:column;margin-bottom:14px;gap:6px;"></div>
@@ -474,7 +479,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         </div>
         <!-- معلومات الرأس -->
         <div class="profile-header-info">
-            <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="profile-pic-large" id="profPic" />
+            <img src="avatar-male.jpg" class="profile-pic-large" id="profPic" />
             <h2 class="profile-name" id="profName">الاسم</h2>
             <div class="profile-handle" id="profHandle">@user</div>
             <p class="profile-bio" id="profBio">لا توجد نبذة.</p>
@@ -559,7 +564,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         </div>
         <div style="padding:18px 20px;">
             <div style="display:flex;gap:12px;margin-bottom:14px;align-items:flex-start;">
-                <img id="myShareAvatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid var(--border);">
+                <img id="myShareAvatar" src="avatar-male.jpg" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid var(--border);">
                 <textarea oninput="window.handleMentionInput(this)" id="shareCaption" placeholder="قل شيئاً عن هذا..." rows="3" style="flex:1;border:1.5px solid var(--border);outline:none;background:var(--border-soft);padding:11px 14px;border-radius:var(--r-md);font-family:'Cairo',sans-serif;font-size:14px;resize:none;transition:.2s;color:var(--text-main);" onfocus="this.style.borderColor='var(--accent)';this.style.background='var(--card-bg)'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--border-soft)'"></textarea>
             </div>
             <div id="sharePreview" style="border:1px solid var(--border);border-radius:var(--r-md);padding:14px;background:var(--border-soft);margin-bottom:16px;max-height:220px;overflow-y:auto;"></div>
@@ -590,7 +595,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
             <input type="hidden" id="modalPostId" />
             <input type="hidden" id="modalPostAuthor" />
             <input type="hidden" id="modalReplyToId" />
-            <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" id="modalMyPic" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid #e2e8f0;" onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'" />
+            <img src="avatar-male.jpg" id="modalMyPic" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid #e2e8f0;" onerror="this.src='avatar-male.jpg'" />
             <input oninput="window.handleMentionInput(this)" onkeypress="if(event.key==='Enter') window.submitModalComment()" placeholder="اكتب تعليقاً..." class="comment-input" id="modalCommentInput" type="text" style="margin-top:0;flex:1;direction:rtl;text-align:right;" />
             <label class="cmt-attach" title="إرفاق صورة"><i class="far fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="window.cmtPick(this)"></label>
             <button onclick="window.submitModalComment()" style="background:linear-gradient(135deg,#6366f1,#2a5298);color:#fff;border:none;width:38px;height:38px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -655,7 +660,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
     <div class="right-col" id="rightSidebar">
         <a id="rsProfileLink" href="#" style="text-decoration:none;display:block;">
             <div class="rs-user-card">
-                <img id="rsUserPic" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="rs-user-pic">
+                <img id="rsUserPic" src="avatar-male.jpg" class="rs-user-pic">
                 <div>
                     <div id="rsUserName" class="rs-user-name">مرحباً</div>
                     <div id="rsUserHandle" class="rs-user-handle">@</div>
@@ -692,10 +697,11 @@ body { padding-top: var(--nav-h, 60px) !important; }
     <!-- البحث -->
     <div class="search-container">
         <em class="fas fa-search search-icon"></em>
-        <input onkeyup="window.handleGlobalSearch(this.value)"
-               onblur="if(this.value===''){this.placeholder='بحث';}"
-               onfocus="this.placeholder='ابحث عن شخص أو منشور...'"
-               placeholder="بحث" id="globalSearch" class="search-bar" type="text" />
+        <input oninput="window.handleGlobalSearch && window.handleGlobalSearch(this.value)"
+               onkeyup="window.handleGlobalSearch && window.handleGlobalSearch(this.value)"
+               onblur="if(this.value===''){this.placeholder='ابحث عن شخص أو منشور...';}"
+               onfocus="this.placeholder='ابحث عن شخص أو منشور...';if(this.value.trim()&&window.handleGlobalSearch)window.handleGlobalSearch(this.value);"
+               placeholder="ابحث عن شخص أو منشور..." id="globalSearch" class="search-bar" type="search" autocomplete="off" />
         <div class="search-results-dropdown" id="searchResults"></div>
     </div>
 
@@ -735,7 +741,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         <!-- منيو المستخدم -->
         <div onclick="window.toggleDropdown('userMenuDropdown')" class="nav-user-container hide-on-mobile">
             <div class="nav-user">
-                <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="myNavAvatar" />
+                <img src="avatar-male.jpg" class="avatar-small" id="myNavAvatar" />
                 <span class="text-name" id="currentUserDisplay">ضيف</span>
                 <em class="fas fa-chevron-down" style="font-size:11px;color:var(--text-muted);"></em>
             </div>
@@ -810,7 +816,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         <span class="badge" id="chatBadgeMobile" style="display:none;">0</span>
     </div>
     <div class="b-nav-item" onclick="window.toggleDropdown('mobileUserMenuDropdown')">
-        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="mobileNavAvatar" style="width:24px;height:24px;" />
+        <img src="avatar-male.jpg" class="avatar-small" id="mobileNavAvatar" style="width:24px;height:24px;" />
         <span class="b-nav-lbl">حسابي</span>
         <div class="dropdown-menu bottom-up-menu" id="mobileUserMenuDropdown">
             <div onclick="window.openProfile(window.currentUser)" class="dropdown-item">
@@ -928,7 +934,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         <!-- صندوق الكتابة -->
         <div class="composer-box" id="composerBox" style="display:none;">
             <div style="display:flex;gap:10px;margin-bottom:12px;direction:rtl;align-items:flex-start;">
-                <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="composerAvatar" style="margin-top:3px;flex-shrink:0;" />
+                <img src="avatar-male.jpg" class="avatar-small" id="composerAvatar" style="margin-top:3px;flex-shrink:0;" />
                 <textarea oninput="window.handleMentionInput(this)" placeholder="ما الذي يدور في ذهنك؟ @" rows="2" class="composer-input" id="postContent" style="flex:1;min-height:56px;"></textarea>
             </div>
             <!-- معاينة الملفات -->
@@ -1000,7 +1006,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
 <div id="chatBox" class="chat-box">
     <div class="chat-header">
         <div onclick="window.openProfile(window.currentChatTarget)" style="display:flex;align-items:center;gap:9px;flex:1;cursor:pointer;">
-            <img id="chatHeaderAvatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.3);" />
+            <img id="chatHeaderAvatar" src="avatar-male.jpg" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.3);" />
             <div style="display:flex;flex-direction:column;line-height:1.2;">
                 <span id="chatTargetName" style="font-weight:800;font-size:15px;">الاسم</span>
                 <span id="chatTypingStatus" style="font-size:11px;color:rgba(255,255,255,0.75);font-weight:600;display:none;align-items:center;gap:4px;margin-top:2px;">يكتب الآن...</span>
@@ -1065,7 +1071,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
                         <em class="fas fa-arrow-right"></em>
                     </button>
                     <div class="mp-thread-user" onclick="window.openProfile(window.mpCurrentTarget)">
-                        <img id="mpThreadAvatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" />
+                        <img id="mpThreadAvatar" src="avatar-male.jpg" class="avatar-small" />
                         <div>
                             <span id="mpThreadName" style="font-weight:800;font-size:15px;display:block;">الاسم</span>
                             <span id="mpThreadStatus" class="mp-typing-status" style="display:none;">يكتب الآن...</span>
@@ -1157,7 +1163,7 @@ body { padding-top: var(--nav-h, 60px) !important; }
         <!-- صندوق نشر المجتمع — مطابق لصندوق اليوميات (يُدار من community-pro.js) -->
         <div class="composer-box" id="cpComposer" style="margin-bottom:18px;">
             <div style="display:flex;gap:10px;margin-bottom:12px;direction:rtl;align-items:flex-start;">
-                <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="cpComposerAvatar" style="margin-top:3px;flex-shrink:0;" />
+                <img src="avatar-male.jpg" class="avatar-small" id="cpComposerAvatar" style="margin-top:3px;flex-shrink:0;" />
                 <textarea id="communityPostContent" data-ce-ready="1" oninput="window.handleMentionInput&&window.handleMentionInput(this)" placeholder="شارك نقاشاً مع أعضاء المجتمع... @" rows="2" class="composer-input" style="flex:1;min-height:56px;"></textarea>
             </div>
             <input type="hidden" id="communityPostType" value="discussion" />
@@ -1196,19 +1202,19 @@ body { padding-top: var(--nav-h, 60px) !important; }
         return window.PLATFORM_ADMIN_HANDLES.includes(String(handle || '').trim().toLowerCase());
     };
 </script>
-<script src="hovercard.js?v=20261223-sec7"></script>
+<script src="hovercard.js?v=20261223-pro7"></script>
 <script>
 /* وحدة البث المباشر (50KB) لا تُحمَّل عند فتح المنصة؛ تُحمَّل عند أول بث أو انضمام */
 (function () {
   ['lvStart', 'lvJoin'].forEach(function (n) {
     window[n] = function () {
       var a = arguments;
-      return import('./live-broadcast.js?v=20261222-lv6').then(function () { return window[n].apply(null, a); });
+      return import('./live-broadcast.js?v=20261223-pro7').then(function () { return window[n].apply(null, a); });
     };
   });
 })();
 </script>
-<script type="module" src="video-call.js?v=20261223-pro1"></script>
+<script type="module" src="video-call.js?v=20261223-pro7"></script>
 <script>
 /* شريط تمرير واحد: عند فتح أي صفحة/نافذة (.modal.show) يُقفل تمرير الصفحة الخلفية فلا يظهر شريطان */
 (function () {
@@ -1221,12 +1227,12 @@ body { padding-top: var(--nav-h, 60px) !important; }
 })();
 </script>
 <script src="composer-rich.js?v=20261223-rc3"></script>
-<script type="module" src="app.js?v=20261223-pro5"></script>
+<script type="module" src="app.js?v=20261223-pro7"></script>
 <script type="module" src="paid-communities.js?v=20261223-sec1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
-<script type="module" src="community-pro.js?v=20261223-pro5"></script>
+<script type="module" src="community-pro.js?v=20261223-pro7"></script>
 <script type="module" src="wallet.js?v=20261223-sec1"></script>
-<script type="module" src="community-hub.js?v=20261221-sb1"></script>
+<script type="module" src="community-hub.js?v=20261223-pro7"></script>
 
 <!-- ══════════════════════════════════════════════
      القائمة الكاملة (Full Menu Overlay)
