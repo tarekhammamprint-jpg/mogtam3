@@ -26,9 +26,9 @@
  */
 
 const UA = 'Mozilla/5.0 (compatible; MogtamNews/1.0; +https://tarekhammamprint-jpg.github.io/mogtam3/)';
-const CFG = { maxPerRun: 2, firstRunLimit: 2, maxAgeHours: 72, postKeepDays: 7, seenKeepDays: 10, timeoutMs: 9000, summaryChars: 300, budget: 44 };
+const CFG = { maxPerRun: 2, firstRunLimit: 2, maxAgeHours: 168, postKeepDays: 7, seenKeepDays: 14, timeoutMs: 9000, summaryChars: 300, budget: 44 };
 
-/* خلاصات افتراضية موثوقة لكل قناة عربية (تُستخدم إن لم تُضبط خلاصات مخصصة في newsChannels) */
+/* خلاصات عربية موثوقة ومختبرة لكل قناة (بدون 403/429) */
 const GENERAL_FEEDS = [
   'https://feeds.bbci.co.uk/arabic/rss.xml',
   'https://www.france24.com/ar/rss',
@@ -36,13 +36,13 @@ const GENERAL_FEEDS = [
 ];
 const CHANNEL_DEFAULTS = {
   news_arabic:   { topic: 'general',  feeds: GENERAL_FEEDS },
-  news_sports:   { topic: 'sports',   feeds: ['https://www.france24.com/ar/رياضة/rss', 'https://www.skynewsarabia.com/rss/sport.xml', 'https://feeds.bbci.co.uk/arabic/rss.xml'] },
-  news_tech:     { topic: 'tech',     feeds: ['https://www.tech-wd.com/wd/feed/', 'https://www.skynewsarabia.com/rss/technology.xml', 'https://news.google.com/rss/search?q=%D8%AA%D9%83%D9%86%D9%88%D9%84%D9%88%D8%AC%D9%8A%D8%A7+%D8%B0%D9%83%D8%A7%D8%A1+%D8%A7%D8%B5%D8%B7%D9%86%D8%A7%D8%B9%D9%8A&hl=ar&gl=EG&ceid=EG:ar'] },
-  news_economy:  { topic: 'economy',  feeds: ['https://www.france24.com/ar/اقتصاد/rss', 'https://www.skynewsarabia.com/rss/business.xml', 'https://www.cnbcarabia.com/rss'] },
-  news_health:   { topic: 'health',   feeds: ['https://news.google.com/rss/search?q=%D8%B5%D8%AD%D8%A9+%D9%88%D8%B7%D8%A8+%D9%86%D8%B5%D8%A7%D8%A6%D8%AD+%D8%B7%D8%A8%D9%8A%D8%A9&hl=ar&gl=EG&ceid=EG:ar', 'https://www.skynewsarabia.com/rss/varieties.xml'] },
-  news_cooking:  { topic: 'cooking',  feeds: ['https://news.google.com/rss/search?q=%D9%88%D8%B5%D9%81%D8%A7%D8%AA+%D8%B7%D8%A8%D8%AE+%D8%A3%D9%83%D9%84%D8%A7%D8%AA&hl=ar&gl=EG&ceid=EG:ar'] },
-  news_travel:   { topic: 'travel',   feeds: ['https://www.skynewsarabia.com/rss/varieties.xml', 'https://www.france24.com/ar/ثقافة/rss'] },
-  news_religion: { topic: 'religion', feeds: ['https://news.google.com/rss/search?q=%D8%A5%D8%B3%D9%84%D8%A7%D9%85%D9%8A%D8%A7%D8%AA+%D8%A7%D9%84%D8%A3%D8%B2%D9%87%D8%B1+%D9%81%D8%AA%D8%A7%D9%88%D9%89&hl=ar&gl=EG&ceid=EG:ar'] }
+  news_sports:   { topic: 'sports',   feeds: ['https://www.skynewsarabia.com/rss/sport.xml', 'https://www.france24.com/ar/رياضة/rss'] },
+  news_tech:     { topic: 'tech',     feeds: ['https://www.tech-wd.com/wd/feed/', 'https://www.skynewsarabia.com/rss/technology.xml'] },
+  news_economy:  { topic: 'economy',  feeds: ['https://www.skynewsarabia.com/rss/business.xml', 'https://www.france24.com/ar/اقتصاد/rss'] },
+  news_health:   { topic: 'health',   feeds: ['https://arabic.cnn.com/api/v1/rss/health/rss.xml', 'https://www.skynewsarabia.com/rss/varieties.xml'] },
+  news_cooking:  { topic: 'cooking',  feeds: ['https://www.elwasfa.com/feed/', 'https://www.hiamag.com/rss.xml'] },
+  news_travel:   { topic: 'travel',   feeds: ['https://arabic.cnn.com/api/v1/rss/travel/rss.xml', 'https://www.france24.com/ar/ثقافة/rss'] },
+  news_religion: { topic: 'religion', feeds: ['https://islamonline.net/feed/'] }
 };
 const TOPIC_WORDS = {
   sports: ['رياض', 'كرة', 'كورة', 'مباري', 'sport'],
@@ -192,18 +192,20 @@ export async function runNewsCycle(env, opts = {}) {
       }
       found.sort((a, b) => (b.date || 0) - (a.date || 0));
       const seenNow = {}, updates = {}, cutoffAge = Date.now() - CFG.maxAgeHours * 3600000, limit = firstRun ? CFG.firstRunLimit : CFG.maxPerRun;
+      const normTitle = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       for (const it of found) {
         const h = await sha(it.link);
-        if (seen[h] || seenNow[h]) continue;
-        seenNow[h] = true;
-        if (res.posted >= limit || (it.date && it.date < cutoffAge)) { if (firstRun) updates[`newsSeen/${ch.id}/${h}`] = Date.now(); continue; }
+        const th = 't_' + await sha(normTitle(it.title));
+        if (seen[h] || seen[th] || seenNow[h] || seenNow[th]) continue;
+        seenNow[h] = true; seenNow[th] = true;
+        if (res.posted >= limit || (it.date && it.date < cutoffAge)) { if (firstRun) { updates[`newsSeen/${ch.id}/${h}`] = Date.now(); updates[`newsSeen/${ch.id}/${th}`] = Date.now(); } continue; }
         let image = it.image;
         if (!image && env.FETCH_OG === '1' && ctx.used < ctx.budget - 3) image = await ogImage(ctx, it.link);
         const text = [it.title, it.summary && it.summary !== it.title ? clip(it.summary, CFG.summaryChars) : ''].filter(Boolean).join('\n\n');
         const post = { author: ch.id, channelId: ch.id, isNewsBot: true, text, title: it.title, timestamp: Date.now() + res.posted };
         if (image) post.ogImage = image;
         if (it.source) post.sourceName = it.source;
-        updates[`newsPosts/${newKey()}`] = post; updates[`newsSeen/${ch.id}/${h}`] = Date.now(); res.posted++;
+        updates[`newsPosts/${newKey()}`] = post; updates[`newsSeen/${ch.id}/${h}`] = Date.now(); updates[`newsSeen/${ch.id}/${th}`] = Date.now(); res.posted++;
       }
       for (const [h, ts] of Object.entries(seen)) if (ts < Date.now() - CFG.seenKeepDays * 86400000) updates[`newsSeen/${ch.id}/${h}`] = null;
       if (!opts.dry && Object.keys(updates).length) await fb(ctx, 'PATCH', '', updates);
