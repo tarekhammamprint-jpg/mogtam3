@@ -1475,7 +1475,7 @@ window.renderSuggestedUsersModal = () => {
             const st = x.mutualCount > 0 ? `${x.mutualCount} أصدقاء مشتركون` : (x.isSameLocation ? 'من منطقتك' : `@${x.name}`);
             const isPriv = x.data?.accountPrivacy === 'private';
             h += `<div class="fh-row">
-                <a href="#/@${x.name}" class="fh-user" onclick="window.closeModal('requestsModal')">
+                <a href="#/@${x.name}" class="fh-user" onclick="window.openProfileFromFollowHub('${x.name}',event)">
                     <img src="${p}" onerror="this.src='avatar-male.jpg'">
                     <div class="fh-meta"><strong>${d}</strong><span>${st}${isPriv ? ' · حساب خاص' : ''}</span></div>
                 </a>
@@ -3667,6 +3667,21 @@ function renderRequests() {
 
     const avFor = (u) => (window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData?.[u]?.profilePic || dA));
 
+    if (!window.openProfileFromFollowHub) {
+        window.openProfileFromFollowHub = (u, ev) => {
+            if (ev) ev.preventDefault();
+            const m = $('requestsModal');
+            if (m) m.classList.remove('show');
+            document.body.style.overflow = 'auto';
+            const targetHash = '#/@' + u;
+            if (window.location.hash === targetHash && typeof window.openProfile === 'function') {
+                window.openProfile(u);
+            } else {
+                window.location.hash = targetHash;
+            }
+        };
+    }
+
     // 1) تبويب الواردة: طلبات الحساب الخاص + المتابعون الذين يمكنك رد المتابعة لهم
     let reqHtml = '';
     if (reqArr.length > 0) {
@@ -3674,7 +3689,7 @@ function renderRequests() {
         reqArr.forEach(req => {
             const s = req.id;
             reqHtml += `<div class="fh-row">
-                <a href="#/@${s}" class="fh-user" onclick="window.closeModal('requestsModal')">
+                <a href="#/@${s}" class="fh-user" onclick="window.openProfileFromFollowHub('${s}',event)">
                     <img src="${avFor(s)}" onerror="this.src='avatar-male.jpg'">
                     <div class="fh-meta"><strong>${window.getDisplayName(s)}</strong><span>@${s} · طلب متابعة</span></div>
                 </a>
@@ -3695,7 +3710,7 @@ function renderRequests() {
         fbHtml += `<div class="fh-sec-title"><i class="fas fa-user-check" style="color:var(--accent);"></i> يتابعونك — يمكنك ردّ المتابعة (${followersArr.length})</div>`;
         followersArr.forEach(u => {
             fbHtml += `<div class="fh-row">
-                <a href="#/@${u}" class="fh-user" onclick="window.closeModal('requestsModal')">
+                <a href="#/@${u}" class="fh-user" onclick="window.openProfileFromFollowHub('${u}',event)">
                     <img src="${avFor(u)}" onerror="this.src='avatar-male.jpg'">
                     <div class="fh-meta"><strong>${window.getDisplayName(u)}</strong><span>@${u} · يتابعك</span></div>
                 </a>
@@ -3723,7 +3738,7 @@ function renderRequests() {
         outArr.forEach(item => {
             const t = item.id;
             outHtml += `<div class="fh-row">
-                <a href="#/@${t}" class="fh-user" onclick="window.closeModal('requestsModal')">
+                <a href="#/@${t}" class="fh-user" onclick="window.openProfileFromFollowHub('${t}',event)">
                     <img src="${avFor(t)}" onerror="this.src='avatar-male.jpg'">
                     <div class="fh-meta"><strong>${window.getDisplayName(t)}</strong><span>@${t} · بانتظار الموافقة</span></div>
                 </a>
@@ -3746,12 +3761,12 @@ function renderRequests() {
         folPeople.forEach(u => {
             const isMutual = !!(window.currentFollowers && window.currentFollowers[u]);
             folHtml += `<div class="fh-row">
-                <a href="#/@${u}" class="fh-user" onclick="window.closeModal('requestsModal')">
+                <a href="#/@${u}" class="fh-user" onclick="window.openProfileFromFollowHub('${u}',event)">
                     <img src="${avFor(u)}" onerror="this.src='avatar-male.jpg'">
                     <div class="fh-meta"><strong>${window.getDisplayName(u)}</strong><span>@${u}${isMutual ? ' · متابعة متبادلة' : ''}</span></div>
                 </a>
                 <div class="fh-acts">
-                    <button class="fh-btn" onclick="window.closeModal('requestsModal');setTimeout(()=>window.openChat('${u}'),200)" title="مراسلة"><i class="fas fa-comment-dots"></i></button>
+                    <button class="fh-btn" onclick="document.getElementById('requestsModal')?.classList.remove('show');document.body.style.overflow='auto';setTimeout(()=>window.openChat('${u}'),120)" title="مراسلة"><i class="fas fa-comment-dots"></i></button>
                     <button class="fh-btn danger" onclick="window.unfollowUser('${u}')">إلغاء</button>
                 </div>
             </div>`;
