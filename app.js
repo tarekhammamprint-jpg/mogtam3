@@ -1134,6 +1134,14 @@ window.openFullMenu = () => {
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </a>
+            <div class="fmenu-card" onclick="window.toggleClassicTheme && window.toggleClassicTheme()">
+                <div class="fmenu-icon" style="background:var(--gold-soft,rgba(182,141,64,.14))"><i class="fas fa-moon" style="color:var(--gold,#B68D40)"></i></div>
+                <div class="fmenu-txt">
+                    <div class="fmenu-title" id="fmenuThemeTitle">مظهر العرض: الكحلي والرمال ⚓</div>
+                    <div class="fmenu-desc" id="fmenuThemeDesc">اضغط للتبديل إلى الليل الهادئ</div>
+                </div>
+                <i class="fas fa-chevron-left fmenu-chevron"></i>
+            </div>
             <div class="fmenu-card" onclick="window.closeFullMenu();window.dlgAlert('ميزة الربح من المنشورات قريباً! 🚀','info','قريباً')">
                 <div class="fmenu-icon" style="background:#f5f3ff"><i class="fas fa-money-bill-wave" style="color:#7c3aed"></i></div>
                 <div class="fmenu-txt">
