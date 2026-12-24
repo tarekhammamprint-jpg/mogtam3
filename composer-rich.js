@@ -10,12 +10,14 @@
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
 
-  /* ───────────── 1. استخراج الروابط وتمييز يوتيوب / Vimeo / فيديو ───────────── */
-  const URL_RE = /(https?:\/\/[^\s<>"'`)\]]+)/i;
+  /* ───────────── 1. استخراج الروابط وتمييز يوتيوب / Vimeo / فيديو / مواقع ويب ───────────── */
+  const URL_RE = /(?:^|[\s\n])((?:https?:\/\/|www\.)[^\s<>"'`)\]]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|eg|io|app|me|tv|co|edu|gov|site|online|store|ai|dev|info|news|sa|ae|ly|ma|dz|tn|jo|kw|qa|bh|om)(?:\/[^\s<>"'`)\]]*)?)/i;
 
   function extractFirstUrl(text) {
     const m = String(text || '').match(URL_RE);
-    return m ? m[1].replace(/[.,،؛!?]+$/, '') : '';
+    if (!m || !m[1]) return '';
+    const raw = m[1].replace(/[.,،؛!?]+$/, '');
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   }
 
   function parseYouTube(url) {
@@ -230,13 +232,20 @@
     }
 
     if (lp.type === 'link' && safeUrl(lp.url)) {
+      const url = safeUrl(lp.url);
+      const dom = lp.domain || domainOf(url);
       const img = safeUrl(lp.image);
+      const fav = dom ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=64` : '';
       return `<div class="rc-card-wrap" onclick="event.stopPropagation()">${dismissBtn}
-        <a class="rc-link-card" href="${esc(safeUrl(lp.url))}" target="_blank" rel="noopener noreferrer">
+        <a class="rc-link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
           ${img ? `<img class="rc-link-img" src="${esc(img)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
           <div class="rc-link-body">
-            <div class="rc-link-domain"><i class="fas fa-link"></i> ${esc(lp.siteName || lp.domain || domainOf(lp.url))}</div>
-            <div class="rc-link-title">${esc(lp.title || lp.domain || lp.url)}</div>
+            <div class="rc-link-domain">
+              ${fav ? `<img src="${fav}" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'">` : '<i class="fas fa-globe"></i>'}
+              <span>${esc(lp.siteName || dom)}</span>
+              <i class="fas fa-external-link-alt" style="margin-right:auto;font-size:11px;opacity:.7;"></i>
+            </div>
+            <div class="rc-link-title">${esc(lp.title || dom || url)}</div>
             ${lp.description && lp.description !== lp.title ? `<div class="rc-link-desc">${esc(lp.description)}</div>` : ''}
           </div>
         </a>
@@ -249,7 +258,7 @@
   window.renderLinkPreviewHTML = function (post) {
     if (!post || post.isNewsBot) return '';
     if (post.linkPreview) return renderPreviewCardHTML(post.linkPreview, '');
-    // دعم تلقائي لأي منشور يحتوي رابط يوتيوب أو Vimeo في نصه حتى لو نُشر مسبقاً
+    // دعم تلقائي لأي منشور يحتوي رابط يوتيوب أو Vimeo أو موقع ويب في نصه
     const url = extractFirstUrl(post.text || '');
     if (!url) return '';
     const yt = parseYouTube(url);
@@ -257,7 +266,8 @@
     const vm = parseVimeo(url);
     if (vm) return renderPreviewCardHTML({ type: 'vimeo', videoId: vm, url }, '');
     if (isDirectVideo(url)) return renderPreviewCardHTML({ type: 'video', url }, '');
-    return '';
+    const dom = domainOf(url);
+    return renderPreviewCardHTML({ type: 'link', url, domain: dom, title: dom, description: url, image: '' }, '');
   };
 
   /* ───────────── 4. إدارة حالة كل صندوق نشر (feed / community) ───────────── */
