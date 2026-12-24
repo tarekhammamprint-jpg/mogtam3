@@ -63,7 +63,7 @@ window.diagnoseChannels = async () => {
         window.dlgAlert(rows.join('<br>') + '<hr style="margin:10px 0;border:0;border-top:1px solid #e2e8f0"><b>' + verdict + '</b>', 'info', 'تشخيص القنوات');
     } catch (e) { console.error(e); window.dlgAlert('تعذر التشخيص: ' + e.message, 'danger', 'خطأ'); }
 };
-window.NEWS_API_URL = 'https://mogtam3.vercel.app/api/news-run';
+window.NEWS_API_URL = 'https://mogtam3-news.tarek-hammam-print.workers.dev/news/run';
 let _newsKeepaliveStarted = false;
 let _newsPublishInFlight = false;
 
