@@ -816,10 +816,47 @@ window.cmtPrepare = (file) => new Promise((res) => {
 window.cmtUpload = async (file) => window.uploadToCloudinary(await window.cmtPrepare(file), 'image');
 window.cmtAttachHTML = () => `<label class="cmt-attach" title="إرفاق صورة"><i class="far fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="window.cmtPick(this)"></label>`;
 
-// الضغط على شعار «مجتمعنا» (حاسوب) أو زر المنزل (هاتف): تحديث الصفحة كاملة من الصفحة الرئيسية
-window.refreshHome = () => {
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }   // نزيل #/... ليعود لليوميات
-    location.reload();
+// الضغط على شعار «مجتمعنا» (حاسوب) أو زر المنزل (هاتف): تحديث الخلاصة فورياً بدون إعادة تحميل الصفحة
+window.refreshHome = async () => {
+    try {
+        if (window.RichComposer?.stopAllMedia) window.RichComposer.stopAllMedia();
+        document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+        if (typeof window.closeWalletPage === 'function') window.closeWalletPage();
+        if (typeof window.closeFullMenu === 'function') window.closeFullMenu();
+        document.body.style.overflow = '';
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+        if (typeof window.goHome === 'function') window.goHome();
+        const pf = document.getElementById('postsFeed');
+        if (pf) pf.dataset.renderedIds = '';
+        if (window.currentUser) {
+            const [pSnap, nSnap] = await Promise.all([
+                get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(80))),
+                get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(80)))
+            ]);
+            if (pSnap.exists()) {
+                const l = [];
+                pSnap.forEach(c => { const p = c.val(); p.id = c.key; window.postCache[p.id] = p; if (!p.isNewsBot) l.push(p); });
+                l.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                window.allPosts = l;
+                window.renderedPostIds = new Set(l.map(p => p.id));
+            }
+            if (nSnap.exists()) {
+                const nl = [];
+                nSnap.forEach(c => { const p = c.val(); p.id = c.key; p.channelId = p.channelId || p.author; window.postCache[p.id] = p; nl.push(p); });
+                nl.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                window.allNewsPosts = nl;
+            }
+            const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
+            window.feedLim = 5;
+            if (pf) pf.dataset.renderedIds = '';
+            renderFeed();
+            if (window.renderReelsTopBar) window.renderReelsTopBar();
+            if (window.renderNewsChannels) window.renderNewsChannels();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+        console.error('refreshHome error:', e);
+    }
 };
 window.goHome = () => {
     if(!window.currentUser) { window.location.replace('#/login'); return; }
