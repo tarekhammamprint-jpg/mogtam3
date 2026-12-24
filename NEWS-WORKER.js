@@ -200,8 +200,15 @@ export async function runNewsCycle(env, opts = {}) {
         seenNow[h] = true; seenNow[th] = true;
         if (res.posted >= limit || (!ch.evergreen && it.date && it.date < cutoffAge)) { if (firstRun) { updates[`newsSeen/${ch.id}/${h}`] = Date.now(); updates[`newsSeen/${ch.id}/${th}`] = Date.now(); } continue; }
         let image = it.image;
-        if (!image && env.FETCH_OG === '1' && ctx.used < ctx.budget - 3) image = await ogImage(ctx, it.link);
-        const text = [it.title, it.summary && it.summary !== it.title ? clip(it.summary, CFG.summaryChars) : ''].filter(Boolean).join('\n\n');
+        let fullBody = it.summary || '';
+        // إذا كان الملخص قصيراً (مانشيت فقط)، نجلب نص المقال الكامل + الصورة من صفحة الخبر في طلب واحد
+        if ((fullBody.length < 450 || !image) && env.FETCH_OG === '1' && ctx.used < ctx.budget - 3) {
+          const det = await fetchArticleDetails(ctx, it.link);
+          if (!image && det.image) image = det.image;
+          if (det.body && det.body.length > fullBody.length) fullBody = det.body;
+        }
+        const bodyText = fullBody && fullBody !== it.title ? clip(fullBody, 5000) : '';
+        const text = [it.title, bodyText].filter(Boolean).join('\n\n');
         const post = { author: ch.id, channelId: ch.id, isNewsBot: true, text, title: it.title, timestamp: Date.now() + res.posted };
         if (image) post.ogImage = image;
         if (it.source) post.sourceName = it.source;
@@ -224,13 +231,41 @@ export async function runNewsCycle(env, opts = {}) {
   }
   return report;
 }
-async function ogImage(ctx, url) {
+
+const BOILERPLATE_RE = /(جميع الحقوق محفوظة|ملفات تعريف الارتباط|سياسة الخصوصية|اشترك في النشرة|اقرأ أيضاً|شاهد أيضاً|تابعنا على|المصدر:|©|copyright|cookies)/i;
+
+/** يجلب صورة المقال ونص المقال الكامل من صفحة الخبر (بفقرات نظيفة بدون روابط أو إعلانات). */
+async function fetchArticleDetails(ctx, url) {
   try {
-    const r = await fetchT(ctx, url, { headers: { 'User-Agent': UA, Accept: 'text/html' } }); if (!r.ok) return '';
-    const head = (await r.text()).slice(0, 120000);
-    const m = head.match(/<meta[^>]+property\s*=\s*["']og:image["'][^>]*content\s*=\s*["']([^"']+)["']/i) || head.match(/<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]*property\s*=\s*["']og:image["']/i);
-    return m ? okUrl(decode(m[1])) : '';
-  } catch (e) { return ''; }
+    const r = await fetchT(ctx, url, { headers: { 'User-Agent': UA, Accept: 'text/html' } });
+    if (!r.ok) return { image: '', body: '' };
+    const html = (await r.text()).slice(0, 350000);
+    const m = html.match(/<meta[^>]+property\s*=\s*["']og:image["'][^>]*content\s*=\s*["']([^"']+)["']/i)
+           || html.match(/<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]*property\s*=\s*["']og:image["']/i);
+    const image = m ? okUrl(decode(m[1])) : '';
+
+    // التركيز على <article> أو <main> لتجنب القوائم والتذييل
+    const scopeMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)
+                    || html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+    const scope = (scopeMatch ? scopeMatch[1] : html)
+      .replace(/<(script|style|noscript|aside|nav|header|footer|form|figure|figcaption)[\s\S]*?<\/\1>/gi, ' ');
+
+    const pMatches = [...scope.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)];
+    const paras = [];
+    const seenP = new Set();
+    for (const pm of pMatches) {
+      let txt = htmlToText(pm[1]).replace(/https?:\/\/\S+/gi, '').trim();
+      if (txt.length < 35) continue;
+      if (BOILERPLATE_RE.test(txt)) continue;
+      if (seenP.has(txt)) continue;
+      seenP.add(txt);
+      paras.push(txt);
+      if (paras.join('\n\n').length >= 4800) break;
+    }
+    return { image, body: paras.join('\n\n') };
+  } catch (e) {
+    return { image: '', body: '' };
+  }
 }
 
 /* ───────────── مسارات HTTP للتشخيص ───────────── */
