@@ -1703,7 +1703,12 @@ function renderFeed() {
     // ── دمج منشورات البوتات مع المنشورات العادية ──
     const allBotPosts = (window.allNewsPosts || []).map(p => ({ ...p, _isBot: true }));
     const allRegPosts = (window.allPosts || []).filter(p => window.renderedPostIds.has(p.id));
-    const combinedPosts = [...allRegPosts, ...allBotPosts];
+    const seenFeedIds = new Set();
+    const combinedPosts = [...allRegPosts, ...allBotPosts].filter(p => {
+        if (!p || !p.id || seenFeedIds.has(p.id)) return false;
+        seenFeedIds.add(p.id);
+        return true;
+    });
 
     combinedPosts.forEach(p => {
         let im   = p.author === window.currentUser;
@@ -2173,26 +2178,19 @@ window.publishPost = async () => {
         window.RichComposer?.clearPreview('feed');
         let gmb = $('globalMentionBox'); if(gmb) gmb.style.display = 'none';
         if (isReel) window.dlgAlert('تم نشر الفيديو بنجاح وإضافته للريلز! 🎬', 'success', 'تم النشر');
-        // ✅ إضافة المنشور فوراً للـ memory بدون انتظار Firebase
+        // ✅ إضافة المنشور فوراً للـ memory مرة واحدة فقط بدون تكرار
         const newPostData = { ...d, id: nr.key };
+        window.postCache[nr.key] = newPostData;
+        if (!window.renderedPostIds) window.renderedPostIds = new Set();
+        window.renderedPostIds.add(nr.key);
         if (isBot) {
             if (!window.allNewsPosts) window.allNewsPosts = [];
-            window.allNewsPosts.unshift(newPostData);
+            if (!window.allNewsPosts.some(p => p.id === nr.key)) window.allNewsPosts.unshift(newPostData);
         } else {
             if (!window.allPosts) window.allPosts = [];
-            window.allPosts.unshift(newPostData);
-            if (!window.renderedPostIds) window.renderedPostIds = new Set();
-            window.renderedPostIds.add(nr.key);
-            window.postCache[nr.key] = newPostData;
+            if (!window.allPosts.some(p => p.id === nr.key)) window.allPosts.unshift(newPostData);
         }
-        // ✅ Optimistic UI — أظهر المنشور فوراً زي Facebook
         try {
-            if (!window.renderedPostIds) window.renderedPostIds = new Set();
-            window.renderedPostIds.add(nr.key);
-            if (!window.allPosts) window.allPosts = [];
-            if (!window.allPosts.find(p => p.id === nr.key)) {
-                window.allPosts.unshift(newPostData);
-            }
             window.postCache[nr.key] = newPostData;
             // ✅ flag يمنع الـ Listener من إعادة الرسم لمدة 3 ثواني
             window._justPublished = nr.key;
