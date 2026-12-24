@@ -431,3 +431,84 @@ body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
   color: var(--accent);
   margin-right: auto;
 }
+
+/* ─── أزرار النافبار الاحترافية المخصصة (مختلفة تماماً عن فيسبوك) ─── */
+.pro-nav-btn {
+  width: auto !important;
+  height: 40px !important;
+  padding: 0 13px !important;
+  border-radius: 13px !important;
+  gap: 7px !important;
+  font-family: 'Cairo', sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  background: var(--border-soft) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: none !important;
+  transition: all 0.2s cubic-bezier(.2,.8,.2,1) !important;
+}
+.pro-nav-btn.pro-nav-icon-only {
+  width: 40px !important;
+  padding: 0 !important;
+}
+.pro-nav-btn.pro-nav-wallet {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--border-accent) !important;
+}
+.pro-nav-btn.pro-nav-admin {
+  width: 40px !important;
+  padding: 0 !important;
+  background: var(--brand-grad) !important;
+  color: #FFFFFF !important;
+  border: 0 !important;
+}
+.pro-nav-btn:hover {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--border-accent) !important;
+  transform: translateY(-1px) !important;
+}
+.pro-nav-btn .badge,
+.bottom-nav .b-nav-item .badge {
+  background: var(--gold, #F39C2D) !important;
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 6px rgba(243, 156, 45, 0.35) !important;
+}
+.pro-nav-lbl {
+  line-height: 1;
+  white-space: nowrap;
+}
+@media (max-width: 1120px) {
+  .pro-nav-lbl { display: none !important; }
+  .pro-nav-btn { width: 40px !important; padding: 0 !important; }
+}
+
+/* ─── الشريط السفلي الاحترافي للموبايل (أيقونات SVG + تسميات واضحة) ─── */
+.bottom-nav {
+  height: auto !important;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.bottom-nav .b-nav-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 5px 6px !important;
+  border-radius: 12px !important;
+  position: relative !important;
+  transition: background 0.18s ease, color 0.18s ease !important;
+}
+.bottom-nav .b-nav-item:active {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+.b-nav-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}

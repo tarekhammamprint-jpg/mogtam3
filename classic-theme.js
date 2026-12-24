@@ -88,79 +88,16 @@
     });
   }
 
-  /* ───────────── صندوق النشر الاحترافي المطوّر ───────────── */
+  /* ───────────── صندوق النشر الموحد (بدون خيارات زائدة + تمدد تلقائي ناعم) ───────────── */
   function enhanceComposer() {
-    const box = document.getElementById('composerBox');
     const ta = document.getElementById('postContent');
-    if (!box || !ta || box.dataset.ctDesk === '1') return;
-    box.dataset.ctDesk = '1';
-
-    const bar = document.createElement('div');
-    bar.className = 'ct-desk-bar';
-    bar.innerHTML = `
-      <div class="ct-desk-tabs">
-        <button type="button" class="ct-mode-tab active" data-ct-mode="post">
-          <i class="fas fa-pen-nib"></i> منشور
-        </button>
-        <button type="button" class="ct-mode-tab" data-ct-mode="article">
-          <i class="fas fa-heading"></i> مقال بعنوان
-        </button>
-        <button type="button" class="ct-mode-tab" data-ct-mode="link">
-          <i class="fas fa-link"></i> رابط / يوتيوب
-        </button>
-      </div>
-      <span class="ct-desk-hint"><i class="fas fa-cloud-upload-alt"></i> اسحب صورة أو الصق رابطاً</span>
-    `;
-    box.prepend(bar);
-
-    const titleInput = document.createElement('input');
-    titleInput.id = 'postTitleInput';
-    titleInput.type = 'text';
-    titleInput.maxLength = 140;
-    titleInput.placeholder = 'اكتب عنوان المقال هنا...';
-    ta.parentNode.parentNode.insertBefore(titleInput, ta.parentNode);
-
-    const placeholders = {
-      post: 'شارك فكرة، خبر، صورة، أو أشر لصديق @ ...',
-      article: 'اكتب تفاصيل مقالك بالكامل هنا...',
-      link: 'الصق أي رابط موقع ويب أو فيديو يوتيوب لتظهر المعاينة فوراً...'
-    };
-    ta.placeholder = placeholders.post;
-
-    // تمدد تلقائي ناعم لخانة الكتابة أثناء الكتابة
+    if (!ta || ta.dataset.ctAuto === '1') return;
+    ta.dataset.ctAuto = '1';
+    ta.placeholder = 'شارك فكرة، صورة، فيديو، أو رابط مع مجتمعنا... @';
     ta.addEventListener('input', () => {
       ta.style.height = 'auto';
-      ta.style.height = Math.min(280, Math.max(76, ta.scrollHeight)) + 'px';
+      ta.style.height = Math.min(260, Math.max(68, ta.scrollHeight)) + 'px';
     });
-
-    bar.querySelectorAll('.ct-mode-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        bar.querySelectorAll('.ct-mode-tab').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const mode = btn.dataset.ctMode;
-        titleInput.style.display = mode === 'article' ? 'block' : 'none';
-        if (mode !== 'article') titleInput.value = '';
-        ta.placeholder = placeholders[mode] || placeholders.post;
-        (mode === 'article' ? titleInput : ta).focus();
-      });
-    });
-
-    const origPublish = window.publishPost;
-    if (typeof origPublish === 'function' && !origPublish._ctWrapped) {
-      window.publishPost = async function (...args) {
-        const ti = document.getElementById('postTitleInput');
-        if (ti && ti.style.display === 'block' && ti.value.trim()) {
-          const title = ti.value.trim();
-          const body = ta.value.trim();
-          ta.value = body ? `${title}\n\n${body}` : title;
-          ti.value = '';
-        }
-        const res = await origPublish.apply(this, args);
-        ta.style.height = '76px';
-        return res;
-      };
-      window.publishPost._ctWrapped = true;
-    }
   }
 
   applyTheme(getSavedTheme());

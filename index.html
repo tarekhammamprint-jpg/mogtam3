@@ -22,8 +22,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="style.css?v=20261223-pro3" />
-    <link rel="stylesheet" href="classic-theme.css?v=20261223-pro3" />
-    <script src="classic-theme.js?v=20261223-pro3"></script>
+    <link rel="stylesheet" href="classic-theme.css?v=20261223-pro4" />
+    <script src="classic-theme.js?v=20261223-pro4"></script>
     <style>
         /* ─── تعديلات inline خاصة بمكونات مضمّنة ─── */
         .interests-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-height:300px;overflow-y:auto;padding:10px}
@@ -709,24 +709,27 @@ body { padding-top: var(--nav-h, 60px) !important; }
         <button onclick="window.showRegisterModal()" class="btn-secondary" style="padding:7px 16px;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-color:var(--border-accent);border-radius:var(--r-pill);">إنشاء حساب</button>
     </div>
 
-    <!-- أزرار المستخدم المسجّل -->
-    <div class="nav-actions" id="loggedInNav" style="display:none;align-items:center;gap:8px;">
-        <button onclick="window.openAdminStats()" style="display:none;background:linear-gradient(135deg,var(--violet),var(--accent));color:#fff;" class="nav-btn hide-on-mobile" id="adminBtn" title="لوحة الإدارة">
-            <em class="fas fa-shield-alt"></em>
+    <!-- أزرار المستخدم المسجّل (أزرار وأيقونات احترافية مخصصة) -->
+    <div class="nav-actions" id="loggedInNav" style="display:none;align-items:center;gap:7px;">
+        <button onclick="window.openAdminStats()" style="display:none;" class="nav-btn pro-nav-btn pro-nav-admin hide-on-mobile" id="adminBtn" title="لوحة الإدارة">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 4v6c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6l7-4z"/><path d="M9.5 12l1.8 1.8 3.7-3.8"/></svg>
         </button>
-        <button onclick="window.openCommunitiesModal()" class="nav-btn hide-on-mobile" title="المجتمعات">
-            <em class="fas fa-users-cog"></em>
+        <button onclick="window.openCommunitiesModal()" class="nav-btn pro-nav-btn hide-on-mobile" title="المجتمعات">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
+            <span class="pro-nav-lbl">المجتمعات</span>
         </button>
-        <button onclick="window.openWalletPage()" class="nav-btn hide-on-mobile" title="الرصيد والمحفظة" style="color:#2563eb;">
-            <em class="fas fa-wallet"></em>
-            <span style="font-size:10px;margin-right:3px;font-weight:800;">الرصيد</span>
+        <button onclick="window.openWalletPage()" class="nav-btn pro-nav-btn pro-nav-wallet hide-on-mobile" title="الرصيد والمحفظة">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3.2"/><path d="M16 12h3.5"/><circle cx="16.2" cy="12" r="1" fill="currentColor"/></svg>
+            <span class="pro-nav-lbl">الرصيد</span>
         </button>
-        <button onclick="window.openMessagesPage()" class="nav-btn hide-on-mobile" title="الرسائل">
-            <em class="fas fa-comment-dots"></em>
+        <button onclick="window.openMessagesPage()" class="nav-btn pro-nav-btn hide-on-mobile" title="الرسائل">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A3.5 3.5 0 0 1 7.5 3h9A3.5 3.5 0 0 1 20 6.5v6A3.5 3.5 0 0 1 16.5 16H10l-4.5 4v-4A3.5 3.5 0 0 1 4 12.5v-6z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
+            <span class="pro-nav-lbl">الرسائل</span>
             <span class="badge" id="chatBadge">0</span>
         </button>
-        <button onclick="window.openRequestsModal()" class="nav-btn hide-on-mobile" title="طلبات المتابعة">
-            <em class="fas fa-user-friends"></em>
+        <button onclick="window.openRequestsModal()" class="nav-btn pro-nav-btn hide-on-mobile" title="طلبات المتابعة">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="7.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M18.5 8v5M16 10.5h5"/></svg>
+            <span class="pro-nav-lbl">الطلبات</span>
             <span class="badge" id="reqBadge">0</span>
         </button>
         <!-- منيو المستخدم -->
@@ -743,12 +746,12 @@ body { padding-top: var(--nav-h, 60px) !important; }
                 <div onclick="window.openProfile(window.currentUser)" class="dropdown-item">
                     <em class="fas fa-cog" style="color:var(--text-muted);font-size:16px;"></em> تعديل البيانات
                 </div>
-                <div onclick="window.openWalletPage()" class="dropdown-item" style="color:#2563eb;">
+                <div onclick="window.openWalletPage()" class="dropdown-item" style="color:var(--accent);">
                     <em class="fas fa-wallet" style="font-size:16px;"></em> المحفظة والمدفوعات
                 </div>
-                <div onclick="window.toggleClassicTheme && window.toggleClassicTheme()" class="dropdown-item" style="color:var(--gold,#B68D40);">
+                <div onclick="window.toggleClassicTheme && window.toggleClassicTheme()" class="dropdown-item" style="color:var(--gold,#F39C2D);">
                     <em id="navThemeIcon" class="fas fa-moon" style="font-size:16px;"></em> مظهر العرض
-                    <span id="navThemeLabel" class="ct-theme-pill">الكحلي والرمال ⚓</span>
+                    <span id="navThemeLabel" class="ct-theme-pill">النهاري ☀️</span>
                 </div>
                 <div style="height:1px;background:var(--border);margin:6px 0;"></div>
                 <div style="color:#ef4444;" onclick="window.logoutUser()" class="dropdown-item">
@@ -758,8 +761,8 @@ body { padding-top: var(--nav-h, 60px) !important; }
         </div>
         <!-- الإشعارات -->
         <div onclick="window.toggleDropdown('notifDropdown')" class="notif-container">
-            <button class="nav-btn" style="background:transparent;font-size:20px;" title="الإشعارات">
-                <em class="fas fa-bell"></em>
+            <button class="nav-btn pro-nav-btn pro-nav-icon-only" title="الإشعارات">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8-2.5 8h17s-2.5-1.5-2.5-8"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/></svg>
                 <span class="badge" id="notifBadge">0</span>
             </button>
             <div class="dropdown-menu" id="notifDropdown" style="padding:0;overflow:hidden;"></div>
@@ -781,28 +784,34 @@ body { padding-top: var(--nav-h, 60px) !important; }
 </div>
 
 <!-- ══════════════════════════════════════════════
-     شريط التنقل السفلي (Mobile)
+     شريط التنقل السفلي الاحترافي (Mobile)
 ══════════════════════════════════════════════ -->
 <div class="bottom-nav" id="bottomNav">
     <div class="b-nav-item" onclick="window.refreshHome ? window.refreshHome() : location.reload()">
-        <em class="fas fa-home"></em>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span class="b-nav-lbl">الرئيسية</span>
     </div>
     <div class="b-nav-item" onclick="window.openCommunitiesModal()">
-        <em class="fas fa-users-cog"></em>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>
+        <span class="b-nav-lbl">المجتمعات</span>
     </div>
-    <div class="b-nav-item" onclick="window.openWalletPage()" title="الرصيد والمحفظة" style="color:#2563eb;">
-        <em class="fas fa-wallet"></em>
+    <div class="b-nav-item" onclick="window.openWalletPage()" title="الرصيد والمحفظة">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3.2"/><path d="M16 12h3.5"/><circle cx="16.2" cy="12" r="1" fill="currentColor"/></svg>
+        <span class="b-nav-lbl">المحفظة</span>
     </div>
     <div class="b-nav-item" onclick="window.openRequestsModal()">
-        <em class="fas fa-user-friends"></em>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="7.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M18.5 8v5M16 10.5h5"/></svg>
+        <span class="b-nav-lbl">الطلبات</span>
         <span class="badge" id="reqBadgeMobile" style="display:none;">0</span>
     </div>
     <div class="b-nav-item" onclick="window.openMessagesPage()" title="الرسائل">
-        <em class="fas fa-comment-dots"></em>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A3.5 3.5 0 0 1 7.5 3h9A3.5 3.5 0 0 1 20 6.5v6A3.5 3.5 0 0 1 16.5 16H10l-4.5 4v-4A3.5 3.5 0 0 1 4 12.5v-6z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
+        <span class="b-nav-lbl">الرسائل</span>
         <span class="badge" id="chatBadgeMobile" style="display:none;">0</span>
     </div>
     <div class="b-nav-item" onclick="window.toggleDropdown('mobileUserMenuDropdown')">
-        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="mobileNavAvatar" style="width:26px;height:26px;" />
+        <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="avatar-small" id="mobileNavAvatar" style="width:24px;height:24px;" />
+        <span class="b-nav-lbl">حسابي</span>
         <div class="dropdown-menu bottom-up-menu" id="mobileUserMenuDropdown">
             <div onclick="window.openProfile(window.currentUser)" class="dropdown-item">
                 <em class="fas fa-cog" style="color:var(--accent);"></em> تعديل
