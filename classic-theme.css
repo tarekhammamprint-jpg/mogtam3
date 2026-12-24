@@ -1,76 +1,91 @@
 /* ==========================================================================
-   classic-theme.css — الهوية الكلاسيكية الهادئة لمنصة مجتمعنا
-   باليتان قابلان للتبديل لكل عضو:
-     1) theme-navy     — الكحلي والرمال (الافتراضي النهاري)
-     2) theme-midnight — الليل الهادئ (الليلي الكلاسيكي)
+   classic-theme.css — النظام الاحترافي العصري لمنصة مجتمعنا
+   مستوحى من ألوان الشعار الرسمي: الأزرق المحيطي (#13315C) + التركواز (#1D8A99) + الكهرمان (#F39C2D)
+     1) theme-navy     — النهار الاحترافي (الافتراضي)
+     2) theme-midnight — الليل الاحترافي (الوضع الليلي)
    ========================================================================== */
 
 :root,
 html.theme-navy,
 body.theme-navy {
-  --primary: #1E3557 !important;
-  --primary-hover: #152742 !important;
-  --accent: #1E3557 !important;
-  --accent-soft: rgba(30, 53, 87, 0.08) !important;
-  --violet: #B68D40 !important;
-  --secondary: #2B5947 !important;
-  --secondary-hover: #1F4436 !important;
-  --bg-color: #F3F2EE !important;
-  --bg-secondary: #ECEAE3 !important;
+  --primary: #13315C !important;
+  --primary-hover: #0E2547 !important;
+  --accent: #1D8A99 !important;
+  --accent-soft: rgba(29, 138, 153, 0.10) !important;
+  --violet: #1D8A99 !important;
+  --secondary: #1D8A99 !important;
+  --secondary-hover: #15707D !important;
+  --bg-color: #F4F7FA !important;
+  --bg-secondary: #EEF3F8 !important;
   --card-bg: #FFFFFF !important;
-  --text-main: #1A2332 !important;
-  --text-muted: #5F6B7A !important;
-  --border-color: #DEDAD0 !important;
-  --border: #DEDAD0 !important;
-  --border-soft: #ECEAE3 !important;
-  --border-accent: rgba(30, 53, 87, 0.28) !important;
-  --gold: #B68D40;
-  --gold-soft: rgba(182, 141, 64, 0.14);
-  --shadow-sm: 0 1px 4px rgba(26, 35, 50, 0.04) !important;
-  --shadow-md: 0 3px 14px rgba(26, 35, 50, 0.05) !important;
-  --shadow-lg: 0 10px 28px rgba(26, 35, 50, 0.08) !important;
-  --shadow-glow: 0 0 0 3px rgba(30, 53, 87, 0.12) !important;
-  --mag-paper: #F3F2EE !important;
-  --mag-ink: #1A2332 !important;
-  --mag-violet: #1E3557 !important;
-  --mag-coral: #B68D40 !important;
-  --mag-line: rgba(26, 35, 50, 0.12) !important;
-  --mag-muted: #5F6B7A !important;
+  --text-main: #0F172A !important;
+  --text-muted: #64748B !important;
+  --border-color: #E2E8F0 !important;
+  --border: #E2E8F0 !important;
+  --border-soft: #F1F5F9 !important;
+  --border-accent: rgba(29, 138, 153, 0.35) !important;
+  --gold: #F39C2D;
+  --gold-soft: rgba(243, 156, 45, 0.14);
+  --brand-grad: linear-gradient(135deg, #13315C 0%, #1D8A99 100%);
+  --brand-stripe: linear-gradient(90deg, #13315C 0%, #1D8A99 55%, #F39C2D 100%);
+  --shadow-sm: 0 2px 8px rgba(19, 49, 92, 0.04) !important;
+  --shadow-md: 0 6px 22px rgba(19, 49, 92, 0.06) !important;
+  --shadow-lg: 0 14px 36px rgba(19, 49, 92, 0.10) !important;
+  --shadow-glow: 0 0 0 3px rgba(29, 138, 153, 0.18) !important;
+  --mag-paper: #F4F7FA !important;
+  --mag-ink: #0F172A !important;
+  --mag-violet: #1D8A99 !important;
+  --mag-coral: #F39C2D !important;
+  --mag-line: #E2E8F0 !important;
+  --mag-muted: #64748B !important;
 }
 
 html.theme-midnight,
 body.theme-midnight {
-  --primary: #D4AF6A !important;
-  --primary-hover: #E3C281 !important;
-  --accent: #D4AF6A !important;
-  --accent-soft: rgba(212, 175, 106, 0.14) !important;
-  --violet: #D4AF6A !important;
-  --secondary: #4D8B74 !important;
-  --secondary-hover: #3F7661 !important;
-  --bg-color: #12151A !important;
-  --bg-secondary: #222833 !important;
-  --card-bg: #1A1F27 !important;
-  --text-main: #ECE8DF !important;
-  --text-muted: #98A1AE !important;
-  --border-color: #2C3442 !important;
-  --border: #2C3442 !important;
-  --border-soft: #222833 !important;
-  --border-accent: rgba(212, 175, 106, 0.35) !important;
-  --gold: #D4AF6A;
-  --gold-soft: rgba(212, 175, 106, 0.16);
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.28) !important;
-  --shadow-md: 0 4px 18px rgba(0, 0, 0, 0.34) !important;
-  --shadow-lg: 0 12px 34px rgba(0, 0, 0, 0.45) !important;
-  --shadow-glow: 0 0 0 3px rgba(212, 175, 106, 0.18) !important;
-  --mag-paper: #12151A !important;
-  --mag-ink: #ECE8DF !important;
-  --mag-violet: #D4AF6A !important;
-  --mag-coral: #D4AF6A !important;
-  --mag-line: rgba(236, 232, 223, 0.12) !important;
-  --mag-muted: #98A1AE !important;
+  --primary: #28B5C7 !important;
+  --primary-hover: #3BC7D9 !important;
+  --accent: #28B5C7 !important;
+  --accent-soft: rgba(40, 181, 199, 0.14) !important;
+  --violet: #28B5C7 !important;
+  --secondary: #28B5C7 !important;
+  --secondary-hover: #1E98A8 !important;
+  --bg-color: #0D1520 !important;
+  --bg-secondary: #1A2738 !important;
+  --card-bg: #141F2E !important;
+  --text-main: #F1F5F9 !important;
+  --text-muted: #94A3B8 !important;
+  --border-color: #233349 !important;
+  --border: #233349 !important;
+  --border-soft: #1B283A !important;
+  --border-accent: rgba(40, 181, 199, 0.40) !important;
+  --gold: #F5A63B;
+  --gold-soft: rgba(245, 166, 59, 0.16);
+  --brand-grad: linear-gradient(135deg, #1D8A99 0%, #28B5C7 100%);
+  --brand-stripe: linear-gradient(90deg, #1D8A99 0%, #28B5C7 55%, #F5A63B 100%);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.30) !important;
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38) !important;
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.50) !important;
+  --shadow-glow: 0 0 0 3px rgba(40, 181, 199, 0.22) !important;
+  --mag-paper: #0D1520 !important;
+  --mag-ink: #F1F5F9 !important;
+  --mag-violet: #28B5C7 !important;
+  --mag-coral: #F5A63B !important;
+  --mag-line: #233349 !important;
+  --mag-muted: #94A3B8 !important;
 }
 
-/* ─── أساسيات هادئة وأنيقة ─── */
+/* ─── إزالة أي بقايا قديمة أو نصوص إنجليزية من استايل المجلة ─── */
+.composer-box::before,
+.composer-box:before,
+.nav-brand::before,
+.nav-brand:before,
+.post::after,
+.post:after {
+  content: none !important;
+  display: none !important;
+}
+
+/* ─── الأساس والنافبار الاحترافي ─── */
 body {
   background: var(--bg-color) !important;
   color: var(--text-main) !important;
@@ -78,9 +93,14 @@ body {
 }
 
 .navbar {
-  background: var(--card-bg) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
   border-bottom: 1px solid var(--border-color) !important;
   box-shadow: var(--shadow-sm) !important;
+}
+body.theme-midnight .navbar {
+  background: rgba(20, 31, 46, 0.94) !important;
 }
 
 .nav-brand {
@@ -92,22 +112,15 @@ body {
   align-items: center !important;
   gap: 9px !important;
   font-weight: 900 !important;
+  font-size: 22px !important;
+  letter-spacing: -0.3px !important;
 }
-.ct-brand-emblem {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--primary);
-  color: #FFFDF9;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.ct-brand-logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(30, 53, 87, 0.18);
-}
-body.theme-midnight .ct-brand-emblem {
-  color: #12151A;
-  box-shadow: 0 2px 10px rgba(212, 175, 106, 0.22);
+  border-radius: 8px;
 }
 
 .nav-btn,
@@ -115,12 +128,15 @@ body.theme-midnight .ct-brand-emblem {
   background: var(--border-soft) !important;
   color: var(--text-main) !important;
   border: 1px solid var(--border-color) !important;
+  border-radius: 12px !important;
+  transition: all 0.2s ease !important;
 }
 .nav-btn:hover,
 .nav-user:hover {
   background: var(--accent-soft) !important;
-  color: var(--primary) !important;
+  color: var(--accent) !important;
   border-color: var(--border-accent) !important;
+  transform: translateY(-1px);
 }
 .search-bar {
   background: var(--border-soft) !important;
@@ -130,15 +146,17 @@ body.theme-midnight .ct-brand-emblem {
 .search-bar:focus,
 .search-bar:not(:placeholder-shown) {
   background: var(--card-bg) !important;
-  border-color: var(--primary) !important;
+  border-color: var(--accent) !important;
+  box-shadow: var(--shadow-glow) !important;
 }
 
-/* ─── البطاقات والمنشورات (طابع تحريري كلاسيكي) ─── */
+/* ─── البطاقات الاحترافية العصرية ─── */
 .post,
 .composer-box,
 .sidebar,
 .right-sidebar,
 .rs-card,
+.suggested-widget,
 .modal-content,
 .dropdown-menu,
 .search-results-dropdown {
@@ -151,6 +169,12 @@ body.theme-midnight .ct-brand-emblem {
 
 .post {
   padding: 20px 22px !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+.post:hover {
+  transform: none !important;
+  box-shadow: var(--shadow-lg) !important;
+  border-color: var(--border-accent) !important;
 }
 .post-content {
   color: var(--text-main) !important;
@@ -162,19 +186,30 @@ body.theme-midnight .ct-brand-emblem {
 .action-btn {
   color: var(--text-muted) !important;
   border-radius: 10px !important;
+  font-weight: 700 !important;
 }
 .action-btn:hover {
   background: var(--accent-soft) !important;
-  color: var(--primary) !important;
+  color: var(--accent) !important;
 }
 
-/* ─── مكتب الكتابة الكلاسيكي (بديل صندوق فيسبوك) ─── */
+/* ─── صندوق النشر الاحترافي المطوّر ─── */
+.composer-box {
+  position: relative !important;
+  padding: 18px 20px 16px !important;
+  overflow: hidden !important;
+  border-top: 3px solid transparent !important;
+  background-image: linear-gradient(var(--card-bg), var(--card-bg)), var(--brand-stripe) !important;
+  background-origin: border-box !important;
+  background-clip: padding-box, border-box !important;
+}
+
 .ct-desk-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border-color);
@@ -188,103 +223,138 @@ body.theme-midnight .ct-brand-emblem {
 .ct-mode-tab {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 999px;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 10px;
   font-family: 'Cairo', sans-serif;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-muted);
-  background: transparent;
+  background: var(--border-soft);
   border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.18s ease;
 }
 .ct-mode-tab:hover {
-  background: var(--border-soft);
   color: var(--text-main);
+  border-color: var(--border-color);
 }
 .ct-mode-tab.active {
   background: var(--accent-soft);
-  color: var(--primary);
+  color: var(--accent);
   border-color: var(--border-accent);
 }
+.ct-desk-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 #postTitleInput {
   display: none;
   width: 100%;
   margin-bottom: 10px;
-  padding: 10px 14px;
+  padding: 11px 15px;
   border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--border-soft);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-secondary);
   color: var(--text-main);
   font-family: 'Cairo', sans-serif;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   outline: none;
   box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 #postTitleInput:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
   background: var(--card-bg);
+  box-shadow: var(--shadow-glow);
+}
+
+.composer-input {
+  background: var(--bg-secondary) !important;
+  color: var(--text-main) !important;
+  border: 1.5px solid var(--border-color) !important;
+  border-radius: 14px !important;
+  padding: 13px 15px !important;
+  font-size: 15px !important;
+  line-height: 1.75 !important;
+  min-height: 76px !important;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s !important;
+}
+.composer-input:focus {
+  border-color: var(--accent) !important;
+  background: var(--card-bg) !important;
+  box-shadow: var(--shadow-glow) !important;
 }
 
 #publishBtn {
-  background: var(--primary) !important;
-  color: #FFFDF9 !important;
+  background: var(--brand-grad) !important;
+  color: #FFFFFF !important;
   border-radius: 12px !important;
-  box-shadow: 0 3px 12px rgba(30, 53, 87, 0.22) !important;
+  padding: 10px 24px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 14px rgba(19, 49, 92, 0.24) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
 }
-body.theme-midnight #publishBtn {
-  color: #12151A !important;
-  box-shadow: 0 3px 14px rgba(212, 175, 106, 0.25) !important;
+#publishBtn:hover {
+  box-shadow: 0 6px 18px rgba(29, 138, 153, 0.34) !important;
 }
 
-.composer-input,
 .comment-input,
 .chat-input,
 .messages-page-search-wrap input {
-  background: var(--bg-color) !important;
+  background: var(--bg-secondary) !important;
   color: var(--text-main) !important;
   border: 1px solid var(--border-color) !important;
 }
-.composer-input:focus,
 .comment-input:focus,
 .chat-input:focus,
 .messages-page-search-wrap input:focus {
-  border-color: var(--primary) !important;
+  border-color: var(--accent) !important;
   background: var(--card-bg) !important;
+}
+
+/* ─── شاشة الدخول بالشعار الرسمي ─── */
+.ct-login-logo {
+  max-width: 230px;
+  height: auto;
+  margin-bottom: 10px;
+  display: block;
 }
 
 /* ─── الشريط السفلي للهاتف ─── */
 .bottom-nav {
   background: var(--card-bg) !important;
   border-top: 1px solid var(--border-color) !important;
-  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08) !important;
 }
 .bottom-nav .b-nav-item {
   color: var(--text-muted) !important;
 }
 .bottom-nav .b-nav-item.active,
 .bottom-nav .b-nav-item:hover {
-  color: var(--primary) !important;
+  color: var(--accent) !important;
 }
 
-/* ─── الأزرار الأساسية والشارات ─── */
+/* ─── الأزرار الأساسية ─── */
 .btn-primary {
-  background: var(--primary) !important;
-  color: #FFFDF9 !important;
-}
-body.theme-midnight .btn-primary {
-  color: #12151A !important;
+  background: var(--brand-grad) !important;
+  color: #FFFFFF !important;
+  border-radius: 10px !important;
 }
 .btn-secondary {
   background: var(--border-soft) !important;
   color: var(--text-main) !important;
   border: 1px solid var(--border-color) !important;
+  border-radius: 10px !important;
 }
 
-/* ─── تناسق وضع الليل الهادئ (Midnight Study) مع كل العناصر الداخلية ─── */
+/* ─── تناسق الوضع الليلي الاحترافي مع كل الشاشات ─── */
 body.theme-midnight .comment-text-box,
 body.theme-midnight .shared-post-box,
 body.theme-midnight .notif-panel-header,
@@ -303,7 +373,8 @@ body.theme-midnight .login-box,
 body.theme-midnight .cp-post,
 body.theme-midnight #cpComposer,
 body.theme-midnight #walletPage,
-body.theme-midnight #fullMenuOverlay {
+body.theme-midnight #fullMenuOverlay,
+body.theme-midnight .post-options-menu {
   background: var(--card-bg) !important;
   color: var(--text-main) !important;
   border-color: var(--border-color) !important;
@@ -335,29 +406,19 @@ body.theme-midnight select {
 }
 
 body.theme-midnight .msg.me {
-  background: linear-gradient(135deg, #B68D40 0%, #D4AF6A 100%) !important;
-  color: #12151A !important;
-}
-
-body.theme-midnight .post-options-menu {
-  background: var(--card-bg) !important;
-  border: 1px solid var(--border-color) !important;
-  color: var(--text-main) !important;
+  background: var(--brand-grad) !important;
+  color: #FFFFFF !important;
 }
 
 body.theme-midnight .rc-card-wrap {
   background: var(--bg-secondary) !important;
   border-color: var(--border-color) !important;
 }
-body.theme-midnight .rc-link-title {
-  color: var(--text-main) !important;
-}
+body.theme-midnight .rc-link-title { color: var(--text-main) !important; }
 body.theme-midnight .rc-link-desc,
-body.theme-midnight .rc-link-domain {
-  color: var(--text-muted) !important;
-}
+body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
 
-/* ─── زر تبديل المظهر الكلاسيكي ─── */
+/* شارة زر تبديل المظهر */
 .ct-theme-pill {
   display: inline-flex;
   align-items: center;
@@ -366,7 +427,7 @@ body.theme-midnight .rc-link-domain {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 800;
-  background: var(--gold-soft);
-  color: var(--gold);
+  background: var(--accent-soft);
+  color: var(--accent);
   margin-right: auto;
 }

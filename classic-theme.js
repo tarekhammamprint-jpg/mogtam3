@@ -1,13 +1,12 @@
 /**
- * classic-theme.js — إدارة المظهر الكلاسيكي الهادئ (الكحلي والرمال / الليل الهادئ) + مكتب الكتابة
+ * classic-theme.js — إدارة النظام الاحترافي العصري (النهار الاحترافي / الليل الاحترافي) + الشعار الرسمي + صندوق النشر المطوّر
  */
 (function () {
   const STORAGE_KEY = 'mogtam3_theme';
 
   function getSavedTheme() {
     try {
-      const v = localStorage.getItem(STORAGE_KEY);
-      return v === 'midnight' ? 'midnight' : 'navy';
+      return localStorage.getItem(STORAGE_KEY) === 'midnight' ? 'midnight' : 'navy';
     } catch (_) {
       return 'navy';
     }
@@ -30,8 +29,8 @@
 
   function syncThemeButtons(mode) {
     const isNight = mode === 'midnight';
-    const nextLabel = isNight ? 'الكحلي والرمال' : 'الليل الهادئ';
-    const curLabel = isNight ? 'الليل الهادئ 🌙' : 'الكحلي والرمال ⚓';
+    const nextLabel = isNight ? 'الوضع النهاري' : 'الوضع الليلي';
+    const curLabel = isNight ? 'الليلي 🌙' : 'النهاري ☀️';
     const iconCls = isNight ? 'fas fa-sun' : 'fas fa-moon';
 
     const navLbl = document.getElementById('navThemeLabel');
@@ -53,10 +52,8 @@
   window.setClassicTheme = (mode) => applyTheme(mode === 'midnight' ? 'midnight' : 'navy');
 
   window.toggleClassicTheme = () => {
-    const cur = getSavedTheme();
-    const next = cur === 'midnight' ? 'navy' : 'midnight';
+    const next = getSavedTheme() === 'midnight' ? 'navy' : 'midnight';
     applyTheme(next);
-    // إغلاق القوائم المنسدلة بعد التبديل
     ['userMenuDropdown', 'mobileUserMenuDropdown'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
@@ -65,18 +62,33 @@
 
   window.getClassicTheme = getSavedTheme;
 
-  /* ───────────── تحسين الشعار الكلاسيكي بأيقونة هندسية مخصصة ───────────── */
+  /* ───────────── عرض الشعار الرسمي للمنصة ───────────── */
   function enhanceBrand() {
     const brand = document.querySelector('.nav-brand');
-    if (!brand || brand.dataset.ctBrand === '1') return;
-    brand.dataset.ctBrand = '1';
-    const emblem = document.createElement('span');
-    emblem.className = 'ct-brand-emblem';
-    emblem.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><circle cx="12" cy="12" r="2.6"/></svg>`;
-    brand.prepend(emblem);
+    if (brand && brand.dataset.ctBrand !== '1') {
+      brand.dataset.ctBrand = '1';
+      const oldEmblem = brand.querySelector('.ct-brand-emblem');
+      if (oldEmblem) oldEmblem.remove();
+      const img = document.createElement('img');
+      img.src = 'logo-mark.png';
+      img.alt = 'مجتمعنا';
+      img.className = 'ct-brand-logo';
+      brand.prepend(img);
+    }
+    // شاشة الدخول: إضافة الشعار الرسمي فوق النموذج
+    document.querySelectorAll('.login-brand').forEach(el => {
+      if (el.dataset.ctLogo === '1') return;
+      el.dataset.ctLogo = '1';
+      const img = document.createElement('img');
+      img.src = 'logo.png';
+      img.alt = 'مجتمعنا — منصة تواصل اجتماعي';
+      img.className = 'ct-login-logo';
+      el.textContent = '';
+      el.appendChild(img);
+    });
   }
 
-  /* ───────────── مكتب الكتابة الكلاسيكي داخل صندوق النشر ───────────── */
+  /* ───────────── صندوق النشر الاحترافي المطوّر ───────────── */
   function enhanceComposer() {
     const box = document.getElementById('composerBox');
     const ta = document.getElementById('postContent');
@@ -87,20 +99,17 @@
     bar.className = 'ct-desk-bar';
     bar.innerHTML = `
       <div class="ct-desk-tabs">
-        <button type="button" class="ct-mode-tab active" data-ct-mode="thought">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-          خاطرة
+        <button type="button" class="ct-mode-tab active" data-ct-mode="post">
+          <i class="fas fa-pen-nib"></i> منشور
         </button>
         <button type="button" class="ct-mode-tab" data-ct-mode="article">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          مقال بعنوان
+          <i class="fas fa-heading"></i> مقال بعنوان
         </button>
         <button type="button" class="ct-mode-tab" data-ct-mode="link">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>
-          رابط / يوتيوب
+          <i class="fas fa-link"></i> رابط / يوتيوب
         </button>
       </div>
-      <span style="font-size:11.5px;color:var(--text-muted);font-weight:600;">اسحب صورة أو الصق رابطاً</span>
+      <span class="ct-desk-hint"><i class="fas fa-cloud-upload-alt"></i> اسحب صورة أو الصق رابطاً</span>
     `;
     box.prepend(bar);
 
@@ -108,14 +117,21 @@
     titleInput.id = 'postTitleInput';
     titleInput.type = 'text';
     titleInput.maxLength = 140;
-    titleInput.placeholder = 'عنوان المقال...';
+    titleInput.placeholder = 'اكتب عنوان المقال هنا...';
     ta.parentNode.parentNode.insertBefore(titleInput, ta.parentNode);
 
     const placeholders = {
-      thought: 'اكتب فكرة هادئة، تجربة مفيدة، أو أشر لصديق @ ...',
-      article: 'اكتب تفاصيل مقالك بأسلوب أنيق...',
-      link: 'الصق رابط موقع ويب أو فيديو يوتيوب لتظهر المعاينة فوراً...'
+      post: 'شارك فكرة، خبر، صورة، أو أشر لصديق @ ...',
+      article: 'اكتب تفاصيل مقالك بالكامل هنا...',
+      link: 'الصق أي رابط موقع ويب أو فيديو يوتيوب لتظهر المعاينة فوراً...'
     };
+    ta.placeholder = placeholders.post;
+
+    // تمدد تلقائي ناعم لخانة الكتابة أثناء الكتابة
+    ta.addEventListener('input', () => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(280, Math.max(76, ta.scrollHeight)) + 'px';
+    });
 
     bar.querySelectorAll('.ct-mode-tab').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -124,12 +140,11 @@
         const mode = btn.dataset.ctMode;
         titleInput.style.display = mode === 'article' ? 'block' : 'none';
         if (mode !== 'article') titleInput.value = '';
-        ta.placeholder = placeholders[mode] || placeholders.thought;
+        ta.placeholder = placeholders[mode] || placeholders.post;
         (mode === 'article' ? titleInput : ta).focus();
       });
     });
 
-    // دمج عنوان المقال تلقائياً مع النص عند النشر ثم مسحه
     const origPublish = window.publishPost;
     if (typeof origPublish === 'function' && !origPublish._ctWrapped) {
       window.publishPost = async function (...args) {
@@ -140,13 +155,14 @@
           ta.value = body ? `${title}\n\n${body}` : title;
           ti.value = '';
         }
-        return origPublish.apply(this, args);
+        const res = await origPublish.apply(this, args);
+        ta.style.height = '76px';
+        return res;
       };
       window.publishPost._ctWrapped = true;
     }
   }
 
-  // تطبيق فوري قبل اكتمال التحميل لتفادي أي وميض
   applyTheme(getSavedTheme());
 
   function boot() {
@@ -158,7 +174,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  // إعادة ربط زر النشر بعد تحميل app.js module
   window.addEventListener('load', () => {
     syncThemeButtons(getSavedTheme());
     enhanceBrand();
