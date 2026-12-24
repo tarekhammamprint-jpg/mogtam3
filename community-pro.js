@@ -218,6 +218,8 @@ window.publishCommunityPost = async () => {
     const imgs = await Promise.all(S.images.map(f => up(f, 'image')));
     const vids = await Promise.all(S.videos.map(f => up(f, 'video')));
     const data = { author: me, text: txt, timestamp: when || Date.now(), postType: type };
+    const lp = window.RichComposer?.getPreview('community');
+    if (lp) data.linkPreview = lp;
     if (poll) data.poll = poll;
     if (when) data.scheduled = true;
     if (imgs.length) { data.images = imgs; data.image = imgs[0]; }
@@ -226,7 +228,7 @@ window.publishCommunityPost = async () => {
     await set(pr, data);
     if (!when) Object.keys(c.members || {}).filter(u => u !== me).slice(0, 200).forEach(u =>
       push(ref(db, `notifications/${u}`), { type: 'community_post', from: me, communityId: id, communityName: c.name || '', postId: pr.key, timestamp: Date.now(), read: false }).catch(() => {}));
-    $('communityPostContent').value = ''; window.cpSetType('discussion'); window.clearCommunityPostMedia(); progress(0, 0);
+    $('communityPostContent').value = ''; window.cpSetType('discussion'); window.clearCommunityPostMedia(); window.RichComposer?.clearPreview('community'); progress(0, 0);
     if (poll) { const l = $('cpPollList'); if (l) l.innerHTML = ''; }
     if (when) { window.cpToggleSched(); toast('تمت جدولة المنشور', 'سيظهر للأعضاء في الموعد المحدد'); }
     else toast('تم نشر المنشور', 'ظهر لأعضاء المجتمع');
@@ -292,6 +294,7 @@ function cardHTML(p, commId, c, isAdmin) {
       <div class="post-options-wrap"><button class="post-options-btn" onclick="event.stopPropagation();window.togglePostOptionsMenu('cp_${p.id}')"><i class="fas fa-ellipsis-h"></i></button><div class="post-options-menu" id="postOptMenu_cp_${p.id}">${menu}</div></div></div>
     ${txt ? `<div class="post-content ${long ? 'collapsed' : ''}" id="cptxt_${p.id}">${window.formatMentions ? window.formatMentions(txt) : esc(txt)}</div>${long ? `<div class="show-more-btn" onclick="document.getElementById('cptxt_${p.id}').classList.remove('collapsed');this.style.display='none'">عرض المزيد</div>` : ''}` : ''}
     ${pollHTML(p, commId)}
+    ${window.renderLinkPreviewHTML ? window.renderLinkPreviewHTML(p) : ''}
     ${media}
     <div class="post-actions-bar"><button class="action-btn" onclick="window.toggleCommPostLike('${commId}','${p.id}')"><i class="${liked ? 'fas' : 'far'} fa-heart" style="${liked ? 'color:#ef4444' : 'color:#64748b'}"></i> <span class="lc-count"><span style="font-size:14px;margin-right:5px;color:#64748b">${likes > 0 ? likes : 'إعجاب'}</span></span></button>
       <button class="action-btn" onclick="var i=document.getElementById('commComment_${p.id}');if(i){i.scrollIntoView({block:'center',behavior:'smooth'});i.focus()}"><i class="far fa-comment-alt"></i> ${p.postType === 'question' ? 'أجب' : 'تعليق'}${all.length ? ' (' + all.length + ')' : ''}</button>
