@@ -1641,7 +1641,7 @@ div.msg-sent,
 .community-card{ border-radius:18px!important; }
 
 /* ── المودالات ── */
-.modal{ top:64px!important; height:calc(100vh - 64px)!important; }
+.modal{ top:var(--nav-h,60px)!important; height:calc(100vh - var(--nav-h,60px))!important; height:calc(100dvh - var(--nav-h,60px))!important; }
 
 /* ═══════════════════════
    الوضع الداكن

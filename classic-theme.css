@@ -557,3 +557,28 @@ body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
   margin-right: auto !important;
   padding: 7px 11px !important;
 }
+
+/* ─── إلغاء أي فاصل بين النافبار العلوي وجميع الصفحات والنوافذ ─── */
+.modal {
+  top: var(--nav-h, 60px) !important;
+  height: calc(100vh - var(--nav-h, 60px)) !important;
+  height: calc(100dvh - var(--nav-h, 60px)) !important;
+}
+#feedFilterSticky {
+  top: var(--nav-h, 60px) !important;
+}
+.close-btn {
+  top: calc(var(--nav-h, 60px) + 12px) !important;
+}
+.new-posts-btn {
+  top: calc(var(--nav-h, 60px) + 12px) !important;
+}
+@media (max-width: 900px) {
+  .messages-page-modal {
+    top: var(--nav-h, 56px) !important;
+    height: calc(100vh - var(--nav-h, 56px)) !important;
+    height: calc(100dvh - var(--nav-h, 56px)) !important;
+    max-height: calc(100dvh - var(--nav-h, 56px)) !important;
+  }
+}
+
