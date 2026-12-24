@@ -40,7 +40,7 @@ const CHANNEL_DEFAULTS = {
   news_tech:     { topic: 'tech',     feeds: ['https://www.tech-wd.com/wd/feed/', 'https://www.skynewsarabia.com/rss/technology.xml'] },
   news_economy:  { topic: 'economy',  feeds: ['https://www.skynewsarabia.com/rss/business.xml', 'https://www.france24.com/ar/اقتصاد/rss'] },
   news_health:   { topic: 'health',   feeds: ['https://arabic.cnn.com/api/v1/rss/health/rss.xml', 'https://www.skynewsarabia.com/rss/varieties.xml'] },
-  news_cooking:  { topic: 'cooking',  feeds: ['https://www.elwasfa.com/feed/', 'https://www.hiamag.com/rss.xml'] },
+  news_cooking:  { topic: 'cooking',  evergreen: true, feeds: ['https://www.elwasfa.com/feed/', 'https://arabic.cnn.com/api/v1/rss/style/rss.xml'] },
   news_travel:   { topic: 'travel',   feeds: ['https://arabic.cnn.com/api/v1/rss/travel/rss.xml', 'https://www.france24.com/ar/ثقافة/rss'] },
   news_religion: { topic: 'religion', feeds: ['https://islamonline.net/feed/'] }
 };
@@ -130,7 +130,7 @@ async function loadChannels(ctx) {
     let usedDefault = false;
     if (!feeds.length && Array.isArray(def.feeds) && def.feeds.length) { feeds = def.feeds; usedDefault = true; }
     else if (!feeds.length && topic === 'general') { feeds = GENERAL_FEEDS; usedDefault = true; }
-    return { id, name: u.displayName || id, topic, feeds, usedDefault, sourceName: c.sourceName || '', active: c.active !== false };
+    return { id, name: u.displayName || id, topic, feeds, usedDefault, evergreen: !!def.evergreen, sourceName: c.sourceName || '', active: c.active !== false };
   });
 }
 
@@ -198,7 +198,7 @@ export async function runNewsCycle(env, opts = {}) {
         const th = 't_' + await sha(normTitle(it.title));
         if (seen[h] || seen[th] || seenNow[h] || seenNow[th]) continue;
         seenNow[h] = true; seenNow[th] = true;
-        if (res.posted >= limit || (it.date && it.date < cutoffAge)) { if (firstRun) { updates[`newsSeen/${ch.id}/${h}`] = Date.now(); updates[`newsSeen/${ch.id}/${th}`] = Date.now(); } continue; }
+        if (res.posted >= limit || (!ch.evergreen && it.date && it.date < cutoffAge)) { if (firstRun) { updates[`newsSeen/${ch.id}/${h}`] = Date.now(); updates[`newsSeen/${ch.id}/${th}`] = Date.now(); } continue; }
         let image = it.image;
         if (!image && env.FETCH_OG === '1' && ctx.used < ctx.budget - 3) image = await ogImage(ctx, it.link);
         const text = [it.title, it.summary && it.summary !== it.title ? clip(it.summary, CFG.summaryChars) : ''].filter(Boolean).join('\n\n');
