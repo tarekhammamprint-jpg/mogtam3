@@ -137,17 +137,27 @@
     return window.getDefaultAvatar(u || userOrUsername);
   };
 
+  window.onEditGenderChange = function (val) {
+    const inp = document.getElementById('editPicBase64');
+    const prev = document.getElementById('editModalPicPreview');
+    if (prev && (!inp || window.isDefaultAvatarUrl(inp.value))) {
+      prev.src = window.getDefaultAvatar(val);
+    }
+  };
+
+  window.useDefaultCartoonAvatar = function () {
+    const inp = document.getElementById('editPicBase64');
+    const sel = document.getElementById('editGender');
+    const prev = document.getElementById('editModalPicPreview');
+    if (inp) inp.value = '';
+    if (prev) prev.src = window.getDefaultAvatar(sel ? sel.value : 'male');
+  };
+
   function bindEditGenderAvatarPreview() {
     const sel = document.getElementById('editGender');
     if (!sel || sel.dataset.ctGenderBound === '1') return;
     sel.dataset.ctGenderBound = '1';
-    sel.addEventListener('change', () => {
-      const inp = document.getElementById('editPicBase64');
-      const prev = document.getElementById('editModalPicPreview');
-      if (prev && (!inp || window.isDefaultAvatarUrl(inp.value))) {
-        prev.src = window.getDefaultAvatar(sel.value);
-      }
-    });
+    sel.addEventListener('change', () => window.onEditGenderChange(sel.value));
   }
 
   applyTheme(getSavedTheme());
