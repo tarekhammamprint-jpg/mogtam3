@@ -628,14 +628,14 @@ body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
   white-space: nowrap;
 }
 
-/* ─── شريط التفاعل الكبسولي الحديث أسفل كل منشور (مختلف تماماً عن فيسبوك) ─── */
+/* ─── شريط التفاعل الكبسولي الحديث أسفل كل منشور (متناسق على الجوال وسطح المكتب) ─── */
 .pro-actions-bar {
   display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   gap: 8px !important;
-  padding: 12px 0 4px !important;
+  padding: 10px 0 2px !important;
   margin-top: 10px !important;
   border-top: 1px solid var(--border-color) !important;
   border-bottom: 0 !important;
@@ -645,17 +645,26 @@ body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
-  padding: 7px 14px !important;
+  height: 34px !important;
+  padding: 0 13px !important;
   border-radius: 999px !important;
   border: 1px solid var(--border-color) !important;
   background: var(--border-soft) !important;
   color: var(--text-muted) !important;
   font-family: 'Cairo', sans-serif !important;
-  font-size: 13px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
   cursor: pointer !important;
-  transition: all 0.18s ease !important;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease !important;
   flex: 0 0 auto !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.pro-react-pill svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex-shrink: 0 !important;
 }
 .pro-react-pill:hover {
   background: var(--accent-soft) !important;
@@ -663,14 +672,77 @@ body.theme-midnight .rc-link-domain { color: var(--text-muted) !important; }
   border-color: var(--border-accent) !important;
   transform: translateY(-1px);
 }
-.pro-like-pill.is-liked {
-  background: rgba(239, 68, 68, 0.11) !important;
+.pro-react-pill:active {
+  transform: scale(0.96) !important;
+}
+.pro-like-pill.is-liked,
+body.theme-midnight .pro-like-pill.is-liked {
+  background: rgba(239, 68, 68, 0.13) !important;
   color: #ef4444 !important;
-  border-color: rgba(239, 68, 68, 0.35) !important;
+  border-color: rgba(239, 68, 68, 0.38) !important;
+}
+body.theme-midnight .pro-like-pill.is-liked {
+  color: #f87171 !important;
 }
 .pro-copy-pill {
   margin-right: auto !important;
-  padding: 7px 11px !important;
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+}
+@media (max-width: 600px) {
+  .pro-actions-bar {
+    gap: 5px !important;
+    padding: 9px 0 2px !important;
+    margin-top: 8px !important;
+    margin-bottom: 10px !important;
+    justify-content: space-between !important;
+  }
+  .pro-react-pill {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
+    font-size: 11.5px !important;
+    overflow: hidden !important;
+  }
+  .pro-react-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pro-react-pill svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+  .pro-copy-pill {
+    flex: 0 0 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+    margin-right: 0 !important;
+    padding: 0 !important;
+  }
+}
+@media (max-width: 360px) {
+  .pro-actions-bar {
+    gap: 4px !important;
+  }
+  .pro-react-pill {
+    height: 30px !important;
+    padding: 0 4px !important;
+    gap: 3px !important;
+    font-size: 10.5px !important;
+  }
+  .pro-react-pill svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+  .pro-copy-pill {
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
 }
 
 /* ─── إلغاء أي فاصل بين النافبار العلوي وجميع الصفحات والنوافذ ─── */

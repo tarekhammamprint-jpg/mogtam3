@@ -1606,7 +1606,7 @@ window.openMediaViewer = (items, startIdx, post) => {
         <div class="post-actions-bar pro-actions-bar" style="padding:8px 12px;">
             <button class="pro-react-pill pro-like-pill${isLiked ? ' is-liked' : ''}" data-count="${likeCount}" onclick="window.toggleLike('${post.id}','${post.author}',this);setTimeout(()=>window.mvRefreshLikeCount('${post.id}'),300)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-                <span class="lc-count">${likeCount || 'تقدير'}</span>
+                <span class="lc-count">${likeCount || 'إعجاب'}</span>
             </button>
             <button class="pro-react-pill" onclick="document.getElementById('mvCommentInput')?.focus()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-2.9-.4-4.1-1L3 21l1.5-4.9A8.5 8.5 0 1 1 21 12z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="14" x2="13" y2="14"/></svg>
@@ -1826,7 +1826,7 @@ function createPostHTML(p, cp, it=false, im=false) {
     const discussSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 20.5l1.4-5.1A8.5 8.5 0 1 1 21 11.5z"/></svg>`;
     const repostSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
     const linkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>`;
-    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'تقدير'}</span></button><button class="pro-react-pill" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
+    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'إعجاب'}</span></button><button class="pro-react-pill" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" aria-label="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
 }
 
 // ── نظام الخوارزمية ──────────────────────────────
@@ -1991,7 +1991,7 @@ window.toggleLike = (id, htmlAuthor, btn) => {
             window.playLikeSound();
         }
         btn.dataset.count = count;
-        if (sp) sp.innerText = count > 0 ? count : 'تقدير';
+        if (sp) sp.innerText = count > 0 ? count : 'إعجاب';
     }
     get(r).then(s => {
         if (s.exists()) { remove(r); }
