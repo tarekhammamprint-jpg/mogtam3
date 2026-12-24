@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/news-run.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "NEWS-WORKER.js"
+    }
+  }
+}

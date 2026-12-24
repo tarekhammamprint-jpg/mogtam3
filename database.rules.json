@@ -251,6 +251,11 @@
       ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
     },
 
+    "newsSeen": {
+      ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
+      ".write": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')"
+    },
+
     "reports": {
       ".read": "auth != null && (auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')",
       "$rid": {

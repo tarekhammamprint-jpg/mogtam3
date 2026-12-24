@@ -63,7 +63,73 @@ window.diagnoseChannels = async () => {
         window.dlgAlert(rows.join('<br>') + '<hr style="margin:10px 0;border:0;border-top:1px solid #e2e8f0"><b>' + verdict + '</b>', 'info', 'تشخيص القنوات');
     } catch (e) { console.error(e); window.dlgAlert('تعذر التشخيص: ' + e.message, 'danger', 'خطأ'); }
 };
+window.NEWS_API_URL = 'https://mogtam3.vercel.app/api/news-run';
+let _newsKeepaliveStarted = false;
+let _newsPublishInFlight = false;
+
+window.triggerNewsPublish = async (force = false, btn = null) => {
+    if (_newsPublishInFlight) return { skipped: true, reason: 'in_flight' };
+    try {
+        if (!force) {
+            const lastPing = Number(localStorage.getItem('mogtam3_news_ping_at') || 0);
+            if (Date.now() - lastPing < 5 * 60 * 1000) return { skipped: true, reason: 'local_cooldown' };
+            const lrSnap = await get(ref(db, 'newsStatus/lastRun')).catch(() => null);
+            const lastRun = lrSnap && lrSnap.exists() ? Number(lrSnap.val() || 0) : 0;
+            if (lastRun && (Date.now() - lastRun) < 28 * 60 * 1000) {
+                return { skipped: true, reason: 'fresh' };
+            }
+            localStorage.setItem('mogtam3_news_ping_at', String(Date.now()));
+        }
+        _newsPublishInFlight = true;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري النشر...';
+        }
+        const headers = {};
+        if (window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser) && auth?.currentUser) {
+            try {
+                const tok = await auth.currentUser.getIdToken();
+                if (tok) headers.Authorization = 'Bearer ' + tok;
+            } catch (_) {}
+        }
+        const url = window.NEWS_API_URL + (force ? '?force=1' : '');
+        const r = await fetch(url, { method: 'POST', headers });
+        const data = await r.json().catch(() => ({}));
+        if (force) {
+            if (data.ok && !data.skipped) {
+                window.dlgAlert(`تم تحديث القنوات بنجاح — نُشر <b>${data.posted || 0}</b> مقال جديد.`, 'success', 'نشر القنوات');
+            } else if (data.skipped && data.reason === 'no_auth_configured') {
+                window.dlgAlert('يرجى تسجيل الدخول بحساب المشرف أو إضافة FIREBASE_SERVICE_ACCOUNT في Vercel.', 'warning', 'نشر القنوات');
+            } else if (!data.ok) {
+                window.dlgAlert('تعذر التحديث: ' + (data.error || 'خطأ غير معروف'), 'danger', 'نشر القنوات');
+            }
+        }
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        return data;
+    } catch (e) {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sync-alt"></i> نشر الأخبار الآن'; }
+        if (force) window.dlgAlert('تعذر الاتصال بخدمة النشر: ' + e.message, 'danger', 'خطأ');
+        return { ok: false, error: e.message };
+    } finally {
+        _newsPublishInFlight = false;
+    }
+};
+
+window.startAutoNewsKeepalive = () => {
+    if (_newsKeepaliveStarted) return;
+    _newsKeepaliveStarted = true;
+    setTimeout(() => { window.triggerNewsPublish(false); }, 6000);
+    setInterval(() => {
+        if (!document.hidden) window.triggerNewsPublish(false);
+    }, 15 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) window.triggerNewsPublish(false);
+    });
+};
+
 window.renderNewsChannels = async () => {
+    if (window.startAutoNewsKeepalive) window.startAutoNewsKeepalive();
     const area = document.getElementById('newsChannelsArea');
     if (!area) return;
     try {
@@ -73,11 +139,15 @@ window.renderNewsChannels = async () => {
         const myI = new Set(window.allUsersData[window.currentUser]?.interests || []);
         channels.sort(([, a], [, b]) => { const am = (a.interests||[]).some(i=>myI.has(i))?1:0, bm = (b.interests||[]).some(i=>myI.has(i))?1:0; return bm-am; });
         let warn = '';
-        if (window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser)) {          // للمشرف فقط: القنوات لا تنشر منذ فترة
+        const isAdminUser = window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser);
+        if (isAdminUser) {          // للمشرف فقط: القنوات لا تنشر منذ فترة
             const newest = (window.allNewsPosts || []).reduce((m, p) => Math.max(m, p.timestamp || 0), 0);
             if (!newest || Date.now() - newest > 3 * 3600000) warn = '<div onclick="window.diagnoseChannels()" style="cursor:pointer;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12.5px;font-weight:800;">⚠️ القنوات لا تنشر مقالات جديدة' + (newest ? ' (آخر مقال قبل ' + Math.round((Date.now() - newest) / 3600000) + ' ساعة)' : ' (لا توجد مقالات)') + ' — اضغط للتشخيص</div>';
         }
-        let h = '<div style="margin:0 0 12px;font-size:15px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-satellite-dish" style="color:var(--primary);"></i> قنوات الأخبار</div><div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;">';
+        const adminPublishBtn = isAdminUser
+            ? `<button onclick="window.triggerNewsPublish(true,this)" style="margin-right:auto;border:1px solid var(--border-color);background:var(--bg-card,#fff);color:var(--primary);padding:5px 11px;border-radius:18px;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="fas fa-sync-alt"></i> نشر الأخبار الآن</button>`
+            : '';
+        let h = `<div style="margin:0 0 12px;font-size:15px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-satellite-dish" style="color:var(--primary);"></i> قنوات الأخبار ${adminPublishBtn}</div><div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;">`;
         for (const [id, u] of channels) {
             const fc = u.followers ? Object.keys(u.followers).length : 0;
             const isF = u.followers && u.followers[window.currentUser];
