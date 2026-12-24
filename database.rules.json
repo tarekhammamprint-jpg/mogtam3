@@ -82,6 +82,10 @@
           ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
           ".validate": "newData.isBoolean()"
         },
+        "accountPrivacy": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+          ".validate": "newData.isString() && (newData.val() === 'public' || newData.val() === 'private')"
+        },
         "joinDate": {
           ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u && !data.exists()",
           ".validate": "newData.isNumber()"
