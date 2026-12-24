@@ -1,6 +1,6 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js?v=20261223-sec6";
-import "./auth.js?v=20261223-pro7";
+import "./auth.js?v=20261223-pro8";
 import "./communities.js?v=20261223-pro7";
 import "./chat.js?v=20261223-pro7";
 import "./video-call.js?v=20261223-pro7";

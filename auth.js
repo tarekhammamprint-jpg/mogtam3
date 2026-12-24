@@ -123,17 +123,21 @@ function withTimeout(promise, ms, code) {
     ]);
 }
 
-/** قراءة سريعة من RTDB مع بديل HTTPS REST تلقائي عند بطء WebSocket في Android WebView */
+/** قراءة فائقة السرعة من RTDB: تُطلق WebSocket وHTTPS REST بالتوازي وتأخذ الأسرع فوراً (تحل بطء Android WebView) */
 async function rtdbReadFast(path, idToken) {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
+    const restPromise = withTimeout(fetch(`${DB_REST_BASE}/${encoded}.json${q}`), 9000, 'auth/network-request-failed')
+        .then(res => {
+            if (!res.ok) throw { code: `rtdb-http-${res.status}` };
+            return res.json();
+        });
+    const sdkPromise = withTimeout(get(ref(db, path)), 4000, 'rtdb-slow')
+        .then(snap => (snap.exists() ? snap.val() : null));
     try {
-        const snap = await withTimeout(get(ref(db, path)), 3500, 'rtdb-slow');
-        return snap.exists() ? snap.val() : null;
-    } catch (_) {
-        const encoded = path.split('/').map(encodeURIComponent).join('/');
-        const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
-        const res = await withTimeout(fetch(`${DB_REST_BASE}/${encoded}.json${q}`), 10000, 'auth/network-request-failed');
-        if (!res.ok) throw { code: `rtdb-http-${res.status}` };
-        return res.json();
+        return await Promise.any([sdkPromise, restPromise]);
+    } catch (agg) {
+        throw (agg && agg.errors && agg.errors[1]) || (agg && agg.errors && agg.errors[0]) || { code: 'auth/network-request-failed' };
     }
 }
 
@@ -151,9 +155,13 @@ async function signInHandle(u, p) {
         'auth/network-request-failed'
     );
     let idToken = '';
-    try { idToken = await withTimeout(cred.user.getIdToken(), 5000, 'token-timeout'); } catch (_) {}
-    const handle = (await handleForUid(cred.user.uid, idToken)) || u;
-    const data = await rtdbReadFast(`users/${handle}`, idToken);
+    try { idToken = await withTimeout(cred.user.getIdToken(), 4000, 'token-timeout'); } catch (_) {}
+    const [resolvedHandle, guessedData] = await Promise.all([
+        handleForUid(cred.user.uid, idToken).catch(() => null),
+        rtdbReadFast(`users/${u}`, idToken).catch(() => null)
+    ]);
+    const handle = resolvedHandle || u;
+    const data = (handle === u && guessedData) ? guessedData : await rtdbReadFast(`users/${handle}`, idToken);
     if (!data) { try { await signOut(auth); } catch (_) {} throw { code: 'auth/user-not-found' }; }
     return { handle, data };
 }
@@ -339,20 +347,27 @@ window.logoutUser = () => {
     }
 };
 
-/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth (وليس من localStorage) مع مهلة أمان للـ WebView. */
+/** يُستدعى عند فتح الصفحة: يستعيد الجلسة من Firebase Auth بسرعة فائقة عبر القراءة المتوازية بدون تسجيل خروج خاطئ. */
 window.restoreSession = () => new Promise(resolve => {
     let settled = false;
     const done = (val) => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } };
-    const timer = setTimeout(() => { try { unsub(); } catch (_) {} done(null); }, 5000);
+    const timer = setTimeout(() => { try { unsub(); } catch (_) {} done(null); }, 12000);
     const unsub = onAuthStateChanged(auth, async (user) => {
         try { unsub(); } catch (_) {}
         if (!user) { localStorage.removeItem('savedUser'); return done(null); }
         try {
-            const handle = await handleForUid(user.uid);
-            if (!handle) { await signOut(auth); return done(null); }
-            const s = await get(ref(db, `users/${handle}`));
-            if (!s.exists()) { await signOut(auth); return done(null); }
-            done({ handle, data: s.val() });
+            let idToken = '';
+            try { idToken = await withTimeout(user.getIdToken(), 4000, 'token-timeout'); } catch (_) {}
+            const hint = localStorage.getItem('savedUser') || '';
+            const [handle, hintData] = await Promise.all([
+                handleForUid(user.uid, idToken).catch(() => null),
+                hint ? rtdbReadFast(`users/${hint}`, idToken).catch(() => null) : Promise.resolve(null)
+            ]);
+            const finalHandle = handle || hint;
+            if (!finalHandle) { await signOut(auth); return done(null); }
+            const data = (finalHandle === hint && hintData) ? hintData : await rtdbReadFast(`users/${finalHandle}`, idToken);
+            if (!data) { await signOut(auth); return done(null); }
+            done({ handle: finalHandle, data });
         } catch (e) {
             console.error("Session restore error:", e);
             done(null);

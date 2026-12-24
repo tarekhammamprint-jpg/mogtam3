@@ -3,7 +3,7 @@
 name: news-channels
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '17,47 * * * *'
   workflow_dispatch: {}
 concurrency:
   group: news-channels
