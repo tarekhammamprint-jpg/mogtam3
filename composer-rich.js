@@ -140,6 +140,12 @@
       .rc-video-wrap{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:12px;overflow:hidden}
       .rc-video-wrap.short{max-width:340px;margin:0 auto;padding-top:min(177.77%,540px)}
       .rc-video-wrap iframe,.rc-video-wrap video{position:absolute;inset:0;width:100%;height:100%;border:0}
+      .rc-yt-facade{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#0f172a;overflow:hidden}
+      .rc-yt-facade img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .25s ease,opacity .2s}
+      .rc-yt-facade:hover img{transform:scale(1.03);opacity:.9}
+      .rc-yt-play{position:relative;z-index:2;width:64px;height:46px;border-radius:12px;background:rgba(239,68,68,.92);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .15s,background .15s}
+      .rc-yt-facade:hover .rc-yt-play{transform:scale(1.08);background:#dc2626}
+      .rc-yt-badge{position:absolute;bottom:10px;right:10px;z-index:2;background:rgba(15,23,42,.78);color:#fff;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;display:flex;align-items:center;gap:5px}
       .rc-link-card{display:block;text-decoration:none;color:inherit;transition:background .15s}
       .rc-link-card:hover{background:rgba(99,102,241,0.04)}
       .rc-link-img{width:100%;max-height:260px;object-fit:cover;display:block;background:#e2e8f0}
@@ -151,7 +157,38 @@
     document.head.appendChild(st);
   })();
 
-  /* ───────────── 3. بناء HTML المعاينة / المنشور المنشور ───────────── */
+  /* ───────────── 3. إيقاف أي فيديو/يوتيوب شغال لمنع تداخل الأصوات ───────────── */
+  function stopAllMedia(exceptEl) {
+    document.querySelectorAll('.rc-video-wrap[data-playing="1"]').forEach((wrap) => {
+      if (wrap === exceptEl) return;
+      const facadeHtml = wrap.dataset.facade;
+      if (facadeHtml) {
+        wrap.innerHTML = facadeHtml;
+        delete wrap.dataset.playing;
+      } else {
+        const ifr = wrap.querySelector('iframe');
+        if (ifr) ifr.src = ifr.src;
+      }
+    });
+    document.querySelectorAll('video').forEach((v) => {
+      if (exceptEl && exceptEl.contains(v)) return;
+      try { if (!v.paused) v.pause(); } catch (_) {}
+    });
+  }
+
+  function playEmbed(facadeEl) {
+    const wrap = facadeEl?.closest('.rc-video-wrap');
+    if (!wrap) return;
+    const embedUrl = wrap.dataset.embed;
+    if (!embedUrl) return;
+    stopAllMedia(wrap);
+    if (!wrap.dataset.facade) wrap.dataset.facade = wrap.innerHTML;
+    wrap.dataset.playing = '1';
+    const sep = embedUrl.includes('?') ? '&' : '?';
+    wrap.innerHTML = `<iframe src="${embedUrl}${sep}autoplay=1" title="Video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+  }
+
+  /* ───────────── 4. بناء HTML المعاينة / المنشور المنشور ───────────── */
   function renderPreviewCardHTML(lp, dismissScope = '') {
     if (!lp || typeof lp !== 'object') return '';
     const dismissBtn = dismissScope
@@ -160,9 +197,14 @@
 
     if (lp.type === 'youtube' && /^[a-zA-Z0-9_-]{11}$/.test(lp.videoId || '')) {
       const embedUrl = `https://www.youtube.com/embed/${lp.videoId}?rel=0&modestbranding=1`;
+      const thumb = `https://i.ytimg.com/vi/${lp.videoId}/hqdefault.jpg`;
       return `<div class="rc-card-wrap" onclick="event.stopPropagation()">${dismissBtn}
-        <div class="rc-video-wrap${lp.isShort ? ' short' : ''}">
-          <iframe src="${embedUrl}" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
+        <div class="rc-video-wrap${lp.isShort ? ' short' : ''}" data-embed="${embedUrl}">
+          <div class="rc-yt-facade" onclick="event.stopPropagation();window.RichComposer.playEmbed(this)">
+            <img src="${thumb}" alt="YouTube" loading="lazy" />
+            <div class="rc-yt-play"><i class="fas fa-play"></i></div>
+            <div class="rc-yt-badge"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${lp.isShort ? 'YouTube Shorts' : 'اضغط للتشغيل'}</div>
+          </div>
         </div>
       </div>`;
     }
@@ -170,8 +212,11 @@
     if (lp.type === 'vimeo' && /^\d{6,12}$/.test(lp.videoId || '')) {
       const embedUrl = `https://player.vimeo.com/video/${lp.videoId}`;
       return `<div class="rc-card-wrap" onclick="event.stopPropagation()">${dismissBtn}
-        <div class="rc-video-wrap">
-          <iframe src="${embedUrl}" title="Vimeo video" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+        <div class="rc-video-wrap" data-embed="${embedUrl}">
+          <div class="rc-yt-facade" onclick="event.stopPropagation();window.RichComposer.playEmbed(this)">
+            <div class="rc-yt-play" style="background:#0ea5e9;"><i class="fas fa-play"></i></div>
+            <div class="rc-yt-badge"><i class="fab fa-vimeo-v"></i> اضغط لتشغيل الفيديو</div>
+          </div>
         </div>
       </div>`;
     }
@@ -179,7 +224,7 @@
     if (lp.type === 'video' && safeUrl(lp.url)) {
       return `<div class="rc-card-wrap" onclick="event.stopPropagation()">${dismissBtn}
         <div class="rc-video-wrap">
-          <video src="${esc(safeUrl(lp.url))}" controls playsinline preload="metadata"></video>
+          <video src="${esc(safeUrl(lp.url))}" controls playsinline preload="metadata" onplay="window.RichComposer.stopAllMedia(this.closest('.rc-video-wrap'))"></video>
         </div>
       </div>`;
     }
@@ -365,12 +410,21 @@
       const slot = document.getElementById(st.slotId);
       if (slot) slot.innerHTML = '';
     },
+    playEmbed,
+    stopAllMedia,
     rebind: bindAll
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAll);
   else bindAll();
 
-  // مراقبة ظهور صندوق نشر المجتمعات ديناميكياً
-  new MutationObserver(() => bindAll()).observe(document.body, { childList: true, subtree: true });
+  // مراقبة ظهور صندوق نشر المجتمعات + إيقاف أي فيديو في الخلفية عند فتح أو إغلاق نافذة البوست
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === 'attributes' && m.attributeName === 'class' && m.target?.classList?.contains('modal')) {
+        stopAllMedia();
+      }
+    }
+    bindAll();
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
