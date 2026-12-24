@@ -3900,9 +3900,36 @@ function listenToReels() {
         }
         reels.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         window._dedicatedReels = reels;
-        window.allReels = reels;
         window.renderReelsTopBar();
     });
+    // تضمين فيديوهات المجتمعات العامة في شريط ريلز اليوميات حتى لا يكون فارغاً
+    get(ref(db, 'communityVideos')).then(snap => {
+        const list = [];
+        if (snap.exists()) {
+            const all = snap.val() || {};
+            Object.keys(all).forEach(cid => {
+                const group = all[cid] || {};
+                Object.keys(group).forEach(vid => {
+                    const v = group[vid];
+                    if (v && v.url && v.access !== 'paid') {
+                        list.push({
+                            id: 'cv_' + vid,
+                            author: v.author || 'مجتمعنا',
+                            text: v.title || '',
+                            video: v.url,
+                            timestamp: v.createdAt || 0,
+                            views: v.views || {},
+                            likes: v.likes || {},
+                            isReel: true,
+                            isCommunityVideo: true
+                        });
+                    }
+                });
+            });
+        }
+        window._communityReels = list;
+        window.renderReelsTopBar();
+    }).catch(() => {});
 }
 
 /* تخفيف الحمل: تحديثات users/friends/communities تصل بكثرة (حضور المستخدمين مثلاً).
@@ -4221,17 +4248,20 @@ window.renderReelsTopBar = () => {
     let c = document.getElementById('reelsTopBar');
     const seen = new Set();
     const merged = [];
-    [...(window._dedicatedReels || []), ...((window.allPosts || []).filter(p => p && p.video && !p.isNewsBot))].forEach(r => {
-        if (!r || !r.id || !r.video || seen.has(r.id)) return;
-        seen.add(r.id);
+    [...(window._dedicatedReels || []), ...((window.allPosts || []).filter(p => p && p.video && !p.isNewsBot)), ...(window._communityReels || [])].forEach(r => {
+        if (!r || !r.video) return;
+        const key = r.id || r.video;
+        if (seen.has(key) || seen.has(r.video)) return;
+        seen.add(key);
+        seen.add(r.video);
         merged.push(r);
     });
     merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     window.allReels = merged;
     if (!c) return;
-    if (merged.length === 0) { c.style.display = 'none'; return; }
+    if (!window.currentUser && merged.length === 0) { c.style.display = 'none'; return; }
     c.style.removeProperty('display');
-    let h = `<div class="reel-add-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-plus"></i><span>أضف ريلز</span></div>`;
+    let h = `<div class="reel-add-btn" onclick="var inp=document.getElementById('reelFileInput');if(inp){inp.click();}else{window.scrollTo({top:0,behavior:'smooth'});}"><i class="fas fa-plus"></i><span>أضف ريلز</span></div>`;
     merged.slice(0, 12).forEach((r, idx) => {
         let ap = window.getUserAvatar ? window.getUserAvatar(r.author) : ((window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA);
         let dn = window.getDisplayName(r.author);
