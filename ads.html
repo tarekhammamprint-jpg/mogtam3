@@ -5,432 +5,658 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self';">
-<title>إنشاء إعلان ممول — مجتمعنا</title>
+<title>استوديو الإعلانات الممولة — مجتمعنا</title>
+<link rel="icon" type="image/png" href="logo-mark.png">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-<script type="module">
-import { ref, push, set, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { db, auth } from "./firebase-config.js";
-import { initWalletCore, loadWallet, submitFundedAd, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261220-fee1";
-import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
-
-initWalletCore(db);
-
-const MEDIA_WORKER_URL = 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev';
-
-// نفس قائمة الاهتمامات المستخدمة فعلياً عند تسجيل الأعضاء (auth.js)
-// حتى يكون استهداف الإعلان مطابقاً لبيانات المستخدمين الحقيقية
-const PLATFORM_INTERESTS = [
-    "أخبار وسياسة", "رياضة وكرة قدم", "طبخ ووصفات", "دين وإسلاميات",
-    "تكنولوجيا وتقنية", "سيارات ومحركات", "كوميديا ومقالب", "صحة وطب",
-    "فنون وتصميم", "تعليم وثقافة", "موضة وتجميل", "سفر وسياحة",
-    "ألعاب فيديو", "تاريخ وحضارات", "علوم وطبيعة", "اقتصاد وأعمال",
-    "عقارات واستثمار", "أدب وشعر", "تنمية بشرية", "حيوانات أليفة"
-];
-
-let savedUser = null;
-const authReady = new Promise(resolve => {
-    const unsub = onAuthStateChanged(auth, async user => {
-        unsub();
-        if (!user) return resolve(null);
-        try {
-            const s = await get(ref(db, `uidNames/${user.uid}`));
-            resolve(s.exists() ? s.val() : null);
-        } catch (_) { resolve(null); }
-    });
-});
-savedUser = await authReady;
-if (!savedUser) { alert('يجب تسجيل الدخول أولاً'); window.location.href = 'index.html'; throw new Error('unauthenticated'); }
-
-let adData = {
-    owner: savedUser,
-    step: 1,
-    objective: '',
-    adName: '',
-    headline: '',
-    description: '',
-    cta: 'اعرف المزيد',
-    destinationUrl: '',
-    mediaUrl: '',
-    mediaType: '',
-    ageMin: 18, ageMax: 65,
-    gender: 'all',
-    interests: [],
-    locations: [],
-    budget: 50,
-    budgetType: 'daily',
-    duration: 7,
-    startDate: '',
-    paymentMethod: '',
-    status: 'pending_payment',
-    createdAt: Date.now()
-};
-
-window.adData = adData; // نتيح الوصول لبيانات الإعلان من خارج الوحدة (module) عند الحاجة
-
-window.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('adOwner').innerText = savedUser;
-    document.getElementById('adOwnerAv').innerText = (savedUser || '').charAt(0).toUpperCase();
-    document.getElementById('startDate').value = new Date().toISOString().split('T')[0];
-    document.getElementById('startDate').min = new Date().toISOString().split('T')[0];
-    adData.startDate = document.getElementById('startDate').value;
-    renderInterestChips();
-    populateCountrySelect();
-    renderLocations();
-    renderStep(1);
-});
-
-// يحدّث عرض الميزانية الإجمالية والتلميحات بشكل صحيح حسب نوع الميزانية (يومية/إجمالية)
-function updateBudgetDisplay() {
-    const total = calcTotal();
-    const totalEl = document.getElementById('totalBudgetDisplay');
-    const labelEl = document.getElementById('budgetTotalLabel');
-    const budgetLabelEl = document.getElementById('budgetLabel');
-    const budgetHintEl = document.getElementById('budgetHint');
-    if (totalEl) totalEl.innerText = total + ' ج.م';
-    if (labelEl) labelEl.innerText = `إجمالي الإنفاق المتوقع طوال ${adData.duration} ${adData.duration === 1 ? 'يوم' : 'أيام'}`;
-    if (adData.budgetType === 'daily') {
-        if (budgetLabelEl) budgetLabelEl.innerText = 'الميزانية اليومية (بالجنيه المصري)';
-        if (budgetHintEl) budgetHintEl.innerText = `سيتم إنفاق ${adData.budget} ج.م تقريباً كل يوم طوال مدة الإعلان`;
-    } else {
-        if (budgetLabelEl) budgetLabelEl.innerText = 'الميزانية الإجمالية (بالجنيه المصري)';
-        if (budgetHintEl) budgetHintEl.innerText = `سيتم توزيع ${adData.budget} ج.م على كامل مدة الإعلان (${adData.duration} ${adData.duration === 1 ? 'يوم' : 'أيام'})`;
-    }
-    const startTs = adData.startDate ? new Date(adData.startDate).getTime() : Date.now();
-    const endTs = startTs + adData.duration * 86400000;
-    const schedEl = document.getElementById('scheduleHint');
-    if (schedEl) schedEl.innerText = `سيبدأ الإعلان بالظهور في ${new Date(startTs).toLocaleDateString('ar-EG')} ويتوقف تلقائياً في ${new Date(endTs).toLocaleDateString('ar-EG')}`;
-}
-
-function renderStep(n) {
-    adData.step = n;
-    document.querySelectorAll('.step-panel').forEach(p => p.style.display = 'none');
-    document.getElementById('step' + n)?.style.setProperty('display', 'block');
-    document.querySelectorAll('.step-dot').forEach((d, i) => {
-        d.classList.toggle('active', i + 1 === n);
-        d.classList.toggle('done', i + 1 < n);
-    });
-    updatePreview();
-    if (n === 5) { updateBudgetDisplay(); refreshWalletBalance(); }
-}
-
-window.nextStep = (n) => {
-    if (n === 2 && !adData.objective) return showMsg('اختر هدف الإعلان أولاً', 'error');
-    if (n === 3 && (!adData.headline || !adData.description)) return showMsg('أدخل عنوان ووصف الإعلان', 'error');
-    if (n === 4 && !adData.mediaUrl) return showMsg('يجب رفع صورة أو فيديو للإعلان', 'error');
-    if (n === 5 && (!adData.locations || adData.locations.length === 0)) return showMsg('حدد دولة أو محافظة واحدة على الأقل — الاستهداف الجغرافي أساسي لتفعيل الإعلان', 'error');
-    renderStep(n);
-};
-window.prevStep = (n) => renderStep(n);
-
-window.selectObjective = (obj, el) => {
-    adData.objective = obj;
-    document.querySelectorAll('.obj-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-};
-
-window.selectCTA = (cta) => { adData.cta = cta; updatePreview(); };
-window.selectGender = (g, el) => {
-    adData.gender = g;
-    document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('active'));
-    el.classList.add('active');
-};
-
-window.updateField = (field, val) => {
-    adData[field] = field === 'budget' || field === 'ageMin' || field === 'ageMax' || field === 'duration'
-        ? parseInt(val) || 0 : val;
-    updatePreview();
-    if (['budget', 'duration', 'budgetType', 'startDate'].includes(field)) updateBudgetDisplay();
-};
-
-// شرائح الاهتمامات الحقيقية القابلة للاختيار (نفس فئات المنصة)
-function renderInterestChips() {
-    const wrap = document.getElementById('interestChips');
-    if (!wrap) return;
-    wrap.innerHTML = PLATFORM_INTERESTS.map(cat => {
-        const sel = adData.interests.includes(cat);
-        return `<div class="int-chip ${sel ? 'selected' : ''}" onclick="window.toggleAdInterest('${cat}', this)">${cat}</div>`;
-    }).join('');
-    const hint = document.getElementById('interestHint');
-    if (hint) hint.innerText = adData.interests.length
-        ? `سيظهر الإعلان لمن اختاروا هذه الاهتمامات عند إنشاء حسابهم (${adData.interests.length} محدد)`
-        : 'لم تحدد اهتمامات بعد — سيظهر الإعلان لجميع الأعمار والمناطق المطابقة بغض النظر عن الاهتمام';
-}
-window.toggleAdInterest = (cat, el) => {
-    const i = adData.interests.indexOf(cat);
-    if (i === -1) adData.interests.push(cat); else adData.interests.splice(i, 1);
-    el.classList.toggle('selected');
-    renderInterestChips();
-};
-
-// اختيار الدولة والمحافظة/الولاية للاستهداف الجغرافي الحقيقي
-function populateCountrySelect() {
-    const sel = document.getElementById('countrySelect');
-    if (!sel || sel.dataset.filled === '1') return;
-    COUNTRY_NAMES.forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c; opt.innerText = c;
-        sel.appendChild(opt);
-    });
-    sel.dataset.filled = '1';
-}
-window.onCountrySelected = () => {
-    const country = document.getElementById('countrySelect').value;
-    const govSel = document.getElementById('governorateSelect');
-    const wholeBtn = document.getElementById('addWholeCountryBtn');
-    govSel.innerHTML = '<option value="">اختر المحافظة/الولاية...</option>';
-    const list = COUNTRIES_DATA[country] || [];
-    if (country && list.length > 0) {
-        govSel.disabled = false;
-        list.forEach(g => {
-            const opt = document.createElement('option');
-            opt.value = g; opt.innerText = g;
-            govSel.appendChild(opt);
-        });
-    } else {
-        govSel.disabled = true;
-    }
-    if (wholeBtn) {
-        wholeBtn.style.display = country ? 'inline-flex' : 'none';
-        wholeBtn.innerHTML = `<i class="fas fa-globe-africa"></i> استهدف كل ${country}`;
-    }
-};
-window.addWholeCountryTarget = () => {
-    const country = document.getElementById('countrySelect').value;
-    if (!country) return;
-    addLocationTag(country);
-};
-window.addGovernorateTarget = () => {
-    const country = document.getElementById('countrySelect').value;
-    const gov = document.getElementById('governorateSelect').value;
-    if (!country || !gov) return;
-    addLocationTag(`${country} - ${gov}`);
-    document.getElementById('governorateSelect').value = '';
-};
-function addLocationTag(val) {
-    if (adData.locations.includes(val)) return;
-    adData.locations.push(val);
-    renderLocations();
-}
-window.removeLocation = (i) => { adData.locations.splice(i, 1); renderLocations(); };
-function renderLocations() {
-    document.getElementById('locationTags').innerHTML = adData.locations.map((t, i) =>
-        `<span class="tag">${t} <i class="fas fa-times" onclick="window.removeLocation(${i})"></i></span>`).join('');
-    const hint = document.getElementById('locationHint');
-    if (hint) hint.innerText = adData.locations.length
-        ? `سيظهر الإعلان فقط لمن حدد إحدى هذه المناطق فعلياً في بروفايله (${adData.locations.length} منطقة مستهدفة)`
-        : 'مطلوب: حدد دولة واحدة على الأقل ليتم تفعيل استهداف الإعلان جغرافياً';
-}
-
-window.uploadAdMedia = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    const type = file.type.startsWith('video') ? 'video' : 'image';
-    const btn = document.getElementById('uploadBtn');
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
-    btn.disabled = true;
-    try {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('type', type);
-        fd.append('user_id', 'admin');
-        const res = await fetch(MEDIA_WORKER_URL + '/upload', { method: 'POST', body: fd });
-        const data = await res.json();
-        adData.mediaUrl = data.secure_url;
-        adData.mediaType = type;
-        document.getElementById('mediaPreviewWrap').innerHTML = type === 'image'
-            ? `<img src="${data.secure_url}" style="max-width:100%;max-height:220px;border-radius:10px;object-fit:cover;">`
-            : `<video src="${data.secure_url}" controls style="max-width:100%;max-height:220px;border-radius:10px;"></video>`;
-        btn.innerHTML = '<i class="fas fa-check"></i> تم الرفع';
-        updatePreview();
-    } catch (err) {
-        btn.innerHTML = '<i class="fas fa-upload"></i> رفع صورة / فيديو';
-        btn.disabled = false;
-        showMsg('فشل رفع الملف، حاول مرة أخرى.', 'error');
-    }
-};
-
-function calcTotal() {
-    return adData.budgetType === 'daily' ? adData.budget * adData.duration : adData.budget;
-}
-
-let walletEgp = 0;
-async function refreshWalletBalance() {
-    const line = document.getElementById('walletBalanceLine'), btn = document.getElementById('payNowBtn'), short = document.getElementById('walletShortage');
-    try {
-        const w = await loadWallet(savedUser);
-        walletEgp = w.balances.EGP?.available || 0;
-        const earnEgp = w.balances.EGP?.withdrawable || 0;
-        const total = calcTotal();
-        line.innerText = `${walletFmt(walletEgp, 'EGP')}${earnEgp > 0 ? ' (منها أرباح مجتمعاتك ' + walletFmt(earnEgp, 'EGP') + ')' : ''} — تكلفة الحملة ${walletFmt(total, 'EGP')}`;
-        const enough = walletEgp + 0.004 >= total;
-        short.style.display = enough ? 'none' : 'block';
-        btn.disabled = !enough;
-    } catch (e) { line.innerText = 'تعذر تحميل الرصيد'; btn.disabled = true; }
-}
-window.refreshWalletBalance = refreshWalletBalance;
-
-window.submitAd = async () => {
-    const btn = document.getElementById('payNowBtn');
-    if (btn.disabled) return;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري المعالجة...';
-    btn.disabled = true;
-    try {
-        adData.status = 'pending_review';
-        adData.totalBudget = calcTotal();
-        adData.createdAt = Date.now();
-        adData.startTimestamp = adData.startDate ? new Date(adData.startDate).setHours(0, 0, 0, 0) : Date.now();
-        adData.endTimestamp = adData.startTimestamp + (adData.duration || 1) * 86400000;
-        await submitFundedAd({ ...adData });      // يحجز الميزانية وينشئ الإعلان في عملية واحدة
-        document.getElementById('step5').style.display = 'none';
-        document.getElementById('successPanel').style.display = 'flex';
-    } catch (err) {
-        console.error(err);
-        btn.innerHTML = '<i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة';
-        showMsg(err instanceof WalletError ? err.message : 'حدث خطأ، يرجى المحاولة مجدداً.', 'error');
-        refreshWalletBalance();
-    }
-};
-
-function updatePreview() {
-    const p = document.getElementById('adPreview');
-    const d = adData;
-    const mediaHtml = d.mediaUrl
-        ? (d.mediaType === 'image' ? `<img src="${d.mediaUrl}" style="width:100%;height:180px;object-fit:cover;">` : `<video src="${d.mediaUrl}" muted loop autoplay style="width:100%;height:180px;object-fit:cover;"></video>`)
-        : `<div style="width:100%;height:180px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fas fa-image fa-2x"></i></div>`;
-    p.innerHTML = `
-        <div class="preview-post">
-            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;">
-                <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;">${(savedUser||'').charAt(0).toUpperCase()}</div>
-                <div>
-                    <div style="font-weight:700;font-size:13px;">${savedUser||'المعلن'}</div>
-                    <div style="font-size:11px;color:#94a3b8;">ممول · <i class="fas fa-globe-americas"></i></div>
-                </div>
-            </div>
-            <div style="padding:0 12px 8px;font-size:13px;color:#334155;">${d.description || 'وصف إعلانك...'}</div>
-            ${mediaHtml}
-            <div style="padding:10px 12px;border-top:1px solid #e2e8f0;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;">
-                <div>
-                    <div style="font-size:13px;font-weight:700;color:#0f172a;">${d.headline || 'عنوان الإعلان'}</div>
-                    <div style="font-size:11px;color:#64748b;">${d.destinationUrl || 'رابط الموقع'}</div>
-                </div>
-                <button style="background:#2563eb;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;font-family:Cairo,sans-serif;cursor:pointer;">${d.cta}</button>
-            </div>
-            <div style="padding:6px 12px;display:flex;gap:15px;border-top:1px solid #e2e8f0;">
-                <span style="font-size:12px;color:#64748b;cursor:pointer;"><i class="far fa-thumbs-up"></i> إعجاب</span>
-                <span style="font-size:12px;color:#64748b;cursor:pointer;"><i class="far fa-comment"></i> تعليق</span>
-                <span style="font-size:12px;color:#64748b;cursor:pointer;"><i class="fas fa-share"></i> مشاركة</span>
-            </div>
-        </div>`;
-}
-
-function showMsg(msg, type) {
-    const el = document.getElementById('msgToast');
-    el.innerText = msg;
-    el.className = 'msg-toast show ' + type;
-    setTimeout(() => el.classList.remove('show'), 3000);
-}
-</script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Cairo,sans-serif;background:#f1f5f9;color:#0f172a;min-height:100vh}
-.top-bar{background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
-.top-bar .logo{font-size:20px;font-weight:900;background:linear-gradient(135deg,#2563eb,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer}
-.user-badge{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#475569}
-.user-badge .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
-.steps-bar{display:flex;align-items:center;justify-content:center;gap:0;padding:20px;flex-wrap:wrap}
-.step-dot{width:36px;height:36px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#94a3b8;transition:.3s;cursor:default;flex-shrink:0}
-.step-dot.active{border-color:#2563eb;background:#2563eb;color:#fff}
-.step-dot.done{border-color:#10b981;background:#10b981;color:#fff}
-.step-line{width:50px;height:2px;background:#e2e8f0;flex-shrink:0}
-.step-label{font-size:10px;color:#94a3b8;margin-top:4px;text-align:center;white-space:nowrap}
-.main-grid{display:grid;grid-template-columns:1fr 360px;gap:20px;max-width:1100px;margin:0 auto;padding:20px}
-@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
-.step-panel{display:none}
-.card{background:#fff;border-radius:16px;padding:24px;border:1px solid #e2e8f0;margin-bottom:16px}
-.card h3{font-size:16px;font-weight:800;margin-bottom:16px;color:#0f172a;display:flex;align-items:center;gap:8px}
-.card h3 i{color:#2563eb}
-.obj-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-@media(max-width:600px){.obj-grid{grid-template-columns:1fr 1fr}}
-.obj-card{border:2px solid #e2e8f0;border-radius:12px;padding:16px;text-align:center;cursor:pointer;transition:.2s}
-.obj-card:hover{border-color:#2563eb;background:#eff6ff}
-.obj-card.selected{border-color:#2563eb;background:#eff6ff}
-.obj-card i{font-size:24px;margin-bottom:8px;display:block}
-.obj-card .title{font-size:13px;font-weight:700}
-.obj-card .desc{font-size:11px;color:#64748b;margin-top:4px}
-.form-group{margin-bottom:16px}
-.form-group label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#374151}
-.form-group input,.form-group textarea,.form-group select{width:100%;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-family:Cairo,sans-serif;font-size:14px;outline:none;transition:.2s}
-.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:#2563eb}
-.form-group textarea{resize:vertical;min-height:80px}
-.char-count{font-size:11px;color:#94a3b8;text-align:left;margin-top:4px}
-.upload-area{border:2px dashed #cbd5e1;border-radius:12px;padding:30px;text-align:center;cursor:pointer;transition:.2s}
-.upload-area:hover{border-color:#2563eb;background:#eff6ff}
-.upload-btn{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border:none;padding:12px 24px;border-radius:10px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.range-wrap{display:flex;align-items:center;gap:12px}
-.range-wrap input[type=range]{flex:1;accent-color:#2563eb}
-.range-val{min-width:40px;text-align:center;font-weight:800;color:#2563eb}
-.gender-btn{border:2px solid #e2e8f0;background:#fff;padding:8px 20px;border-radius:8px;cursor:pointer;font-family:Cairo,sans-serif;font-size:13px;font-weight:700;transition:.2s}
-.gender-btn.active{border-color:#2563eb;background:#eff6ff;color:#2563eb}
-.tag{background:#eff6ff;color:#2563eb;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;margin:3px}
-.tag i{cursor:pointer;opacity:.7}
-.tag i:hover{opacity:1}
-.int-chips-wrap{display:flex;flex-wrap:wrap;gap:8px}
-.int-chip{border:2px solid #e2e8f0;border-radius:20px;padding:7px 14px;font-size:12.5px;font-weight:700;color:#475569;cursor:pointer;transition:.2s;user-select:none}
-.int-chip:hover{border-color:#7c3aed}
-.int-chip.selected{border-color:#7c3aed;background:#f5f3ff;color:#7c3aed}
-.targeting-hint{font-size:11.5px;color:#94a3b8;margin-top:8px;line-height:1.6}
-.budget-toggle{display:flex;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:12px}
-.budget-toggle button{flex:1;padding:10px;border:none;background:#fff;cursor:pointer;font-family:Cairo,sans-serif;font-size:13px;font-weight:700;color:#64748b;transition:.2s}
-.budget-toggle button.active{background:#2563eb;color:#fff}
-.budget-display{background:#f8fafc;border-radius:10px;padding:14px;margin-top:12px;text-align:center}
-.budget-total{font-size:24px;font-weight:900;color:#2563eb}
-.budget-label{font-size:12px;color:#64748b;margin-top:4px}
-.pay-card{border:2px solid #e2e8f0;border-radius:12px;padding:16px;cursor:pointer;display:flex;align-items:center;gap:12px;margin-bottom:10px;transition:.2s}
-.pay-card:hover{border-color:#2563eb}
-.pay-card.selected{border-color:#2563eb;background:#eff6ff}
-.pay-card i{font-size:24px;width:36px;text-align:center}
-.pay-card .pay-title{font-size:14px;font-weight:700}
-.pay-card .pay-sub{font-size:12px;color:#64748b}
-.btn-next{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border:none;padding:12px 32px;border-radius:12px;font-family:Cairo,sans-serif;font-size:15px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.2s;width:100%;justify-content:center;margin-top:8px}
-.btn-next:hover{opacity:.9}
-.btn-back{background:#f1f5f9;color:#475569;border:none;padding:12px 24px;border-radius:12px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px;width:100%;justify-content:center;display:inline-flex;align-items:center;gap:8px}
-.preview-card{background:#fff;border-radius:16px;border:1px solid #e2e8f0;position:sticky;top:80px}
-.preview-card h4{padding:16px;font-size:14px;font-weight:800;border-bottom:1px solid #e2e8f0;color:#0f172a}
-.preview-post{border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;font-family:Cairo,sans-serif;}
-.pay-btn{background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;padding:14px;border-radius:12px;font-family:Cairo,sans-serif;font-size:15px;font-weight:800;cursor:pointer;width:100%;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px}
-.pay-btn:disabled{opacity:.6;cursor:not-allowed}
-#successPanel{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:400px;text-align:center;padding:40px}
-.success-icon{width:80px;height:80px;border-radius:50%;background:#f0fdf4;color:#10b981;font-size:36px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
-.msg-toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);background:#0f172a;color:#fff;padding:12px 24px;border-radius:12px;font-size:14px;font-weight:700;transition:.3s;opacity:0;z-index:9999}
-.msg-toast.show{transform:translateX(-50%) translateY(0);opacity:1}
-.msg-toast.error{background:#ef4444}
-.steps-row{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:16px}
-.step-item{display:flex;flex-direction:column;align-items:center;gap:4px}
+:root {
+  --bg: #F3F6FA;
+  --surface: #FFFFFF;
+  --surface-2: #F8FAFC;
+  --navy: #13315C;
+  --teal: #1D8A99;
+  --teal-soft: rgba(29, 138, 153, 0.11);
+  --amber: #F39C2D;
+  --amber-soft: rgba(243, 156, 45, 0.14);
+  --brand-grad: linear-gradient(135deg, #13315C 0%, #1D8A99 100%);
+  --text: #0F172A;
+  --muted: #5B6B82;
+  --border: #E2E8F0;
+  --shadow: 0 8px 28px rgba(19, 49, 92, 0.07);
+  --radius: 18px;
+}
+body.theme-midnight {
+  --bg: #0D1623;
+  --surface: #142031;
+  --surface-2: #1A293E;
+  --navy: #E6F0FA;
+  --teal: #38BDF8;
+  --teal-soft: rgba(56, 189, 248, 0.14);
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, 0.14);
+  --brand-grad: linear-gradient(135deg, #1D8A99 0%, #0EA5E9 100%);
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --border: #24354D;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Cairo', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.25s, color 0.25s;
+}
+
+/* ── Top Header ── */
+.top-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+}
+.top-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--text);
+}
+.top-brand img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.top-brand .brand-txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.top-brand strong { font-size: 17px; font-weight: 900; color: var(--navy); }
+.top-brand span { font-size: 11px; font-weight: 700; color: var(--teal); }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.icon-pill-btn {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.2s;
+  text-decoration: none;
+}
+.icon-pill-btn:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+}
+.user-badge img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--teal);
+}
+
+/* ── Boot / Auth Overlay ── */
+#adsBootOverlay {
+  max-width: 480px;
+  margin: 70px auto;
+  padding: 36px 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+#adsStudioWrap { display: none; }
+
+/* ── Steps Bar ── */
+.steps-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  padding: 20px 16px 6px;
+  max-width: 720px;
+  margin: 0 auto;
+  overflow-x: auto;
+}
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.step-dot {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--muted);
+  transition: 0.25s;
+}
+.step-dot.active {
+  border-color: var(--teal);
+  background: var(--brand-grad);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(29, 138, 153, 0.35);
+}
+.step-dot.done {
+  border-color: #10b981;
+  background: #10b981;
+  color: #fff;
+}
+.step-line {
+  flex: 1;
+  min-width: 24px;
+  max-width: 72px;
+  height: 2px;
+  background: var(--border);
+  margin-bottom: 20px;
+}
+.step-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ── Main Layout ── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 370px;
+  gap: 22px;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 18px 20px 60px;
+}
+@media (max-width: 920px) {
+  .main-grid { grid-template-columns: 1fr; padding: 14px 12px 50px; }
+  .top-bar { padding: 10px 14px; }
+  .hide-sm { display: none !important; }
+}
+.step-panel { display: none; animation: fadeInUp 0.22s ease; }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 24px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.card h3 {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.card h3 i { color: var(--teal); }
+
+/* ── Objectives ── */
+.obj-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 600px) { .obj-grid { grid-template-columns: 1fr 1fr; } }
+.obj-card {
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 15px;
+  padding: 16px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.obj-card:hover { border-color: var(--teal); transform: translateY(-2px); }
+.obj-card.selected {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  box-shadow: 0 6px 16px rgba(29, 138, 153, 0.14);
+}
+.obj-card i { font-size: 24px; margin-bottom: 8px; display: block; }
+.obj-card .title { font-size: 13.5px; font-weight: 800; color: var(--text); }
+.obj-card .desc { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+/* ── Forms ── */
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 7px; color: var(--text); }
+.form-group input[type=text],
+.form-group input[type=url],
+.form-group input[type=date],
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: 0.2s;
+}
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+  border-color: var(--teal);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+.form-group textarea { resize: vertical; min-height: 86px; }
+.char-count { font-size: 11px; color: var(--muted); text-align: left; margin-top: 4px; font-weight: 700; }
+
+/* ── Upload ── */
+.upload-area {
+  border: 2px dashed var(--border);
+  background: var(--surface-2);
+  border-radius: 16px;
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.upload-area:hover, .upload-area.drag-over {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.upload-btn {
+  background: var(--brand-grad);
+  color: #fff;
+  border: none;
+  padding: 11px 24px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Targeting & Range ── */
+.range-wrap { display: flex; align-items: center; gap: 12px; }
+.range-wrap input[type=range] { flex: 1; accent-color: var(--teal); }
+.range-val {
+  min-width: 52px;
+  text-align: center;
+  font-weight: 900;
+  color: var(--teal);
+  background: var(--teal-soft);
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.gender-btn {
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 8px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s;
+}
+.gender-btn.active { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.tag {
+  background: var(--teal-soft);
+  color: var(--teal);
+  border: 1px solid rgba(29, 138, 153, 0.25);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 3px;
+}
+.tag i { cursor: pointer; opacity: 0.75; }
+.tag i:hover { opacity: 1; color: #ef4444; }
+.int-chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.int-chip {
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: 0.2s;
+  user-select: none;
+}
+.int-chip:hover { border-color: var(--teal); color: var(--teal); }
+.int-chip.selected { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+.targeting-hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.65; }
+
+/* ── Reach Estimator ── */
+.reach-box {
+  background: linear-gradient(135deg, rgba(19, 49, 92, 0.06), rgba(29, 138, 153, 0.1));
+  border: 1px solid rgba(29, 138, 153, 0.25);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.reach-box .r-val { font-size: 18px; font-weight: 900; color: var(--teal); }
+.reach-box .r-lbl { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+/* ── Budget & Payment ── */
+.budget-toggle {
+  display: flex;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  background: var(--surface-2);
+}
+.budget-toggle button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  transition: 0.2s;
+}
+.budget-toggle button.active { background: var(--brand-grad); color: #fff; }
+.budget-display {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 12px;
+  text-align: center;
+}
+.budget-total { font-size: 28px; font-weight: 900; color: var(--teal); }
+.budget-label { font-size: 12.5px; color: var(--muted); margin-top: 4px; font-weight: 700; }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.summary-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.summary-item span { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+.summary-item strong { font-size: 13.5px; color: var(--text); font-weight: 800; }
+
+.pay-card {
+  border: 1.5px solid var(--teal);
+  background: var(--teal-soft);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pay-card i { font-size: 24px; color: var(--teal); }
+.pay-card .pay-title { font-size: 14px; font-weight: 800; color: var(--text); }
+.pay-card .pay-sub { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
+/* ── Buttons ── */
+.nav-btns { display: flex; gap: 10px; margin-top: 8px; }
+.btn-next {
+  background: var(--brand-grad);
+  color: #fff;
+  border: none;
+  padding: 13px 28px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: 0.2s;
+  flex: 1;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(19, 49, 92, 0.2);
+}
+.btn-next:hover { opacity: 0.93; transform: translateY(-1px); }
+.btn-back {
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  padding: 13px 20px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+.btn-back:hover { border-color: var(--teal); color: var(--teal); }
+.pay-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+  border: none;
+  padding: 14px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+}
+.pay-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+
+/* ── Live Preview Card ── */
+.preview-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  position: sticky;
+  top: 78px;
+  overflow: hidden;
+}
+.preview-card h4 {
+  padding: 15px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.preview-badge {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: 800;
+}
+.preview-post {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.pv-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.pv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* ── Success & Toast ── */
+#successPanel {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  text-align: center;
+  padding: 40px 24px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.success-icon {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  font-size: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+}
+.msg-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #13315C;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: 0.3s;
+  opacity: 0;
+  z-index: 9999;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.msg-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.msg-toast.error { background: #dc2626; }
+.msg-toast.success { background: #059669; }
 </style>
 </head>
 <body>
 
 <div class="top-bar">
-    <div class="logo" onclick="window.location.href='index.html'">مجتمعنا</div>
-    <div style="font-size:16px;font-weight:900;color:#2563eb;">مدير الإعلانات</div>
-    <div class="user-badge">
-        <div class="av" id="adOwnerAv"></div>
-        <span id="adOwner"></span>
+  <a class="top-brand" href="index.html">
+    <img src="logo-mark.png" alt="مجتمعنا">
+    <div class="brand-txt">
+      <strong>مجتمعنا</strong>
+      <span>استوديو الإعلانات الممولة</span>
     </div>
+  </a>
+  <div class="top-actions">
+    <button type="button" class="icon-pill-btn" id="adsThemeToggle" onclick="window.toggleAdsTheme()" title="تبديل الوضع النهاري / الليلي">
+      <i class="fas fa-moon" id="adsThemeIcon"></i>
+      <span class="hide-sm" id="adsThemeLabel">الليل الهادئ</span>
+    </button>
+    <a href="index.html" class="icon-pill-btn">
+      <i class="fas fa-arrow-right"></i>
+      <span class="hide-sm">العودة للمنصة</span>
+    </a>
+    <div class="user-badge" id="adsUserBadge" style="display:none;">
+      <img id="adOwnerAv" src="avatar-male.jpg" alt="">
+      <span id="adOwner"></span>
+    </div>
+  </div>
 </div>
 
-<!-- خطوات -->
+<!-- شاشة التحقق من الجلسة -->
+<div id="adsBootOverlay">
+  <i class="fas fa-spinner fa-spin" style="font-size:32px;color:var(--teal);margin-bottom:14px;display:block;"></i>
+  <h3 style="font-size:18px;font-weight:900;margin-bottom:8px;">جارٍ تجهيز استوديو الإعلانات...</h3>
+  <p style="font-size:13px;color:var(--muted);">يتم التحقق من حسابك ورصيد محفظتك بأمان</p>
+</div>
+
+<div id="adsStudioWrap">
+<!-- شريط الخطوات القابل للنقر -->
 <div class="steps-row">
-    <div class="step-item"><div class="step-dot active" id="sd1">1</div><div class="step-label">الهدف</div></div>
-    <div class="step-line"></div>
-    <div class="step-item"><div class="step-dot" id="sd2">2</div><div class="step-label">المحتوى</div></div>
-    <div class="step-line"></div>
-    <div class="step-item"><div class="step-dot" id="sd3">3</div><div class="step-label">الوسائط</div></div>
-    <div class="step-line"></div>
-    <div class="step-item"><div class="step-dot" id="sd4">4</div><div class="step-label">الجمهور</div></div>
-    <div class="step-line"></div>
-    <div class="step-item"><div class="step-dot" id="sd5">5</div><div class="step-label">الميزانية</div></div>
+  <div class="step-item" onclick="window.jumpToStep(1)"><div class="step-dot active" id="sd1">1</div><div class="step-label">الهدف</div></div>
+  <div class="step-line"></div>
+  <div class="step-item" onclick="window.jumpToStep(2)"><div class="step-dot" id="sd2">2</div><div class="step-label">المحتوى</div></div>
+  <div class="step-line"></div>
+  <div class="step-item" onclick="window.jumpToStep(3)"><div class="step-dot" id="sd3">3</div><div class="step-label">الوسائط</div></div>
+  <div class="step-line"></div>
+  <div class="step-item" onclick="window.jumpToStep(4)"><div class="step-dot" id="sd4">4</div><div class="step-label">الجمهور</div></div>
+  <div class="step-line"></div>
+  <div class="step-item" onclick="window.jumpToStep(5)"><div class="step-dot" id="sd5">5</div><div class="step-label">الميزانية</div></div>
 </div>
 
 <div class="main-grid">
@@ -438,241 +664,811 @@ body{font-family:Cairo,sans-serif;background:#f1f5f9;color:#0f172a;min-height:10
 
 <!-- الخطوة 1: الهدف -->
 <div class="step-panel" id="step1">
-<div class="card">
-    <h3><i class="fas fa-bullseye"></i> اختر هدف إعلانك</h3>
+  <div class="card">
+    <h3><i class="fas fa-bullseye"></i> اختر هدف حملتك الإعلانية</h3>
     <div class="obj-grid">
-        <div class="obj-card" onclick="window.selectObjective('awareness',this)">
-            <i class="fas fa-eye" style="color:#f59e0b;"></i>
-            <div class="title">الوعي بالعلامة</div>
-            <div class="desc">أوصل إعلانك لأكبر عدد</div>
-        </div>
-        <div class="obj-card" onclick="window.selectObjective('traffic',this)">
-            <i class="fas fa-mouse-pointer" style="color:#2563eb;"></i>
-            <div class="title">زيادة الزيارات</div>
-            <div class="desc">وجّه الناس لموقعك</div>
-        </div>
-        <div class="obj-card" onclick="window.selectObjective('engagement',this)">
-            <i class="fas fa-heart" style="color:#ef4444;"></i>
-            <div class="title">التفاعل</div>
-            <div class="desc">المزيد من الإعجابات والتعليقات</div>
-        </div>
-        <div class="obj-card" onclick="window.selectObjective('leads',this)">
-            <i class="fas fa-user-plus" style="color:#10b981;"></i>
-            <div class="title">توليد العملاء</div>
-            <div class="desc">اجمع بيانات العملاء المحتملين</div>
-        </div>
-        <div class="obj-card" onclick="window.selectObjective('sales',this)">
-            <i class="fas fa-shopping-cart" style="color:#7c3aed;"></i>
-            <div class="title">المبيعات</div>
-            <div class="desc">حوّل الزوار لعملاء</div>
-        </div>
-        <div class="obj-card" onclick="window.selectObjective('video_views',this)">
-            <i class="fas fa-play-circle" style="color:#0891b2;"></i>
-            <div class="title">مشاهدات الفيديو</div>
-            <div class="desc">زد مشاهدات فيديوهاتك</div>
-        </div>
+      <div class="obj-card" data-obj="awareness" onclick="window.selectObjective('awareness',this)">
+        <i class="fas fa-eye" style="color:#f59e0b;"></i>
+        <div class="title">الوعي بالعلامة</div>
+        <div class="desc">أوصل إعلانك لأكبر عدد من الأعضاء</div>
+      </div>
+      <div class="obj-card" data-obj="traffic" onclick="window.selectObjective('traffic',this)">
+        <i class="fas fa-arrow-up-right-from-square" style="color:#1D8A99;"></i>
+        <div class="title">زيادة الزيارات</div>
+        <div class="desc">وجّه الزوار إلى موقعك أو متجرك</div>
+      </div>
+      <div class="obj-card" data-obj="engagement" onclick="window.selectObjective('engagement',this)">
+        <i class="fas fa-heart" style="color:#ef4444;"></i>
+        <div class="title">التفاعل والنقاش</div>
+        <div class="desc">المزيد من التقدير والردود وإعادة النشر</div>
+      </div>
+      <div class="obj-card" data-obj="leads" onclick="window.selectObjective('leads',this)">
+        <i class="fas fa-user-plus" style="color:#10b981;"></i>
+        <div class="title">جذب العملاء</div>
+        <div class="desc">تواصل مباشر مع مهتمين حقيقيين</div>
+      </div>
+      <div class="obj-card" data-obj="sales" onclick="window.selectObjective('sales',this)">
+        <i class="fas fa-bag-shopping" style="color:#7c3aed;"></i>
+        <div class="title">المبيعات</div>
+        <div class="desc">حوّل المهتمين إلى مشترين فعليين</div>
+      </div>
+      <div class="obj-card" data-obj="video_views" onclick="window.selectObjective('video_views',this)">
+        <i class="fas fa-circle-play" style="color:#0284c7;"></i>
+        <div class="title">مشاهدات الفيديو</div>
+        <div class="desc">اعرض فيديوهاتك للجمهور المناسب</div>
+      </div>
     </div>
-</div>
-<div class="form-group">
-    <label>اسم الحملة الإعلانية</label>
-    <input type="text" placeholder="مثال: حملة رمضان 2026" oninput="window.updateField('adName',this.value)">
-</div>
-<button class="btn-next" onclick="window.nextStep(2)">التالي <i class="fas fa-arrow-left"></i></button>
+    <div class="form-group" style="margin-top:18px;margin-bottom:0;">
+      <label>اسم الحملة الإعلانية (لتمييزها في تقاريرك)</label>
+      <input type="text" id="adNameInput" placeholder="مثال: عروض الصيف 2026" oninput="window.updateField('adName',this.value)">
+    </div>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-next" onclick="window.nextStep(2)">التالي: محتوى الإعلان <i class="fas fa-arrow-left"></i></button>
+  </div>
 </div>
 
 <!-- الخطوة 2: المحتوى -->
 <div class="step-panel" id="step2">
-<div class="card">
-    <h3><i class="fas fa-pen-nib"></i> محتوى الإعلان</h3>
+  <div class="card">
+    <h3><i class="fas fa-pen-nib"></i> صياغة محتوى الإعلان</h3>
     <div class="form-group">
-        <label>العنوان الرئيسي <span style="color:#ef4444">*</span></label>
-        <input type="text" maxlength="40" placeholder="عنوان جذاب لا يتجاوز 40 حرفاً" oninput="window.updateField('headline',this.value);document.getElementById('hlCount').innerText=this.value.length+'/40'">
-        <div class="char-count" id="hlCount">0/40</div>
+      <label>العنوان الرئيسي <span style="color:#ef4444">*</span></label>
+      <input type="text" id="headlineInput" maxlength="40" placeholder="عنوان جذاب لا يتجاوز 40 حرفاً" oninput="window.updateField('headline',this.value);document.getElementById('hlCount').innerText=this.value.length+'/40'">
+      <div class="char-count" id="hlCount">0/40</div>
     </div>
     <div class="form-group">
-        <label>النص الأساسي <span style="color:#ef4444">*</span></label>
-        <textarea maxlength="125" placeholder="وصف مختصر جذاب لا يتجاوز 125 حرفاً" oninput="window.updateField('description',this.value);document.getElementById('descCount').innerText=this.value.length+'/125'"></textarea>
-        <div class="char-count" id="descCount">0/125</div>
+      <label>النص الأساسي <span style="color:#ef4444">*</span></label>
+      <textarea id="descInput" maxlength="125" placeholder="وصف مختصر وواضح يبرز ميزة منتجك أو خدمتك (حتى 125 حرفاً)" oninput="window.updateField('description',this.value);document.getElementById('descCount').innerText=this.value.length+'/125'"></textarea>
+      <div class="char-count" id="descCount">0/125</div>
     </div>
     <div class="form-group">
-        <label>رابط الوجهة</label>
-        <input type="url" placeholder="https://موقعك.com" oninput="window.updateField('destinationUrl',this.value)">
+      <label>رابط الوجهة (موقعك، واتساب، أو صفحة المنتج)</label>
+      <input type="url" id="destUrlInput" placeholder="https://example.com" oninput="window.updateField('destinationUrl',this.value)">
     </div>
-    <div class="form-group">
-        <label>زر الدعوة للفعل (CTA)</label>
-        <select onchange="window.selectCTA(this.value)">
-            <option value="اعرف المزيد">اعرف المزيد</option>
-            <option value="تسوق الآن">تسوق الآن</option>
-            <option value="تواصل معنا">تواصل معنا</option>
-            <option value="سجل الآن">سجل الآن</option>
-            <option value="احجز الآن">احجز الآن</option>
-            <option value="اشترك">اشترك</option>
-            <option value="حمّل التطبيق">حمّل التطبيق</option>
-            <option value="احصل على عرض">احصل على عرض</option>
-        </select>
+    <div class="form-group" style="margin-bottom:0;">
+      <label>زر الدعوة للفعل (CTA)</label>
+      <select id="ctaSelect" onchange="window.selectCTA(this.value)">
+        <option value="اعرف المزيد">اعرف المزيد</option>
+        <option value="تسوق الآن">تسوق الآن</option>
+        <option value="تواصل معنا">تواصل معنا</option>
+        <option value="سجل الآن">سجل الآن</option>
+        <option value="احجز الآن">احجز الآن</option>
+        <option value="اشترك">اشترك</option>
+        <option value="حمّل التطبيق">حمّل التطبيق</option>
+        <option value="احصل على عرض">احصل على عرض</option>
+      </select>
     </div>
-</div>
-<button class="btn-back" onclick="window.prevStep(1)"><i class="fas fa-arrow-right"></i> السابق</button>
-<button class="btn-next" onclick="window.nextStep(3)">التالي <i class="fas fa-arrow-left"></i></button>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-back" onclick="window.prevStep(1)"><i class="fas fa-arrow-right"></i> السابق</button>
+    <button class="btn-next" onclick="window.nextStep(3)">التالي: الوسائط <i class="fas fa-arrow-left"></i></button>
+  </div>
 </div>
 
 <!-- الخطوة 3: الوسائط -->
 <div class="step-panel" id="step3">
-<div class="card">
-    <h3><i class="fas fa-images"></i> صورة / فيديو الإعلان</h3>
-    <div class="upload-area" onclick="document.getElementById('adMediaInput').click()">
-        <i class="fas fa-cloud-upload-alt" style="font-size:36px;color:#94a3b8;margin-bottom:10px;display:block;"></i>
-        <p style="font-size:14px;color:#475569;font-weight:700;">اسحب الملف هنا أو اضغط لاختياره</p>
-        <p style="font-size:12px;color:#94a3b8;margin-top:6px;">صور: JPG, PNG (حتى 10MB) · فيديو: MP4 (حتى 50MB)</p>
-        <p style="font-size:12px;color:#2563eb;margin-top:8px;font-weight:700;">الحجم المثالي: 1200 × 628 بكسل</p>
+  <div class="card">
+    <h3><i class="fas fa-photo-film"></i> صورة أو فيديو الإعلان</h3>
+    <div class="upload-area" id="adDropZone" onclick="document.getElementById('adMediaInput').click()">
+      <i class="fas fa-cloud-arrow-up" style="font-size:38px;color:var(--teal);margin-bottom:10px;display:block;"></i>
+      <p style="font-size:14.5px;color:var(--text);font-weight:800;">اسحب الصورة أو الفيديو وأفلته هنا، أو اضغط للاختيار</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;">صور: JPG, PNG, WebP (حتى 10MB) · فيديو: MP4 (حتى 50MB)</p>
+      <p style="font-size:12px;color:var(--teal);margin-top:8px;font-weight:800;">المقاس المثالي: 1200 × 628 بكسل</p>
     </div>
     <input type="file" id="adMediaInput" accept="image/*,video/*" style="display:none" onchange="window.uploadAdMedia(event)">
     <div style="text-align:center;margin-top:16px;">
-        <button class="upload-btn" id="uploadBtn" onclick="document.getElementById('adMediaInput').click()">
-            <i class="fas fa-upload"></i> رفع صورة / فيديو
-        </button>
+      <button type="button" class="upload-btn" id="uploadBtn" onclick="document.getElementById('adMediaInput').click()">
+        <i class="fas fa-upload"></i> اختيار صورة / فيديو
+      </button>
     </div>
     <div id="mediaPreviewWrap" style="margin-top:16px;text-align:center;"></div>
-</div>
-<button class="btn-back" onclick="window.prevStep(2)"><i class="fas fa-arrow-right"></i> السابق</button>
-<button class="btn-next" onclick="window.nextStep(4)">التالي <i class="fas fa-arrow-left"></i></button>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-back" onclick="window.prevStep(2)"><i class="fas fa-arrow-right"></i> السابق</button>
+    <button class="btn-next" onclick="window.nextStep(4)">التالي: الجمهور <i class="fas fa-arrow-left"></i></button>
+  </div>
 </div>
 
 <!-- الخطوة 4: الجمهور -->
 <div class="step-panel" id="step4">
-<div class="card">
-    <h3><i class="fas fa-users"></i> تحديد الجمهور المستهدف</h3>
+  <div class="card">
+    <h3><i class="fas fa-users-viewfinder"></i> تحديد الجمهور المستهدف</h3>
     <div class="form-group">
-        <label>المناطق الجغرافية <span style="color:#ef4444">*</span></label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <select id="countrySelect" onchange="window.onCountrySelected()" style="flex:1;min-width:160px;">
-                <option value="">اختر الدولة...</option>
-            </select>
-            <select id="governorateSelect" onchange="window.addGovernorateTarget()" style="flex:1;min-width:160px;" disabled>
-                <option value="">اختر المحافظة/الولاية...</option>
-            </select>
+      <label>المناطق الجغرافية <span style="color:#ef4444">*</span></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <select id="countrySelect" onchange="window.onCountrySelected()" style="flex:1;min-width:160px;">
+          <option value="">اختر الدولة...</option>
+        </select>
+        <select id="governorateSelect" onchange="window.addGovernorateTarget()" style="flex:1;min-width:160px;" disabled>
+          <option value="">اختر المحافظة/الولاية...</option>
+        </select>
+      </div>
+      <button type="button" id="addWholeCountryBtn" onclick="window.addWholeCountryTarget()" style="display:none;margin-top:9px;background:var(--navy);color:#fff;border:none;padding:8px 16px;border-radius:10px;cursor:pointer;font-family:inherit;font-weight:800;font-size:12.5px;align-items:center;gap:6px;">
+        <i class="fas fa-globe-africa"></i> استهدف الدولة كاملة
+      </button>
+      <div id="locationTags" style="margin-top:10px;"></div>
+      <div id="locationHint" class="targeting-hint"></div>
+    </div>
+    <div class="form-group">
+      <label>الفئة العمرية</label>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+        <div style="flex:1;min-width:140px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">من <b id="ageMinVal">18</b> سنة</div>
+          <input type="range" id="ageMinRange" min="13" max="65" value="18" style="width:100%;accent-color:var(--teal);" oninput="window.updateField('ageMin',this.value);document.getElementById('ageMinVal').innerText=this.value">
         </div>
-        <button type="button" id="addWholeCountryBtn" onclick="window.addWholeCountryTarget()" style="display:none;margin-top:8px;background:#0f172a;color:#fff;border:none;padding:8px 16px;border-radius:10px;cursor:pointer;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px;align-items:center;gap:6px;">
-            <i class="fas fa-globe-africa"></i> استهدف الدولة كاملة
-        </button>
-        <div id="locationTags" style="margin-top:8px;"></div>
-        <div id="locationHint" class="targeting-hint"></div>
-    </div>
-    <div class="form-group">
-        <label>الفئة العمرية</label>
-        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
-            <div style="flex:1;">
-                <div style="font-size:12px;color:#64748b;margin-bottom:6px;">من <b id="ageMinVal">18</b> سنة</div>
-                <input type="range" min="13" max="65" value="18" oninput="window.updateField('ageMin',this.value);document.getElementById('ageMinVal').innerText=this.value">
-            </div>
-            <div style="flex:1;">
-                <div style="font-size:12px;color:#64748b;margin-bottom:6px;">إلى <b id="ageMaxVal">65</b> سنة</div>
-                <input type="range" min="13" max="65" value="65" oninput="window.updateField('ageMax',this.value);document.getElementById('ageMaxVal').innerText=this.value">
-            </div>
+        <div style="flex:1;min-width:140px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">إلى <b id="ageMaxVal">65</b> سنة</div>
+          <input type="range" id="ageMaxRange" min="13" max="65" value="65" style="width:100%;accent-color:var(--teal);" oninput="window.updateField('ageMax',this.value);document.getElementById('ageMaxVal').innerText=this.value">
         </div>
-        <div class="targeting-hint">يعتمد على تاريخ الميلاد المسجل في بروفايل المستخدم؛ من لم يحدده سيظل مؤهلاً لرؤية الإعلان</div>
+      </div>
     </div>
     <div class="form-group">
-        <label>الجنس</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="gender-btn active" onclick="window.selectGender('all',this)">الكل</button>
-            <button class="gender-btn" onclick="window.selectGender('male',this)">ذكور فقط</button>
-            <button class="gender-btn" onclick="window.selectGender('female',this)">إناث فقط</button>
-        </div>
-        <div class="targeting-hint">يعتمد على الجنس المسجل في بروفايل المستخدم (اختياري)؛ من لم يحدده سيظل مؤهلاً لرؤية الإعلان</div>
+      <label>الجنس</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="gender-btn active" data-gender="all" onclick="window.selectGender('all',this)">الكل</button>
+        <button type="button" class="gender-btn" data-gender="male" onclick="window.selectGender('male',this)">ذكور فقط</button>
+        <button type="button" class="gender-btn" data-gender="female" onclick="window.selectGender('female',this)">إناث فقط</button>
+      </div>
     </div>
-    <div class="form-group">
-        <label>الاهتمامات</label>
-        <div id="interestChips" class="int-chips-wrap"></div>
-        <div id="interestHint" class="targeting-hint"></div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label>الاهتمامات (اختياري)</label>
+      <div id="interestChips" class="int-chips-wrap"></div>
+      <div id="interestHint" class="targeting-hint"></div>
     </div>
-</div>
-<button class="btn-back" onclick="window.prevStep(3)"><i class="fas fa-arrow-right"></i> السابق</button>
-<button class="btn-next" onclick="window.nextStep(5)">التالي <i class="fas fa-arrow-left"></i></button>
+    <div class="reach-box">
+      <div>
+        <div class="r-lbl"><i class="fas fa-chart-line" style="color:var(--teal);margin-left:5px;"></i> الوصول التقديري للحملة</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">بناءً على الميزانية ونطاق الاستهداف المختار</div>
+      </div>
+      <div class="r-val" id="estReachStep4">2,100 – 4,800 مشاهدة</div>
+    </div>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-back" onclick="window.prevStep(3)"><i class="fas fa-arrow-right"></i> السابق</button>
+    <button class="btn-next" onclick="window.nextStep(5)">التالي: الميزانية والدفع <i class="fas fa-arrow-left"></i></button>
+  </div>
 </div>
 
 <!-- الخطوة 5: الميزانية والدفع -->
 <div class="step-panel" id="step5">
-<div class="card">
-    <h3><i class="fas fa-wallet"></i> الميزانية والجدول الزمني</h3>
+  <div class="card">
+    <h3><i class="fas fa-sliders"></i> الميزانية والجدول الزمني</h3>
     <div class="budget-toggle">
-        <button class="active" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active');window.updateField('budgetType','daily')">ميزانية يومية</button>
-        <button onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active');window.updateField('budgetType','total')">ميزانية إجمالية</button>
+      <button type="button" id="btDaily" class="active" onclick="window.setBudgetType('daily')">ميزانية يومية</button>
+      <button type="button" id="btTotal" onclick="window.setBudgetType('total')">ميزانية إجمالية</button>
     </div>
     <div class="form-group">
-        <label id="budgetLabel">الميزانية اليومية (بالجنيه المصري)</label>
-        <div class="range-wrap">
-            <input type="range" min="10" max="5000" step="10" value="50" oninput="window.updateField('budget',this.value);document.getElementById('budgetVal').innerText=this.value">
-            <span class="range-val" id="budgetVal">50</span> ج.م
-        </div>
-        <div class="targeting-hint" id="budgetHint">سيتم إنفاق هذا المبلغ كل يوم طوال مدة الإعلان</div>
+      <label id="budgetLabel">الميزانية اليومية (بالجنيه المصري)</label>
+      <div class="range-wrap">
+        <input type="range" id="budgetRange" min="10" max="5000" step="10" value="50" oninput="window.updateField('budget',this.value);document.getElementById('budgetVal').innerText=this.value">
+        <span class="range-val" id="budgetVal">50</span> <span style="font-size:13px;font-weight:700;color:var(--muted);">ج.م</span>
+      </div>
+      <div class="targeting-hint" id="budgetHint">سيتم إنفاق هذا المبلغ كل يوم طوال مدة الإعلان</div>
     </div>
     <div class="form-group">
-        <label>مدة الإعلان (بالأيام)</label>
-        <div class="range-wrap">
-            <input type="range" min="1" max="30" value="7" oninput="window.updateField('duration',this.value);document.getElementById('durationVal').innerText=this.value">
-            <span class="range-val" id="durationVal">7</span> أيام
-        </div>
+      <label>مدة الإعلان (بالأيام)</label>
+      <div class="range-wrap">
+        <input type="range" id="durationRange" min="1" max="30" value="7" oninput="window.updateField('duration',this.value);document.getElementById('durationVal').innerText=this.value">
+        <span class="range-val" id="durationVal">7</span> <span style="font-size:13px;font-weight:700;color:var(--muted);">أيام</span>
+      </div>
     </div>
     <div class="form-group">
-        <label>تاريخ البداية</label>
-        <input type="date" id="startDate" oninput="window.updateField('startDate',this.value)">
+      <label>تاريخ البداية</label>
+      <input type="date" id="startDate" oninput="window.updateField('startDate',this.value)">
     </div>
     <div class="budget-display">
-        <div class="budget-total" id="totalBudgetDisplay">350 ج.م</div>
-        <div class="budget-label" id="budgetTotalLabel">إجمالي الإنفاق المتوقع طوال 7 أيام</div>
-        <div class="targeting-hint" id="scheduleHint" style="margin-top:8px;"></div>
+      <div class="budget-total" id="totalBudgetDisplay">350 ج.م</div>
+      <div class="budget-label" id="budgetTotalLabel">إجمالي الإنفاق المتوقع طوال 7 أيام</div>
+      <div class="targeting-hint" id="scheduleHint" style="margin-top:8px;"></div>
     </div>
-</div>
+    <div class="reach-box">
+      <div class="r-lbl"><i class="fas fa-bolt" style="color:var(--amber);margin-left:5px;"></i> الوصول المتوقع طوال الحملة</div>
+      <div class="r-val" id="estReachStep5">2,100 – 4,800 مشاهدة</div>
+    </div>
+  </div>
 
-<div class="card">
-    <h3><i class="fas fa-wallet"></i> الدفع من رصيد المحفظة</h3>
-    <div class="pay-card selected" style="cursor:default">
-        <i class="fas fa-wallet" style="color:#2563eb;"></i>
-        <div style="flex:1"><div class="pay-title">رصيدك المتاح (إيداع + أرباح مجتمعاتك)</div><div class="pay-sub" id="walletBalanceLine">جارٍ التحميل...</div></div>
+  <div class="card">
+    <h3><i class="fas fa-clipboard-check"></i> ملخص الحملة والدفع من المحفظة</h3>
+    <div class="summary-grid" id="campaignSummaryGrid"></div>
+    <div class="pay-card">
+      <i class="fas fa-wallet"></i>
+      <div style="flex:1">
+        <div class="pay-title">رصيدك المتاح (إيداع + أرباح مجتمعاتك)</div>
+        <div class="pay-sub" id="walletBalanceLine">جارٍ تحميل رصيدك...</div>
+      </div>
     </div>
-    <div id="walletShortage" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;font-size:13px;color:#991b1b;line-height:1.8;margin-bottom:10px">
-        <i class="fas fa-triangle-exclamation"></i> رصيدك لا يكفي لهذه الحملة. <a href="index.html#/wallet" style="color:#1d4ed8;font-weight:800">أودِع رصيدًا من صفحة المحفظة</a> (أرباحك من المجتمعات تُحتسب تلقائيًا ضمن الرصيد) ثم عد لإكمال الإعلان (بياناتك هنا لن تُحفظ، فأكمل في نفس الصفحة إن أمكن).
+    <div id="walletShortage" style="display:none;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:12px;padding:12px 14px;font-size:13px;color:#ef4444;line-height:1.8;margin-bottom:12px;">
+      <i class="fas fa-triangle-exclamation"></i> رصيدك لا يكفي لهذه الحملة.
+      <a href="index.html#/wallet" style="color:var(--teal);font-weight:900;text-decoration:underline;">أودِع رصيدًا من صفحة المحفظة</a>
+      — لا تقلق، مسودة إعلانك محفوظة تلقائياً وستجدها جاهزة عند عودتك!
     </div>
-    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px;font-size:13px;color:#1e3a8a;line-height:1.8;">
-        <i class="fas fa-info-circle" style="color:#2563eb;"></i>
-        <strong>كيف تُحتسب الميزانية؟</strong> عند الإرسال تُحجز ميزانية الحملة كاملة من رصيدك. بعد موافقة الإدارة (خلال 24 ساعة) تُثبَّت، ويُحتسب الإنفاق يوميًا. إذا رُفض الإعلان تُعاد الميزانية كاملة، وإذا أوقفته أو انتهى يُعاد لك المتبقي تلقائيًا إلى رصيد الإيداع.
+    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px 15px;font-size:12.5px;color:var(--muted);line-height:1.8;">
+      <i class="fas fa-shield-halved" style="color:var(--teal);margin-left:5px;"></i>
+      <strong style="color:var(--text);">ضمان الرصيد:</strong> تُحجز ميزانية الحملة فقط عند الإرسال، وتُعاد كاملةً فوراً إذا رُفض الإعلان، كما يُرد المتبقي تلقائياً عند الإيقاف أو الانتهاء.
     </div>
-    <button class="pay-btn" id="payNowBtn" disabled onclick="window.submitAd()">
-        <i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة
+    <button type="button" class="pay-btn" id="payNowBtn" disabled onclick="window.submitAd()">
+      <i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة
     </button>
+  </div>
+  <div class="nav-btns">
+    <button class="btn-back" onclick="window.prevStep(4)"><i class="fas fa-arrow-right"></i> السابق</button>
+  </div>
 </div>
 
-<button class="btn-back" onclick="window.prevStep(4)"><i class="fas fa-arrow-right"></i> السابق</button>
-</div>
-
-<!-- نجاح -->
-<div id="successPanel" style="display:none;flex-direction:column;align-items:center;justify-content:center;min-height:400px;text-align:center;padding:40px;background:#fff;border-radius:16px;border:1px solid #e2e8f0;">
-    <div class="success-icon"><i class="fas fa-check"></i></div>
-    <h2 style="font-size:22px;font-weight:900;margin-bottom:10px;color:#0f172a;">تم استلام إعلانك بنجاح! 🎉</h2>
-    <p style="color:#64748b;font-size:14px;max-width:400px;line-height:1.8;">سيقوم فريقنا بمراجعة إعلانك خلال <strong>24 ساعة</strong> وسيتم تفعيله فور الموافقة. تم حجز ميزانية الحملة من محفظتك وتُعاد كاملة إذا رُفض الإعلان.</p>
-    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;margin:20px 0;font-size:13px;color:#166534;max-width:400px;"><i class="fas fa-wallet" style="font-size:18px;"></i> <strong>تابع حملتك</strong> من صفحة المحفظة ← «حملاتي الإعلانية».</div>
-    <a href="index.html" class="btn-next" style="text-decoration:none;max-width:300px;">
-        <i class="fas fa-home"></i> العودة للرئيسية
+<!-- شاشة النجاح -->
+<div id="successPanel">
+  <div class="success-icon"><i class="fas fa-check"></i></div>
+  <h2 style="font-size:22px;font-weight:900;margin-bottom:10px;color:var(--text);">تم استلام إعلانك بنجاح! 🎉</h2>
+  <p style="color:var(--muted);font-size:14px;max-width:420px;line-height:1.85;">سيقوم فريقنا بمراجعة إعلانك خلال <strong>24 ساعة</strong> وسيتم تفعيله فور الموافقة. تم حجز ميزانية الحملة بأمان من محفظتك.</p>
+  <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:13px;padding:14px 18px;margin:20px 0;font-size:13px;color:#10b981;font-weight:700;max-width:420px;">
+    <i class="fas fa-wallet" style="margin-left:6px;"></i> يمكنك متابعة أداء حملتك وإدارتها من صفحة المحفظة ← «حملاتي الإعلانية».
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+    <a href="index.html#/wallet" class="btn-next" style="text-decoration:none;flex:0 0 auto;padding:12px 24px;">
+      <i class="fas fa-chart-pie"></i> متابعة حملاتي
     </a>
+    <a href="index.html" class="btn-back" style="text-decoration:none;padding:12px 24px;">
+      <i class="fas fa-home"></i> العودة للرئيسية
+    </a>
+  </div>
 </div>
 
 </div>
 
-<!-- معاينة الإعلان -->
+<!-- المعاينة الحية -->
 <div>
-<div class="preview-card">
-    <h4><i class="fas fa-eye" style="color:#2563eb;"></i> معاينة الإعلان</h4>
-    <div style="padding:12px;" id="adPreview"></div>
-    <div style="padding:12px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;text-align:center;">
-        هكذا سيظهر إعلانك في الفيد
+  <div class="preview-card">
+    <h4>
+      <span><i class="fas fa-eye" style="color:var(--teal);margin-left:6px;"></i> معاينة حية في المنصة</span>
+      <span class="preview-badge">إعلان ممول</span>
+    </h4>
+    <div style="padding:14px;" id="adPreview"></div>
+    <div style="padding:11px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);text-align:center;font-weight:600;">
+      هكذا سيظهر إعلانك للجمهور داخل يوميات مجتمعنا
     </div>
+  </div>
 </div>
 </div>
-
 </div>
 
 <div class="msg-toast" id="msgToast"></div>
 
+<script type="module">
+import { ref, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+import { db, auth } from "./firebase-config.js?v=20261223-sec6";
+import { initWalletCore, loadWallet, submitFundedAd, WalletError, fmt as walletFmt } from "./wallet-core.js?v=20261220-fee1";
+import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
+
+initWalletCore(db);
+
+const MEDIA_WORKER_URL = 'https://red-snowflake-1dad.tarek-hammam-print.workers.dev';
+const DB_REST_BASE = 'https://mogtam3-1b98f-default-rtdb.firebaseio.com';
+const DRAFT_KEY = 'mogtam3_ad_draft_v1';
+
+const OBJECTIVE_LABELS = {
+  awareness: 'الوعي بالعلامة',
+  traffic: 'زيادة الزيارات',
+  engagement: 'التفاعل والنقاش',
+  leads: 'جذب العملاء',
+  sales: 'المبيعات',
+  video_views: 'مشاهدات الفيديو'
+};
+
+const PLATFORM_INTERESTS = [
+  "أخبار وسياسة", "رياضة وكرة قدم", "طبخ ووصفات", "دين وإسلاميات",
+  "تكنولوجيا وتقنية", "سيارات ومحركات", "كوميديا ومقالب", "صحة وطب",
+  "فنون وتصميم", "تعليم وثقافة", "موضة وتجميل", "سفر وسياحة",
+  "ألعاب فيديو", "تاريخ وحضارات", "علوم وطبيعة", "اقتصاد وأعمال",
+  "عقارات واستثمار", "أدب وشعر", "تنمية بشرية", "حيوانات أليفة"
+];
+
+/* ── Theme sync with main platform ── */
+function applyAdsTheme(mode) {
+  const isDark = mode === 'midnight';
+  document.body.classList.toggle('theme-midnight', isDark);
+  const ic = document.getElementById('adsThemeIcon');
+  const lb = document.getElementById('adsThemeLabel');
+  if (ic) ic.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+  if (lb) lb.innerText = isDark ? 'الكحلي الرمال' : 'الليل الهادئ';
+}
+window.toggleAdsTheme = () => {
+  const next = document.body.classList.contains('theme-midnight') ? 'navy' : 'midnight';
+  try { localStorage.setItem('mogtam3_theme', next); } catch (_) {}
+  applyAdsTheme(next);
+};
+try { applyAdsTheme(localStorage.getItem('mogtam3_theme') || 'navy'); } catch (_) {}
+
+/* ── Fast parallel RTDB + REST read (works smoothly in Android WebView) ── */
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+async function rtdbReadFast(path, idToken) {
+  const enc = path.split('/').map(encodeURIComponent).join('/');
+  const q = idToken ? `?auth=${encodeURIComponent(idToken)}` : '';
+  const restP = withTimeout(fetch(`${DB_REST_BASE}/${enc}.json${q}`), 9000)
+    .then(r => { if (!r.ok) throw new Error('http-' + r.status); return r.json(); });
+  const sdkP = withTimeout(get(ref(db, path)), 3500)
+    .then(s => (s.exists() ? s.val() : null));
+  try { return await Promise.any([sdkP, restP]); }
+  catch (_) { return null; }
+}
+
+function getAvatarForUser(uData) {
+  const pic = uData && uData.profilePic;
+  if (pic && !pic.includes('149071') && !pic.includes('flaticon.com')) return pic;
+  const g = String((uData && uData.gender) || '').trim().toLowerCase();
+  return (g === 'female' || g === 'أنثى' || g === 'انثى' || g === 'f') ? 'avatar-female.jpg' : 'avatar-male.jpg';
+}
+
+let savedUser = null;
+let userDisplayName = '';
+let userAvatar = 'avatar-male.jpg';
+let maxReachedStep = 1;
+
+let adData = {
+  owner: '',
+  step: 1,
+  objective: '',
+  adName: '',
+  headline: '',
+  description: '',
+  cta: 'اعرف المزيد',
+  destinationUrl: '',
+  mediaUrl: '',
+  mediaType: '',
+  ageMin: 18, ageMax: 65,
+  gender: 'all',
+  interests: [],
+  locations: [],
+  budget: 50,
+  budgetType: 'daily',
+  duration: 7,
+  startDate: '',
+  paymentMethod: 'wallet',
+  status: 'pending_payment',
+  createdAt: Date.now()
+};
+window.adData = adData;
+
+function saveDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(adData)); } catch (_) {}
+}
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object') return;
+    ['objective','adName','headline','description','cta','destinationUrl','mediaUrl','mediaType','ageMin','ageMax','gender','interests','locations','budget','budgetType','duration'].forEach(k => {
+      if (d[k] !== undefined && d[k] !== null) adData[k] = d[k];
+    });
+  } catch (_) {}
+}
+
+function syncFormFromData() {
+  if (adData.objective) {
+    document.querySelectorAll('.obj-card').forEach(c => c.classList.toggle('selected', c.dataset.obj === adData.objective));
+  }
+  const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setV('adNameInput', adData.adName || '');
+  setV('headlineInput', adData.headline || '');
+  setV('descInput', adData.description || '');
+  setV('destUrlInput', adData.destinationUrl || '');
+  setV('ctaSelect', adData.cta || 'اعرف المزيد');
+  setV('ageMinRange', adData.ageMin || 18);
+  setV('ageMaxRange', adData.ageMax || 65);
+  setV('budgetRange', adData.budget || 50);
+  setV('durationRange', adData.duration || 7);
+  document.getElementById('hlCount').innerText = (adData.headline || '').length + '/40';
+  document.getElementById('descCount').innerText = (adData.description || '').length + '/125';
+  document.getElementById('ageMinVal').innerText = adData.ageMin || 18;
+  document.getElementById('ageMaxVal').innerText = adData.ageMax || 65;
+  document.getElementById('budgetVal').innerText = adData.budget || 50;
+  document.getElementById('durationVal').innerText = adData.duration || 7;
+  document.querySelectorAll('.gender-btn').forEach(b => b.classList.toggle('active', b.dataset.gender === (adData.gender || 'all')));
+  document.getElementById('btDaily')?.classList.toggle('active', adData.budgetType !== 'total');
+  document.getElementById('btTotal')?.classList.toggle('active', adData.budgetType === 'total');
+  if (adData.mediaUrl) {
+    document.getElementById('mediaPreviewWrap').innerHTML = adData.mediaType === 'video'
+      ? `<video src="${adData.mediaUrl}" controls style="max-width:100%;max-height:220px;border-radius:12px;"></video>`
+      : `<img src="${adData.mediaUrl}" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;">`;
+    const btn = document.getElementById('uploadBtn');
+    if (btn) btn.innerHTML = '<i class="fas fa-arrows-rotate"></i> تغيير الصورة / الفيديو';
+  }
+}
+
+function calcTotal() {
+  return adData.budgetType === 'daily' ? adData.budget * adData.duration : adData.budget;
+}
+
+function updateReachEstimate() {
+  const total = Math.max(10, calcTotal());
+  const minViews = Math.round(total * 6);
+  const maxViews = Math.round(total * 14);
+  const txt = `${minViews.toLocaleString('ar-EG')} – ${maxViews.toLocaleString('ar-EG')} مشاهدة`;
+  const e4 = document.getElementById('estReachStep4');
+  const e5 = document.getElementById('estReachStep5');
+  if (e4) e4.innerText = txt;
+  if (e5) e5.innerText = txt;
+}
+
+function updateSummary() {
+  const el = document.getElementById('campaignSummaryGrid');
+  if (!el) return;
+  const gMap = { all: 'الكل', male: 'ذكور فقط', female: 'إناث فقط' };
+  el.innerHTML = `
+    <div class="summary-item"><span>هدف الحملة</span><strong>${OBJECTIVE_LABELS[adData.objective] || 'غير محدد'}</strong></div>
+    <div class="summary-item"><span>المناطق المستهدفة</span><strong>${(adData.locations || []).slice(0, 2).join('، ') || '—'}${adData.locations.length > 2 ? ` (+${adData.locations.length - 2})` : ''}</strong></div>
+    <div class="summary-item"><span>الفئة والجنس</span><strong>${adData.ageMin}–${adData.ageMax} سنة · ${gMap[adData.gender] || 'الكل'}</strong></div>
+    <div class="summary-item"><span>المدة والتكلفة</span><strong>${adData.duration} ${adData.duration === 1 ? 'يوم' : 'أيام'} · ${calcTotal()} ج.م</strong></div>`;
+}
+
+function updateBudgetDisplay() {
+  const total = calcTotal();
+  const totalEl = document.getElementById('totalBudgetDisplay');
+  const labelEl = document.getElementById('budgetTotalLabel');
+  const budgetLabelEl = document.getElementById('budgetLabel');
+  const budgetHintEl = document.getElementById('budgetHint');
+  if (totalEl) totalEl.innerText = total + ' ج.م';
+  if (labelEl) labelEl.innerText = `إجمالي الإنفاق المتوقع طوال ${adData.duration} ${adData.duration === 1 ? 'يوم' : 'أيام'}`;
+  if (adData.budgetType === 'daily') {
+    if (budgetLabelEl) budgetLabelEl.innerText = 'الميزانية اليومية (بالجنيه المصري)';
+    if (budgetHintEl) budgetHintEl.innerText = `سيتم إنفاق ${adData.budget} ج.م تقريباً كل يوم طوال مدة الإعلان`;
+  } else {
+    if (budgetLabelEl) budgetLabelEl.innerText = 'الميزانية الإجمالية (بالجنيه المصري)';
+    if (budgetHintEl) budgetHintEl.innerText = `سيتم توزيع ${adData.budget} ج.م على كامل مدة الإعلان (${adData.duration} ${adData.duration === 1 ? 'يوم' : 'أيام'})`;
+  }
+  const startTs = adData.startDate ? new Date(adData.startDate).getTime() : Date.now();
+  const endTs = startTs + adData.duration * 86400000;
+  const schedEl = document.getElementById('scheduleHint');
+  if (schedEl) schedEl.innerText = `يبدأ في ${new Date(startTs).toLocaleDateString('ar-EG')} ويتوقف تلقائياً في ${new Date(endTs).toLocaleDateString('ar-EG')}`;
+  updateReachEstimate();
+  updateSummary();
+  if (adData.step === 5) refreshWalletBalance();
+}
+
+function renderStep(n) {
+  adData.step = n;
+  if (n > maxReachedStep) maxReachedStep = n;
+  document.querySelectorAll('.step-panel').forEach(p => p.style.display = 'none');
+  const target = document.getElementById('step' + n);
+  if (target) target.style.display = 'block';
+  document.querySelectorAll('.step-dot').forEach((d, i) => {
+    d.classList.toggle('active', i + 1 === n);
+    d.classList.toggle('done', i + 1 < n);
+  });
+  updatePreview();
+  updateReachEstimate();
+  if (n === 5) { updateBudgetDisplay(); refreshWalletBalance(); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+window.jumpToStep = (n) => {
+  if (n <= maxReachedStep || n < adData.step) renderStep(n);
+};
+window.nextStep = (n) => {
+  if (n === 2 && !adData.objective) return showMsg('اختر هدف الإعلان أولاً', 'error');
+  if (n === 3 && (!adData.headline.trim() || !adData.description.trim())) return showMsg('أدخل العنوان الرئيسي والنص الأساسي للإعلان', 'error');
+  if (n === 4 && !adData.mediaUrl) return showMsg('يرجى رفع صورة أو فيديو للإعلان أولاً', 'error');
+  if (n === 5 && (!adData.locations || adData.locations.length === 0)) return showMsg('حدد دولة أو محافظة واحدة على الأقل للاستهداف الجغرافي', 'error');
+  renderStep(n);
+};
+window.prevStep = (n) => renderStep(n);
+
+window.selectObjective = (obj, el) => {
+  adData.objective = obj;
+  document.querySelectorAll('.obj-card').forEach(c => c.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+  saveDraft();
+};
+window.selectCTA = (cta) => { adData.cta = cta; saveDraft(); updatePreview(); };
+window.selectGender = (g, el) => {
+  adData.gender = g;
+  document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  saveDraft();
+};
+window.setBudgetType = (t) => {
+  adData.budgetType = t;
+  document.getElementById('btDaily')?.classList.toggle('active', t === 'daily');
+  document.getElementById('btTotal')?.classList.toggle('active', t === 'total');
+  saveDraft();
+  updateBudgetDisplay();
+};
+window.updateField = (field, val) => {
+  adData[field] = ['budget', 'ageMin', 'ageMax', 'duration'].includes(field) ? (parseInt(val, 10) || 0) : val;
+  saveDraft();
+  updatePreview();
+  if (['budget', 'duration', 'budgetType', 'startDate'].includes(field)) updateBudgetDisplay();
+};
+
+function renderInterestChips() {
+  const wrap = document.getElementById('interestChips');
+  if (!wrap) return;
+  wrap.innerHTML = PLATFORM_INTERESTS.map(cat => {
+    const sel = adData.interests.includes(cat);
+    return `<div class="int-chip ${sel ? 'selected' : ''}" onclick="window.toggleAdInterest('${cat}', this)">${cat}</div>`;
+  }).join('');
+  const hint = document.getElementById('interestHint');
+  if (hint) hint.innerText = adData.interests.length
+    ? `تم تحديد ${adData.interests.length} اهتمام — سيظهر الإعلان للمهتمين بهذه الفئات`
+    : 'لم تحدد اهتمامات — سيظهر الإعلان لجميع الأعمار والمناطق المختارة';
+}
+window.toggleAdInterest = (cat) => {
+  const i = adData.interests.indexOf(cat);
+  if (i === -1) adData.interests.push(cat); else adData.interests.splice(i, 1);
+  saveDraft();
+  renderInterestChips();
+};
+
+function populateCountrySelect() {
+  const sel = document.getElementById('countrySelect');
+  if (!sel || sel.dataset.filled === '1') return;
+  COUNTRY_NAMES.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.innerText = c;
+    sel.appendChild(opt);
+  });
+  sel.dataset.filled = '1';
+}
+window.onCountrySelected = () => {
+  const country = document.getElementById('countrySelect').value;
+  const govSel = document.getElementById('governorateSelect');
+  const wholeBtn = document.getElementById('addWholeCountryBtn');
+  govSel.innerHTML = '<option value="">اختر المحافظة/الولاية...</option>';
+  const list = COUNTRIES_DATA[country] || [];
+  if (country && list.length > 0) {
+    govSel.disabled = false;
+    list.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g; opt.innerText = g;
+      govSel.appendChild(opt);
+    });
+  } else {
+    govSel.disabled = true;
+  }
+  if (wholeBtn) {
+    wholeBtn.style.display = country ? 'inline-flex' : 'none';
+    wholeBtn.innerHTML = `<i class="fas fa-globe-africa"></i> استهدف كل ${country}`;
+  }
+};
+window.addWholeCountryTarget = () => {
+  const country = document.getElementById('countrySelect').value;
+  if (country) addLocationTag(country);
+};
+window.addGovernorateTarget = () => {
+  const country = document.getElementById('countrySelect').value;
+  const gov = document.getElementById('governorateSelect').value;
+  if (!country || !gov) return;
+  addLocationTag(`${country} - ${gov}`);
+  document.getElementById('governorateSelect').value = '';
+};
+function addLocationTag(val) {
+  if (adData.locations.includes(val)) return;
+  adData.locations.push(val);
+  saveDraft();
+  renderLocations();
+}
+window.removeLocation = (i) => { adData.locations.splice(i, 1); saveDraft(); renderLocations(); };
+function renderLocations() {
+  document.getElementById('locationTags').innerHTML = adData.locations.map((t, i) =>
+    `<span class="tag">${t} <i class="fas fa-times" onclick="window.removeLocation(${i})"></i></span>`).join('');
+  const hint = document.getElementById('locationHint');
+  if (hint) hint.innerText = adData.locations.length
+    ? `تم استهداف ${adData.locations.length} منطقة جغرافية بنجاح`
+    : 'مطلوب: حدد دولة أو محافظة واحدة على الأقل لتفعيل الاستهداف';
+}
+
+async function handleMediaFile(file) {
+  if (!file) return;
+  const isVid = file.type.startsWith('video');
+  const maxBytes = isVid ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return showMsg(isVid ? 'حجم الفيديو يتجاوز 50MB' : 'حجم الصورة يتجاوز 10MB', 'error');
+  }
+  const type = isVid ? 'video' : 'image';
+  const btn = document.getElementById('uploadBtn');
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع...';
+  btn.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('type', type);
+    fd.append('user_id', savedUser || 'admin');
+    const res = await fetch(MEDIA_WORKER_URL + '/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data || !data.secure_url) throw new Error('upload-failed');
+    adData.mediaUrl = data.secure_url;
+    adData.mediaType = type;
+    saveDraft();
+    document.getElementById('mediaPreviewWrap').innerHTML = type === 'image'
+      ? `<img src="${data.secure_url}" style="max-width:100%;max-height:220px;border-radius:12px;object-fit:cover;">`
+      : `<video src="${data.secure_url}" controls style="max-width:100%;max-height:220px;border-radius:12px;"></video>`;
+    btn.innerHTML = '<i class="fas fa-check"></i> تم الرفع بنجاح — تغيير الملف';
+    btn.disabled = false;
+    showMsg('تم رفع وسائط الإعلان بنجاح', 'success');
+    updatePreview();
+  } catch (_) {
+    btn.innerHTML = '<i class="fas fa-upload"></i> اختيار صورة / فيديو';
+    btn.disabled = false;
+    showMsg('فشل رفع الملف، تأكد من الاتصال وحاول مرة أخرى', 'error');
+  }
+}
+window.uploadAdMedia = (e) => handleMediaFile(e.target.files[0]);
+
+function setupDragDrop() {
+  const dz = document.getElementById('adDropZone');
+  if (!dz) return;
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag-over'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag-over'); }));
+  dz.addEventListener('drop', e => {
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleMediaFile(f);
+  });
+}
+
+async function refreshWalletBalance() {
+  const line = document.getElementById('walletBalanceLine');
+  const btn = document.getElementById('payNowBtn');
+  const short = document.getElementById('walletShortage');
+  try {
+    const w = await loadWallet(savedUser);
+    const walletEgp = w.balances.EGP?.available || 0;
+    const earnEgp = w.balances.EGP?.withdrawable || 0;
+    const total = calcTotal();
+    line.innerText = `${walletFmt(walletEgp, 'EGP')}${earnEgp > 0 ? ' (منها أرباح مجتمعاتك ' + walletFmt(earnEgp, 'EGP') + ')' : ''} — تكلفة الحملة ${walletFmt(total, 'EGP')}`;
+    const enough = walletEgp + 0.004 >= total;
+    short.style.display = enough ? 'none' : 'block';
+    btn.disabled = !enough;
+  } catch (_) {
+    line.innerText = 'تعذر تحميل الرصيد، أعد المحاولة';
+    btn.disabled = true;
+  }
+}
+window.refreshWalletBalance = refreshWalletBalance;
+
+window.submitAd = async () => {
+  const btn = document.getElementById('payNowBtn');
+  if (btn.disabled) return;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحجز والإرسال...';
+  btn.disabled = true;
+  try {
+    adData.owner = savedUser;
+    adData.status = 'pending_review';
+    adData.totalBudget = calcTotal();
+    adData.createdAt = Date.now();
+    adData.startTimestamp = adData.startDate ? new Date(adData.startDate).setHours(0, 0, 0, 0) : Date.now();
+    adData.endTimestamp = adData.startTimestamp + (adData.duration || 1) * 86400000;
+    await submitFundedAd({ ...adData });
+    try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+    document.getElementById('step5').style.display = 'none';
+    document.getElementById('successPanel').style.display = 'flex';
+  } catch (err) {
+    console.error(err);
+    btn.innerHTML = '<i class="fas fa-lock"></i> ادفع من المحفظة وأرسل للمراجعة';
+    showMsg(err instanceof WalletError ? err.message : 'حدث خطأ أثناء الإرسال، حاول مجدداً.', 'error');
+    refreshWalletBalance();
+  }
+};
+
+function esc(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function updatePreview() {
+  const p = document.getElementById('adPreview');
+  if (!p) return;
+  const d = adData;
+  const mediaHtml = d.mediaUrl
+    ? (d.mediaType === 'video'
+        ? `<video src="${d.mediaUrl}" muted loop autoplay playsinline style="width:100%;height:190px;object-fit:cover;display:block;"></video>`
+        : `<img src="${d.mediaUrl}" style="width:100%;height:190px;object-fit:cover;display:block;">`)
+    : `<div style="width:100%;height:185px;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:6px;"><i class="fas fa-image fa-2x" style="opacity:.45;"></i><span style="font-size:12px;font-weight:700;">ستظهر صورة أو فيديو إعلانك هنا</span></div>`;
+  const safeHost = (d.destinationUrl || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || 'رابط وجهتك';
+  p.innerHTML = `
+    <div class="preview-post">
+      <div style="display:flex;align-items:center;gap:9px;padding:11px 13px;">
+        <img src="${userAvatar}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1.5px solid var(--teal);" onerror="this.src='avatar-male.jpg'">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:13.5px;color:var(--text);">${esc(userDisplayName || savedUser || 'المعلن')}</div>
+          <div style="font-size:11px;color:var(--teal);font-weight:700;">إعلان ممول · مجتمعنا <i class="fas fa-earth-africa"></i></div>
+        </div>
+      </div>
+      <div style="padding:0 13px 10px;font-size:13px;color:var(--text);line-height:1.65;">${esc(d.description) || 'سيظهر هنا النص الأساسي الجذاب لإعلانك...'}</div>
+      ${mediaHtml}
+      <div style="padding:11px 13px;border-top:1px solid var(--border);background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="min-width:0;">
+          <div style="font-size:13.5px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(d.headline) || 'عنوان إعلانك الرئيسي'}</div>
+          <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(safeHost)}</div>
+        </div>
+        <button type="button" style="background:var(--brand-grad);color:#fff;border:none;padding:7px 14px;border-radius:9px;font-size:12px;font-weight:800;font-family:inherit;flex-shrink:0;cursor:pointer;">${esc(d.cta)}</button>
+      </div>
+      <div class="pv-pills">
+        <span class="pv-pill"><i class="far fa-heart"></i> تقدير</span>
+        <span class="pv-pill"><i class="far fa-comment-dots"></i> نقاش</span>
+        <span class="pv-pill"><i class="fas fa-retweet"></i> إعادة نشر</span>
+      </div>
+    </div>`;
+}
+
+function showMsg(msg, type) {
+  const el = document.getElementById('msgToast');
+  el.innerText = msg;
+  el.className = 'msg-toast show ' + (type || '');
+  setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ── Boot sequence (NEVER misses DOMContentLoaded) ── */
+async function bootAdsStudio() {
+  const overlay = document.getElementById('adsBootOverlay');
+  const studio = document.getElementById('adsStudioWrap');
+
+  const authUser = await new Promise(resolve => {
+    let done = false;
+    const finish = (u) => { if (!done) { done = true; clearTimeout(t); resolve(u); } };
+    const t = setTimeout(() => { try { unsub(); } catch (_) {} finish(auth.currentUser || null); }, 10000);
+    const unsub = onAuthStateChanged(auth, u => { try { unsub(); } catch (_) {} finish(u || null); });
+  });
+
+  if (!authUser) {
+    overlay.innerHTML = `
+      <i class="fas fa-lock" style="font-size:36px;color:var(--amber);margin-bottom:14px;display:block;"></i>
+      <h3 style="font-size:19px;font-weight:900;margin-bottom:8px;">يرجى تسجيل الدخول أولاً</h3>
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.7;margin-bottom:20px;">لإنشاء إعلان ممول وإدارة حملاتك، سجّل الدخول إلى حسابك في منصة مجتمعنا.</p>
+      <a href="index.html#/login" class="btn-next" style="text-decoration:none;max-width:260px;">
+        <i class="fas fa-right-to-bracket"></i> تسجيل الدخول
+      </a>`;
+    return;
+  }
+
+  let idToken = '';
+  try { idToken = await withTimeout(authUser.getIdToken(), 4000); } catch (_) {}
+  const hint = localStorage.getItem('savedUser') || '';
+  const [handle, hintData] = await Promise.all([
+    rtdbReadFast(`uidNames/${authUser.uid}`, idToken),
+    hint ? rtdbReadFast(`users/${hint}`, idToken) : Promise.resolve(null)
+  ]);
+  savedUser = handle || hint;
+  if (!savedUser) {
+    overlay.innerHTML = `
+      <i class="fas fa-triangle-exclamation" style="font-size:36px;color:#ef4444;margin-bottom:14px;display:block;"></i>
+      <h3 style="font-size:18px;font-weight:900;margin-bottom:8px;">تعذر قراءة بيانات الحساب</h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:18px;">تأكد من اتصالك بالإنترنت ثم أعد المحاولة.</p>
+      <button onclick="location.reload()" class="btn-next" style="max-width:220px;">إعادة المحاولة</button>`;
+    return;
+  }
+
+  const uData = (savedUser === hint && hintData) ? hintData : await rtdbReadFast(`users/${savedUser}`, idToken);
+  userDisplayName = (uData && uData.displayName) || savedUser;
+  userAvatar = getAvatarForUser(uData);
+  adData.owner = savedUser;
+
+  document.getElementById('adOwner').innerText = userDisplayName;
+  document.getElementById('adOwnerAv').src = userAvatar;
+  document.getElementById('adsUserBadge').style.display = 'flex';
+
+  const today = new Date().toISOString().split('T')[0];
+  const sdEl = document.getElementById('startDate');
+  sdEl.value = today;
+  sdEl.min = today;
+  adData.startDate = today;
+
+  loadDraft();
+  populateCountrySelect();
+  renderInterestChips();
+  renderLocations();
+  syncFormFromData();
+  setupDragDrop();
+
+  overlay.style.display = 'none';
+  studio.style.display = 'block';
+  renderStep(1);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootAdsStudio);
+else bootAdsStudio();
+</script>
 </body>
 </html>
