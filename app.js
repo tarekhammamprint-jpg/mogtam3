@@ -1328,7 +1328,7 @@ window.renderInterestsModal = () => { window.selectedInterests = new Set(); let 
 window.toggleInterest = (el, cat) => { if(window.selectedInterests.has(cat)) { window.selectedInterests.delete(cat); el.classList.remove('selected'); } else { window.selectedInterests.add(cat); el.classList.add('selected'); } };
 window.saveUserInterests = () => { if(window.selectedInterests.size < 3) return window.dlgAlert("الرجاء اختيار 3 اهتمامات على الأقل ليتم تخصيص المنصة لك.", "warning", "تنبيه"); let arr = Array.from(window.selectedInterests); let btn = $('saveInterestsBtn'), ot = btn.innerText; btn.innerText = "جاري الحفظ..."; btn.disabled = true; update(ref(db, `users/${window.currentUser}`), { interests: arr }).then(async () => { $('interestsModal').classList.remove('show'); document.body.style.overflow = 'auto'; btn.innerText = ot; btn.disabled = false; await window.dlgAlert("تم تخصيص تجربتك بنجاح! ✨", "success", "تم الحفظ"); if (window.pendingLocationStep) { window.pendingLocationStep = false; if (window.renderLocationStepModal) window.renderLocationStepModal(); } }).catch(e => { window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ"); btn.innerText = ot; btn.disabled = false; }); };
 
-function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(80)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
+function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(180)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
         if(window.isInitialLoad){
             // ── أول تحميل — اعرض كل المنشورات ──
             window.renderedPostIds = new Set(l.map(p=>p.id));
@@ -3886,14 +3886,22 @@ function listenToNewsBotPosts() {
 }
 
 function listenToReels() {
-    onValue(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(200)), s => {
+    onValue(query(ref(db, 'posts'), orderByChild('isReel'), equalTo(true)), s => {
+        let reels = [];
         if (s.exists()) {
-            let reels = [];
-            s.forEach(c => { let p = c.val(); p.id = c.key; if (p.video && !p.isNewsBot) reels.push(p); });
-            reels.sort((a, b) => b.timestamp - a.timestamp);
-            window.allReels = reels;
-            window.renderReelsTopBar();
+            s.forEach(c => {
+                let p = c.val();
+                p.id = c.key;
+                if (p && p.video && !p.isNewsBot) {
+                    window.postCache[p.id] = p;
+                    reels.push(p);
+                }
+            });
         }
+        reels.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        window._dedicatedReels = reels;
+        window.allReels = reels;
+        window.renderReelsTopBar();
     });
 }
 
@@ -4211,17 +4219,24 @@ window.generateReelsWidgetHTML = () => {
 
 window.renderReelsTopBar = () => {
     let c = document.getElementById('reelsTopBar');
+    const seen = new Set();
+    const merged = [];
+    [...(window._dedicatedReels || []), ...((window.allPosts || []).filter(p => p && p.video && !p.isNewsBot))].forEach(r => {
+        if (!r || !r.id || !r.video || seen.has(r.id)) return;
+        seen.add(r.id);
+        merged.push(r);
+    });
+    merged.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    window.allReels = merged;
     if (!c) return;
-    let reels = (window.allPosts || []).filter(p => p.video);
-    if (reels.length === 0) { c.style.display = 'none'; return; }
-    window.allReels = reels;
+    if (merged.length === 0) { c.style.display = 'none'; return; }
     c.style.removeProperty('display');
     let h = `<div class="reel-add-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-plus"></i><span>أضف ريلز</span></div>`;
-    reels.slice(0, 10).forEach((r, idx) => {
-        let ap = (window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA;
+    merged.slice(0, 12).forEach((r, idx) => {
+        let ap = window.getUserAvatar ? window.getUserAvatar(r.author) : ((window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA);
         let dn = window.getDisplayName(r.author);
         let vc = r.views ? Object.keys(r.views).length : 0;
-        h += `<div class="reel-thumb" onclick="window.openReelsViewer(${idx})"><video src="${r.video}" autoplay loop muted playsinline preload="auto"></video><img src="${ap}" class="r-author-pic"><span class="r-views"><i class="fas fa-play"></i> ${vc}</span><span class="r-author-name">${dn}</span></div>`;
+        h += `<div class="reel-thumb" onclick="window.openReelsViewer(${idx})"><video src="${r.video}" muted playsinline preload="metadata"></video><img src="${ap}" class="r-author-pic"><span class="r-views"><i class="fas fa-play"></i> ${vc}</span><span class="r-author-name">${dn}</span></div>`;
     });
     c.innerHTML = h;
 };

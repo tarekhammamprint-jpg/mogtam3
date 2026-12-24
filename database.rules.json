@@ -195,7 +195,7 @@
 
     "posts": {
       ".read": true,
-      ".indexOn": ["timestamp", "author"],
+      ".indexOn": ["timestamp", "author", "isReel", "isNewsBot"],
       "$postId": {
         ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('uidNames').child(auth.uid).val()) || (data.exists() && (data.child('author').val() === root.child('uidNames').child(auth.uid).val() || auth.token.admin === true || root.child('uidNames').child(auth.uid).val() === 'اسلام')))",
         "likes": {

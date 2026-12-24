@@ -410,6 +410,8 @@ body.theme-midnight #cpComposer,
 body.theme-midnight #walletPage,
 body.theme-midnight #fullMenuOverlay,
 body.theme-midnight #feedFilterSticky,
+body.theme-midnight .reels-widget,
+body.theme-midnight #reelsTopBar,
 body.theme-midnight .post-options-menu {
   background: var(--card-bg) !important;
   color: var(--text-main) !important;
