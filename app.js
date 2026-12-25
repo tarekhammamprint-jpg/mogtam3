@@ -1104,7 +1104,94 @@ reelsObserver = new IntersectionObserver((entries) => {
     });
 }, { threshold: 0.75 });
 
-window.playNotifSound = () => { try { const now = Date.now(); if (window._lastNotifSoundAt && now - window._lastNotifSoundAt < 3000) return; window._lastNotifSoundAt = now; if (!window._notifAudio) { window._notifAudio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'); window._notifAudio.volume = 0.5; } window._notifAudio.currentTime = 0; window._notifAudio.play().catch(e => {}); } catch(err) {} };
+window.NOTIF_SOUNDS = [
+    { id: 'messenger', name: 'نغمة ماسنجر (افتراضي)', desc: 'نغمتان صاعدتان واضحتان للرسائل' },
+    { id: 'droplet',   name: 'قطرة ماء (واتساب)',     desc: 'نغمة ناعمة سريعة ومألوفة' },
+    { id: 'crystal',   name: 'جرس كريستال',           desc: 'رنّة زجاجية راقية ومميزة' },
+    { id: 'classic',   name: 'كلاسيكي هادئ',          desc: 'نغمة دافئة متوازنة' },
+    { id: 'soft',      name: 'نبضة خفيفة',            desc: 'تنبيه لطيف وغير مزعج' },
+    { id: 'silent',    name: 'صامت (بدون صوت)',       desc: 'إشعار مرئي فقط بدون صوت' }
+];
+window.getNotifSoundId = () => {
+    try { return localStorage.getItem('mogtam3_notif_sound') || 'messenger'; } catch (_) { return 'messenger'; }
+};
+window.setNotifSoundId = (id) => {
+    try { localStorage.setItem('mogtam3_notif_sound', id); } catch (_) {}
+    window.playNotifSound(id, true);
+    document.querySelectorAll('.snd-row').forEach(el => el.classList.toggle('active', el.dataset.snd === id));
+    const lbl = document.getElementById('fmenuSoundDesc');
+    const found = window.NOTIF_SOUNDS.find(s => s.id === id);
+    if (lbl && found) lbl.textContent = 'الحالي: ' + found.name;
+};
+window.playNotifSound = (overrideId, forceNow = false) => {
+    try {
+        const sid = overrideId || window.getNotifSoundId();
+        if (sid === 'silent') return;
+        const nowMs = Date.now();
+        if (!forceNow && window._lastNotifSoundAt && nowMs - window._lastNotifSoundAt < 1800) return;
+        window._lastNotifSoundAt = nowMs;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = window._notifAudioCtx || (window._notifAudioCtx = new Ctx());
+        if (ctx.state === 'suspended') ctx.resume();
+        const t = ctx.currentTime;
+        const tone = (freq, start, dur, type = 'sine', vol = 0.22, endFreq = null) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(freq, t + start);
+            if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + start + dur);
+            g.gain.setValueAtTime(0.001, t + start);
+            g.gain.linearRampToValueAtTime(vol, t + start + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + start + dur);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(t + start); o.stop(t + start + dur + 0.02);
+        };
+        if (sid === 'messenger') {
+            tone(660, 0, 0.13, 'sine', 0.24, 880);
+            tone(988, 0.11, 0.22, 'sine', 0.26);
+        } else if (sid === 'droplet') {
+            tone(520, 0, 0.09, 'sine', 0.25, 1180);
+            tone(880, 0.08, 0.14, 'triangle', 0.18, 1320);
+        } else if (sid === 'crystal') {
+            tone(1318, 0, 0.26, 'sine', 0.2);
+            tone(1760, 0.09, 0.32, 'sine', 0.18);
+        } else if (sid === 'classic') {
+            tone(587, 0, 0.14, 'triangle', 0.22);
+            tone(880, 0.14, 0.22, 'triangle', 0.2);
+        } else if (sid === 'soft') {
+            tone(523, 0, 0.18, 'sine', 0.15, 659);
+        }
+    } catch (_) {}
+};
+window.openNotifSoundPicker = () => {
+    document.getElementById('soundPickerModal')?.remove();
+    const cur = window.getNotifSoundId();
+    const ov = document.createElement('div');
+    ov.id = 'soundPickerModal';
+    ov.className = 'modal show';
+    ov.style.zIndex = '99999';
+    ov.onclick = (e) => { if (e.target === ov) { ov.remove(); document.body.style.overflow = 'auto'; } };
+    const rows = window.NOTIF_SOUNDS.map(s => `
+        <div class="snd-row${s.id === cur ? ' active' : ''}" data-snd="${s.id}" onclick="window.setNotifSoundId('${s.id}')">
+            <div class="snd-meta">
+                <strong>${s.name}</strong>
+                <span>${s.desc}</span>
+            </div>
+            ${s.id !== 'silent' ? `<button type="button" class="snd-play-btn" title="استماع" onclick="event.stopPropagation();window.playNotifSound('${s.id}',true)"><i class="fas fa-play"></i></button>` : '<i class="fas fa-volume-mute" style="color:var(--text-muted);padding:0 8px;"></i>'}
+        </div>`).join('');
+    ov.innerHTML = `<div class="modal-content" style="max-width:440px;padding:22px 20px;">
+        <span class="close-btn" onclick="document.getElementById('soundPickerModal')?.remove();document.body.style.overflow='auto';"><em class="fas fa-times"></em></span>
+        <h3 style="margin:0 0 6px;font-size:18px;font-weight:900;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-music" style="color:var(--accent);"></i> صوت الإشعارات</h3>
+        <p style="margin:0 0 14px;font-size:12.5px;color:var(--text-muted);">اختر النغمة المفضلة عند وصول الرسائل والإشعارات داخل المنصة:</p>
+        <div class="snd-picker-list">${rows}</div>
+        <div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:var(--bg-secondary);font-size:11.5px;color:var(--text-muted);line-height:1.6;">
+            <i class="fas fa-mobile-alt" style="color:var(--accent);margin-left:4px;"></i>
+            لتغيير نغمة الإشعار والتطبيق مغلق تماماً: من <b>إعدادات الهاتف ← التطبيقات ← مجتمعنا ← الإشعارات ← الصوت</b> يمكنك اختيار أي نغمة من هاتفك.
+        </div>
+    </div>`;
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+};
 window.PUSH_WORKER_URL = 'https://mogtam3-push.tarek-hammam-print.workers.dev';
 window.VAPID_PUBLIC_KEY = 'BJJUP1uFlDMa7j_aGilc5FAaQn9RG_IjN-EjSDg3NCqxKVbqg4QTB6iz_sMno-LYlhURRc3H4Z3T9LT-Yx9ECcs';
 
@@ -1547,6 +1634,14 @@ window.openFullMenu = () => {
                 <div class="fmenu-txt">
                     <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" style="background:${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? '#10b981' : '#0E7490'}">${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? 'مفعّلة' : 'تفعيل'}</span></div>
                     <div class="fmenu-desc">استلم الرسائل والتعليقات حتى والتطبيق مقفول</div>
+                </div>
+                <i class="fas fa-chevron-left fmenu-chevron"></i>
+            </div>
+            <div class="fmenu-card" onclick="window.closeFullMenu();window.openNotifSoundPicker()">
+                <div class="fmenu-icon" style="background:rgba(99,102,241,.12)"><i class="fas fa-music" style="color:#6366f1"></i></div>
+                <div class="fmenu-txt">
+                    <div class="fmenu-title">صوت الإشعارات</div>
+                    <div class="fmenu-desc" id="fmenuSoundDesc">الحالي: ${(window.NOTIF_SOUNDS.find(s => s.id === window.getNotifSoundId()) || window.NOTIF_SOUNDS[0]).name}</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
