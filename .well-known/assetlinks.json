@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mogtam3.app",
+      "sha256_cert_fingerprints": [
+        "AB:4C:D8:FC:39:5D:34:AA:6B:75:33:E0:FB:1B:68:B5:4C:4D:15:F0:6B:2B:A6:E8:5E:E0:24:B6:8D:C2:80:AD"
+      ]
+    }
+  }
+]
