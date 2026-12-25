@@ -1314,7 +1314,7 @@ window.subscribeToWebPush = async (showFeedback = false) => {
 };
 
 window.dismissPushPrompt = () => {
-    try { localStorage.setItem('mogtam3_push_prompt_dismissed', String(Date.now())); } catch (_) {}
+    try { sessionStorage.setItem('mogtam3_push_prompt_closed', '1'); } catch (_) {}
     document.getElementById('pushPermBanner')?.remove();
 };
 
@@ -1325,15 +1325,14 @@ window.initMobilePushPrompt = () => {
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
     const alreadyOk = localStorage.getItem('mogtam3_push_ok') === '1';
     if (Notification.permission === 'granted' && alreadyOk) {
-        setTimeout(() => { window.subscribeToWebPush(false); }, 2000);
+        setTimeout(() => { window.subscribeToWebPush(false); }, 1500);
         return;
     }
-    if (Notification.permission === 'denied') return;
-    const dismissedAt = Number(localStorage.getItem('mogtam3_push_prompt_dismissed') || 0);
-    if (dismissedAt && (Date.now() - dismissedAt) < 24 * 3600 * 1000) return;
+    if (sessionStorage.getItem('mogtam3_push_prompt_closed') === '1') return;
 
     setTimeout(() => {
-        if (!window.currentUser || Notification.permission === 'denied' || document.getElementById('pushPermBanner')) return;
+        if (!window.currentUser || document.getElementById('pushPermBanner')) return;
+        const isDenied = Notification.permission === 'denied';
         const bar = document.createElement('div');
         bar.id = 'pushPermBanner';
         bar.className = 'push-perm-banner';
@@ -1341,14 +1340,15 @@ window.initMobilePushPrompt = () => {
             <div class="push-perm-ico"><i class="fas fa-bell"></i></div>
             <div class="push-perm-txt">
                 <strong>تفعيل إشعارات الهاتف</strong>
-                <span>استلم الرسائل والتعليقات وطلبات المتابعة حتى والتطبيق مقفول</span>
+                <span>${isDenied ? 'الإشعارات محظورة حالياً — اضغط لمعرفة طريقة التفعيل' : 'استلم الرسائل والتعليقات والطلبات بصوت حتى والتطبيق مقفول'}</span>
             </div>
             <div class="push-perm-acts">
-                <button type="button" class="push-perm-allow" onclick="window.subscribeToWebPush(true)">سماح</button>
+                <button type="button" class="push-perm-allow" onclick="window.subscribeToWebPush(true)">${isDenied ? 'التفعيل' : 'تفعيل الآن'}</button>
+                <button type="button" class="push-perm-later" onclick="window.openNotifSoundPicker()">الصوت</button>
                 <button type="button" class="push-perm-later" onclick="window.dismissPushPrompt()">لاحقاً</button>
             </div>`;
         document.body.appendChild(bar);
-    }, 2200);
+    }, 900);
 };
 window.toastTimeout = null;
 window.showToast = (t, x, i, onClick) => {
