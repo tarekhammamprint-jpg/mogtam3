@@ -1711,6 +1711,10 @@ window.openMediaViewerFor = (postId, idx) => {
     let imgs = (post.images && post.images.length) ? post.images : (post.image ? [post.image] : []);
     let vids = (post.videos && post.videos.length) ? post.videos : (post.video ? [post.video] : []);
     let items = [...imgs.map(u => ({ type: 'image', u })), ...vids.map(u => ({ type: 'video', u }))];
+    const picked = items[idx || 0];
+    if (picked && picked.type === 'video' && typeof window.openReelsViewerByPostId === 'function') {
+        return window.openReelsViewerByPostId(post, picked.u);
+    }
     window.openMediaViewer(items, idx, post);
 };
 
@@ -4877,13 +4881,65 @@ window.renderReelsTopBar = () => {
     c.querySelectorAll('video').forEach(v => { try { v.muted = true; v.play().catch(() => {}); } catch (_) {} });
 };
 
+window.openReelsViewerByPostId = (post, videoUrl) => {
+    if (!window.currentUser) return window.showRegisterModal();
+    if (!post) return;
+    const vid = videoUrl || post.video || (Array.isArray(post.videos) ? post.videos[0] : '');
+    if (!vid) return;
+    // التأكد من شمول كل فيديوهات اليوميات والمجتمعات في قائمة التقلب
+    const seen = new Set();
+    const list = [];
+    const pushItem = (item) => {
+        if (!item) return;
+        const vUrl = item.video || (Array.isArray(item.videos) ? item.videos[0] : '');
+        if (!vUrl || seen.has(vUrl)) return;
+        seen.add(vUrl);
+        list.push(item.video ? item : { ...item, video: vUrl });
+    };
+    [...(window._dedicatedReels || []), ...((window.allPosts || []).filter(p => p && !p.isNewsBot && (p.video || (p.videos && p.videos.length)))), ...(window._communityReels || [])].forEach(pushItem);
+    let idx = list.findIndex(x => (post.id && x.id === post.id) || x.video === vid);
+    if (idx === -1) {
+        list.unshift({ ...post, video: vid });
+        idx = 0;
+    }
+    window.allReels = list;
+    window.openReelsViewer(idx);
+};
+
+window.toggleReelCaption = (btn) => {
+    const wrap = btn?.closest('.reel-cap-wrap');
+    const cap = wrap?.querySelector('.reel-caption');
+    if (!cap) return;
+    const expanded = cap.classList.toggle('expanded');
+    btn.innerText = expanded ? 'عرض أقل' : 'عرض المزيد';
+};
+
+window.toggleReelMuteBtn = (btn) => {
+    const screen = btn?.closest('.reel-screen');
+    const vid = screen?.querySelector('video');
+    if (!vid) return;
+    vid.muted = !vid.muted;
+    const ico = btn.querySelector('i');
+    if (ico) ico.className = vid.muted ? 'fas fa-volume-mute' : 'fas fa-volume-up';
+};
+
+window.toggleReelPlayPause = (vid) => {
+    if (!vid) return;
+    if (vid.paused) {
+        if (window.pauseAllOtherVideos) window.pauseAllOtherVideos(vid);
+        vid.play().catch(() => {});
+    } else {
+        vid.pause();
+    }
+};
+
 window.shuffleArray = (arr) => { let a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { let j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 let reelsSwipeBound = false;
 function attachReelsSwipeHandlers(area) {
     if (reelsSwipeBound) return;
     reelsSwipeBound = true;
-    let startY = 0, transitioning = false;
+    let startY = 0, transitioning = false, ignoreSwipe = false;
 
     function getItems() { return area.querySelectorAll('.reel-screen'); }
     function currentIndex() {
@@ -4897,17 +4953,24 @@ function attachReelsSwipeHandlers(area) {
         transitioning = true;
         items[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
         window.currentReelIdx = idx;
-        setTimeout(() => { transitioning = false; }, 450);
+        setTimeout(() => { transitioning = false; }, 420);
     }
-    area.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; }, { passive: true });
-    area.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+    area.addEventListener('touchstart', (e) => {
+        ignoreSwipe = !!e.target.closest('.reel-caption.expanded');
+        startY = e.touches[0].clientY;
+    }, { passive: true });
+    area.addEventListener('touchmove', (e) => {
+        if (ignoreSwipe) return;
+        e.preventDefault();
+    }, { passive: false });
     area.addEventListener('touchend', (e) => {
-        if (transitioning) return;
+        if (transitioning || ignoreSwipe) return;
         let endY = e.changedTouches[0].clientY, delta = startY - endY;
         if (Math.abs(delta) < 40) return; // حركة بسيطة جدًا، تجاهلها
         goTo(currentIndex() + (delta > 0 ? 1 : -1)); // حركة واحدة = فيديو واحد فقط، بغض النظر عن قوة السحب
     });
     area.addEventListener('wheel', (e) => {
+        if (e.target.closest('.reel-caption.expanded')) return;
         e.preventDefault();
         if (transitioning) return;
         goTo(currentIndex() + (e.deltaY > 0 ? 1 : -1));
@@ -4920,14 +4983,16 @@ window.openReelsLogic = (startIdx) => {
     if (!area || !modal) return;
     if (window.stopAllReelsVideos) window.stopAllReelsVideos();
     if (window.pauseAllOtherVideos) window.pauseAllOtherVideos(null);
-    let baseReels = (window.allReels && window.allReels.length > 0) ? window.allReels : (window.allPosts || []).filter(p => p.video);
+    let baseReels = (window.allReels && window.allReels.length > 0)
+        ? window.allReels
+        : (window.allPosts || []).filter(p => p && !p.isNewsBot && (p.video || (p.videos && p.videos.length))).map(p => p.video ? p : { ...p, video: p.videos[0] });
     if (baseReels.length === 0) {
-        area.innerHTML = '<p style="text-align:center;color:#fff;padding:40px;font-size:16px;">لا يوجد ريلز حالياً.</p>';
+        area.innerHTML = '<p style="text-align:center;color:#fff;padding:40px;font-size:16px;">لا يوجد فيديوهات حالياً.</p>';
         modal.classList.add('show');
         document.body.style.overflow = 'hidden';
         return;
     }
-    // وضع الريلز المضغوط عليه أولاً دائماً لمنع تشغيل فيديو آخر بالخطأ أثناء التمرير
+    // وضع الفيديو المضغوط عليه أولاً دائماً مع إمكانية التقلب لباقي الفيديوهات بالسحب لأعلى وأسفل
     let safeIdx = Math.max(0, Math.min(startIdx || 0, baseReels.length - 1));
     let clickedReel = baseReels[safeIdx];
     let others = window.shuffleArray(baseReels.filter((_, i) => i !== safeIdx));
@@ -4937,11 +5002,37 @@ window.openReelsLogic = (startIdx) => {
         let dn = window.getDisplayName(r.author);
         let vc = r.views ? Object.keys(r.views).length : 0;
         let lc = r.likes ? Object.keys(r.likes).length : 0;
+        let cc = (r.comments && typeof r.comments === 'object') ? Object.keys(r.comments).length : 0;
         let hl = window.currentUser && r.likes && r.likes[window.currentUser];
+        let rawDesc = String(r.text || r.caption || r.description || r.title || '').trim();
+        let formattedDesc = rawDesc ? (window.formatMentions ? window.formatMentions(rawDesc) : rawDesc) : '';
+        let isLongDesc = rawDesc.length > 85 || rawDesc.split('\n').length > 2;
+        let timeStr = r.timestamp && window.timeAgo ? window.timeAgo(r.timestamp) : '';
+        let canFollow = window.currentUser && r.author && r.author !== window.currentUser && !window.currentFollowing?.[r.author] && !window.sentFollowRequests?.[r.author];
+        let followPill = canFollow ? `<button type="button" class="reel-follow-pill" data-follow-target="${r.author}" onclick="event.stopPropagation();window.followUser('${r.author}',this)">متابعة</button>` : '';
         let div = document.createElement('div');
         div.className = 'reel-screen';
-        div.setAttribute('data-id', r.id);
-        div.innerHTML = `<video src="${r.video}" loop muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}"></video><div class="reel-overlay"></div><div class="reel-side-actions"><button class="reel-action-btn" onclick="window.toggleReelLike('${r.id}',this)"><i class="${hl ? 'fas' : 'far'} fa-heart" style="${hl ? 'color:#ef4444;' : ''}"></i><span>${lc}</span></button><div class="reel-action-btn"><i class="fas fa-eye"></i><span>${vc}</span></div></div><div class="reel-info"><div class="r-author-hdr" onclick="window.stopAllReelsVideos();window.history.back();setTimeout(()=>window.openProfile('${r.author}'),200)"><img src="${ap}"><h4>${dn}</h4></div><p>${r.text || ''}</p></div>`;
+        div.setAttribute('data-id', r.id || '');
+        div.innerHTML = `<video src="${r.video}" loop muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}" onclick="window.toggleReelPlayPause(this)"></video>
+            <div class="reel-overlay"></div>
+            <div class="reel-side-actions">
+                <button class="reel-action-btn" onclick="event.stopPropagation();window.toggleReelLike('${r.id}',this)"><i class="${hl ? 'fas' : 'far'} fa-heart" style="${hl ? 'color:#ef4444;' : ''}"></i><span>${lc}</span></button>
+                ${r.id ? `<button class="reel-action-btn" onclick="event.stopPropagation();window.stopAllReelsVideos();$('reelsViewerModal')?.classList.remove('show');document.body.style.overflow='auto';window.openPostModal('${r.id}')"><i class="far fa-comment-dots"></i><span>${cc}</span></button>` : ''}
+                ${r.id ? `<button class="reel-action-btn" onclick="event.stopPropagation();window.openShareModal('${r.id}')"><i class="fas fa-share"></i><span>مشاركة</span></button>` : ''}
+                <div class="reel-action-btn"><i class="fas fa-eye"></i><span>${vc}</span></div>
+                <button class="reel-action-btn" onclick="event.stopPropagation();window.toggleReelMuteBtn(this)" title="الصوت"><i class="fas fa-volume-up"></i></button>
+            </div>
+            <div class="reel-info">
+                <div class="r-author-hdr" onclick="event.stopPropagation();window.stopAllReelsVideos();$('reelsViewerModal')?.classList.remove('show');document.body.style.overflow='auto';window.openProfile('${r.author}')">
+                    <img src="${ap}" onerror="this.src='avatar-male.jpg'">
+                    <div class="r-author-meta">
+                        <h4>${dn}</h4>
+                        ${timeStr ? `<span class="r-time">${timeStr}</span>` : ''}
+                    </div>
+                    ${followPill}
+                </div>
+                ${formattedDesc ? `<div class="reel-cap-wrap"><p class="reel-caption">${formattedDesc}</p>${isLongDesc ? `<button type="button" class="reel-cap-more" onclick="event.stopPropagation();window.toggleReelCaption(this)">عرض المزيد</button>` : ''}</div>` : ''}
+            </div>`;
         area.appendChild(div);
     });
     modal.classList.add('show');
