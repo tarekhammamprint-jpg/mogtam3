@@ -36,7 +36,14 @@ const GENERAL_FEEDS = [
 ];
 const CHANNEL_DEFAULTS = {
   news_arabic:   { topic: 'general',  feeds: GENERAL_FEEDS },
-  news_sports:   { topic: 'sports',   feeds: ['https://www.skynewsarabia.com/rss/sport.xml', 'https://www.france24.com/ar/رياضة/rss'] },
+  news_sports:   { topic: 'sports',   feeds: [
+    'https://www.winwin.com/rss.xml',
+    'https://www.shorouknews.com/sports/rss',
+    'https://www.skynewsarabia.com/rss/sport.xml',
+    'https://arabic.rt.com/rss/sport/',
+    'https://arabic.cnn.com/api/v1/rss/sport/rss.xml',
+    'https://www.france24.com/ar/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9/rss'
+  ] },
   news_tech:     { topic: 'tech',     feeds: ['https://www.tech-wd.com/wd/feed/', 'https://www.skynewsarabia.com/rss/technology.xml'] },
   news_economy:  { topic: 'economy',  feeds: ['https://www.skynewsarabia.com/rss/business.xml', 'https://www.france24.com/ar/اقتصاد/rss'] },
   news_health:   { topic: 'health',   feeds: ['https://arabic.cnn.com/api/v1/rss/health/rss.xml', 'https://www.skynewsarabia.com/rss/varieties.xml'] },
@@ -177,7 +184,7 @@ export async function runNewsCycle(env, opts = {}) {
     if (ctx.used >= ctx.budget - 2) { res.skipped = 'تأجيل لحد الطلبات؛ تُخدم في الدورة القادمة'; continue; }
     try {
       const seen = (await fb(ctx, 'GET', `newsSeen/${ch.id}`)) || {}, firstRun = !Object.keys(seen).length;
-      const feedList = ch.feeds.slice(), start = Math.floor(t0 / 1800000) % feedList.length, picked = [...feedList.slice(start), ...feedList.slice(0, start)];
+      const feedList = ch.feeds.slice(), start = Math.floor(t0 / 900000) % feedList.length, picked = [...feedList.slice(start), ...feedList.slice(0, start)];
       const found = []; let okFeeds = 0, tried = 0;
       for (const url of picked) {
         if (okFeeds >= 2 || tried >= 4) break;                      // نكتفي بخلاصتين صالحتين وبأربع محاولات كحد أقصى
