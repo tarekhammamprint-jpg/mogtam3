@@ -73,13 +73,22 @@ async function getFirebaseToken(saJson) {
 
 async function verifyCaller(request, env) {
   const m = String(request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
-  if (!m || !env.FIREBASE_API_KEY) return false;
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken: m[1] })
-  });
-  return r.ok;
+  if (!m) return false;
+  const idToken = m[1].trim();
+  try {
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
+    const uid = payload.user_id || payload.sub;
+    if (!uid || (payload.exp && payload.exp < Math.floor(Date.now() / 1000))) return false;
+    const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
+    const r = await fetch(`${dbUrl}/uidNames/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(idToken)}`);
+    if (!r.ok) return false;
+    const uname = await r.json();
+    return Boolean(uname && typeof uname === 'string');
+  } catch (_) {
+    return false;
+  }
 }
 
 async function hkdf(salt, ikm, info, length) {
