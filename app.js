@@ -4759,14 +4759,25 @@ window.renderReelsTopBar = () => {
     if (!c) return;
     if (!window.currentUser && merged.length === 0) { c.style.display = 'none'; return; }
     c.style.removeProperty('display');
+    const getReelPoster = (url) => {
+        if (!url || typeof url !== 'string') return '';
+        if (url.includes('res.cloudinary.com') && url.includes('/video/upload/')) {
+            return url.replace('/video/upload/', '/video/upload/so_0.5,w_320,f_jpg,q_auto/').replace(/\.(mp4|mov|webm|m4v)(\?.*)?$/i, '.jpg');
+        }
+        return '';
+    };
     let h = `<div class="reel-add-btn" onclick="var inp=document.getElementById('reelFileInput');if(inp){inp.click();}else{window.scrollTo({top:0,behavior:'smooth'});}"><i class="fas fa-plus"></i><span>أضف ريلز</span></div>`;
     merged.slice(0, 12).forEach((r, idx) => {
         let ap = window.getUserAvatar ? window.getUserAvatar(r.author) : ((window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA);
         let dn = window.getDisplayName(r.author);
         let vc = r.views ? Object.keys(r.views).length : 0;
-        h += `<div class="reel-thumb" onclick="window.openReelsViewer(${idx})"><video src="${r.video}" muted playsinline preload="metadata"></video><img src="${ap}" class="r-author-pic"><span class="r-views"><i class="fas fa-play"></i> ${vc}</span><span class="r-author-name">${dn}</span></div>`;
+        let poster = r.thumbnail || r.poster || getReelPoster(r.video);
+        let vSrc = r.video.includes('#') ? r.video : (r.video + '#t=0.5');
+        h += `<div class="reel-thumb" onclick="window.openReelsViewer(${idx})"><video src="${vSrc}"${poster ? ` poster="${poster}"` : ''} autoplay loop muted playsinline preload="auto" style="width:100%;height:100%;object-fit:cover;pointer-events:none;background:#0f172a;"></video><img src="${ap}" class="r-author-pic"><span class="r-views"><i class="fas fa-play"></i> ${vc}</span><span class="r-author-name">${dn}</span></div>`;
     });
     c.innerHTML = h;
+    c.scrollLeft = 0;
+    c.querySelectorAll('video').forEach(v => { try { v.muted = true; v.play().catch(() => {}); } catch (_) {} });
 };
 
 window.shuffleArray = (arr) => { let a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { let j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
