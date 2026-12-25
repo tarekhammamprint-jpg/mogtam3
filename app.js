@@ -1119,7 +1119,33 @@ window.sendMobilePush = async (to, title, body) => {
   } catch (_) {}
 };
 window.toastTimeout = null;
-window.showToast = (t, x, i) => { try { $('toastTitle').innerText = t; $('toastBody').innerText = x; $('toastImg').src = i || dA; let o = $('toastNotification'); o.classList.add('show'); if(window.toastTimeout) clearTimeout(window.toastTimeout); window.toastTimeout = setTimeout(() => o.classList.remove('show'), 5000); window.playNotifSound(); if("Notification" in window && Notification.permission === "granted") { try { let s = new Notification(t, {body:x, icon:i||dA}); setTimeout(() => s.close(), 5000); } catch(e) {} } } catch(err) {} };
+window.showToast = (t, x, i, onClick) => {
+    try {
+        $('toastTitle').innerText = t;
+        $('toastBody').innerText = x;
+        $('toastImg').src = i || dA;
+        let o = $('toastNotification');
+        if (o) {
+            o.style.cursor = typeof onClick === 'function' ? 'pointer' : 'default';
+            o.onclick = () => {
+                o.classList.remove('show');
+                if (window.toastTimeout) clearTimeout(window.toastTimeout);
+                if (typeof onClick === 'function') onClick();
+            };
+            o.classList.add('show');
+            if (window.toastTimeout) clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => o.classList.remove('show'), 5500);
+        }
+        window.playNotifSound();
+        if ("Notification" in window && Notification.permission === "granted") {
+            try {
+                let s = new Notification(t, { body: x, icon: i || dA });
+                s.onclick = () => { window.focus(); if (typeof onClick === 'function') onClick(); s.close(); };
+                setTimeout(() => s.close(), 5500);
+            } catch (e) {}
+        }
+    } catch (err) {}
+};
 window.fullDateTime = (ts) => { if(!ts) return ''; let dt = new Date(ts); if(isNaN(dt)) return ''; return dt.toLocaleString('ar-EG', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'}); };
 window.timeAgo = (ts) => {
     if(!ts) return "منذ فترة";
@@ -1179,7 +1205,7 @@ window._renderNotifications = (rawVal) => {
                 else if (x.type === 'share') { tH = `<strong>${d}</strong> شارك منشورك`; tP = `شارك ${d} منشورك`; icon = '<i class="fas fa-share" style="color:#8b5cf6;"></i>'; }
                 else if (x.type === 'reply') { tH = `<strong>${d}</strong> رد على تعليقك`; tP = `رد ${d} على تعليقك`; icon = '<i class="fas fa-reply" style="color:#64748b;"></i>'; }
                 else if (x.type === 'mention') { tH = `<strong>${d}</strong> ذكرك${x.communityName ? ` في مجتمع ${x.communityName}` : ''} في تعليق`; tP = `ذكرك ${d}${x.communityName ? ` داخل مجتمع ${x.communityName}` : ''}`; icon = '<i class="fas fa-at" style="color:#d946ef;"></i>'; }
-                if (!window.isInitialNotifLoad && x.read === false && x.from !== window.currentUser && !window.alertedNotifs.has(x.id)) { window.showToast(tP || "إشعار جديد", "اضغط لعرض التفاصيل", pic); }
+                if (!window.isInitialNotifLoad && x.read === false && x.from !== window.currentUser && !window.alertedNotifs.has(x.id)) { window.showToast(tP || "إشعار جديد", "اضغط لعرض التفاصيل", pic, () => window.handleNotifClick(x.id, x.type, x.from, x.postId, x.communityId || '', x.depositRequestId || '')); }
                 window.alertedNotifs.add(x.id);
                 let uS = x.read === false ? 'background:#eef2ff;' : 'background:#fff;',
                     uD = x.read === false ? `<div style="width:10px;height:10px;background:var(--primary);border-radius:50%;flex-shrink:0;box-shadow:0 0 5px rgba(37,99,235,0.4);"></div>` : '',
@@ -4583,7 +4609,7 @@ function coalesce(minGapMs, handler) {
 }
 function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ const raw = s.val(); for (const uname in raw) { const u = raw[uname]; if (u && (!u.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(u.profilePic)))) { u.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(u) : 'avatar-male.jpg'; } } window.allUsersData = raw; if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ const me = raw[window.currentUser]; if (me) { if (window.updateSessionCache) window.updateSessionCache(window.currentUser, me); if (me.profilePic) { ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => { const el = $(id); if(el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic; }); } } renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
 function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } })); }
-function listenToUnreadChats(){ let isInitialUnreadLoad = true; onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } let unreadSenders = []; for(let x in window.unreadChatsData){ let c = Number(window.unreadChatsData[x]) || 0, p = Number(window.previousUnreadChats[x]) || 0; t+=c; if(c>0 && x!==window.currentChatTarget && x!==window.mpCurrentTarget){ if(isInitialUnreadLoad) unreadSenders.push(x); else if(c>p) window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(x)} رسالة`, window.allUsersData[x]?.profilePic); } } if(isInitialUnreadLoad && unreadSenders.length > 0){ let first = unreadSenders[0], name = window.getDisplayName(first); let body = unreadSenders.length === 1 ? `لديك رسالة واردة من ${name}` : `لديك رسائل واردة من ${name} و${unreadSenders.length - 1} آخرين`; window.showToast("رسالة واردة", body, window.allUsersData[first]?.profilePic); } isInitialUnreadLoad = false; window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
+function listenToUnreadChats(){ let isInitialUnreadLoad = true; onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } let unreadSenders = []; for(let x in window.unreadChatsData){ let c = Number(window.unreadChatsData[x]) || 0, p = Number(window.previousUnreadChats[x]) || 0; t+=c; if(c>0 && x!==window.currentChatTarget && x!==window.mpCurrentTarget){ if(isInitialUnreadLoad) unreadSenders.push(x); else if(c>p) { const sender = x; window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(sender)} رسالة`, window.allUsersData[sender]?.profilePic, () => window.openChat(sender)); } } } if(isInitialUnreadLoad && unreadSenders.length > 0){ let first = unreadSenders[0], name = window.getDisplayName(first); let body = unreadSenders.length === 1 ? `لديك رسالة واردة من ${name}` : `لديك رسائل واردة من ${name} و${unreadSenders.length - 1} آخرين`; window.showToast("رسالة واردة", body, window.allUsersData[first]?.profilePic, () => window.openChat(first)); } isInitialUnreadLoad = false; window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToRecentChats(){ onValue(ref(db,`recentChats/${window.currentUser}`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToCommunities() { onValue(ref(db, 'communities'), coalesce(500, s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); })); }
 
