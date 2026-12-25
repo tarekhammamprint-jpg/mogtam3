@@ -1387,5 +1387,38 @@ body.theme-midnight .pro-like-pill.is-liked {
   }
 }
 
+/* ─── صفحة الدخول والتسجيل: خلفية بيضاء نظيفة متناسقة مع الشعار والكتابة ─── */
+.login-wrapper,
+body.theme-midnight .login-wrapper {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  padding: calc(var(--nav-h, 60px) + 22px) 16px 32px !important;
+}
+.login-wrapper .login-tagline {
+  color: #475569 !important;
+  font-size: 1rem !important;
+  margin-bottom: 22px !important;
+}
+.login-wrapper .login-box,
+body.theme-midnight .login-wrapper .login-box {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08) !important;
+  border-radius: 20px !important;
+}
+.login-wrapper .login-input,
+body.theme-midnight .login-wrapper .login-input {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+  border: 1.5px solid #E2E8F0 !important;
+}
+.login-wrapper .login-input:focus,
+body.theme-midnight .login-wrapper .login-input:focus {
+  background: #FFFFFF !important;
+  border-color: #0E7490 !important;
+}
+
+
 
 
