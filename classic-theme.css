@@ -1419,6 +1419,17 @@ body.theme-midnight .login-wrapper .login-input:focus {
   border-color: #0E7490 !important;
 }
 
+/* ─── ضمان استجابة شريط التنقل السفلي على الهاتف فوق النوافذ العادية ─── */
+.bottom-nav {
+  z-index: 3600 !important;
+  touch-action: manipulation;
+}
+.bottom-nav .b-nav-item {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+
 
 
 

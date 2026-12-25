@@ -894,58 +894,100 @@ window.cmtPrepare = (file) => new Promise((res) => {
 window.cmtUpload = async (file) => window.uploadToCloudinary(await window.cmtPrepare(file), 'image');
 window.cmtAttachHTML = () => `<label class="cmt-attach" title="إرفاق صورة"><i class="far fa-image"></i><input type="file" accept="image/*" style="display:none" onchange="window.cmtPick(this)"></label>`;
 
-// الضغط على شعار «مجتمعنا» (حاسوب) أو زر المنزل (هاتف): تحديث الخلاصة فورياً بدون إعادة تحميل الصفحة
-window.refreshHome = async () => {
+// الضغط على شعار «مجتمعنا» (حاسوب) أو زر الرئيسية (هاتف): عودة فورية وسلسة بدون تعليق
+let _refreshHomeInFlight = false;
+let _lastRefreshHomeAt = 0;
+window.refreshHome = () => {
     try {
         if (window.RichComposer?.stopAllMedia) window.RichComposer.stopAllMedia();
+        if (typeof window.stopAllReelsVideos === 'function') window.stopAllReelsVideos();
+        document.getElementById('fbMediaViewer')?.remove();
+        document.getElementById('profileModalEnhanced')?.remove();
         document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
-        if (typeof window.closeWalletPage === 'function') window.closeWalletPage();
+        if (typeof window.closeWalletPageDirect === 'function') window.closeWalletPageDirect();
         if (typeof window.closeFullMenu === 'function') window.closeFullMenu();
-        document.body.style.overflow = '';
+        document.body.classList.remove('messages-route-open');
+        document.body.style.overflow = 'auto';
+        document.documentElement.style.overflow = '';
+        window.currentProfileUser = null;
+        window.currentProfileData = null;
+
+        const wasOtherRoute = window.location.hash && window.location.hash !== '#' && window.location.hash !== '#/';
         try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
         if (typeof window.goHome === 'function') window.goHome();
-        const pf = document.getElementById('postsFeed');
-        if (pf) pf.dataset.renderedIds = '';
-        if (window.currentUser) {
-            const [pSnap, nSnap] = await Promise.all([
-                get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(80))),
-                get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(80)))
-            ]);
-            if (pSnap.exists()) {
+        if (typeof updateFeedFilterVisibility === 'function') updateFeedFilterVisibility();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        // تحديث خفيف في الخلفية بدون تجميد الواجهة (وبحد أقصى مرة كل 10 ثوانٍ)
+        const now = Date.now();
+        if (!window.currentUser || _refreshHomeInFlight || (now - _lastRefreshHomeAt < 10000 && !wasOtherRoute)) return;
+        _refreshHomeInFlight = true;
+        _lastRefreshHomeAt = now;
+
+        const oldTopPost = window.allPosts?.[0]?.id || '';
+        const oldTopNews = window.allNewsPosts?.[0]?.id || '';
+        const withTimeout = (p, ms = 5000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+        Promise.all([
+            withTimeout(get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(40)))),
+            withTimeout(get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(40))))
+        ]).then(([pSnap, nSnap]) => {
+            let changed = false;
+            if (pSnap && pSnap.exists()) {
                 const l = [];
                 pSnap.forEach(c => { const p = c.val(); p.id = c.key; window.postCache[p.id] = p; if (!p.isNewsBot) l.push(p); });
                 l.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                if ((l[0]?.id || '') !== oldTopPost || l.length !== (window.allPosts?.length || 0)) changed = true;
                 window.allPosts = l;
                 window.renderedPostIds = new Set(l.map(p => p.id));
             }
-            if (nSnap.exists()) {
+            if (nSnap && nSnap.exists()) {
                 const nl = [];
                 nSnap.forEach(c => { const p = c.val(); p.id = c.key; p.channelId = p.channelId || p.author; window.postCache[p.id] = p; nl.push(p); });
                 nl.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                if ((nl[0]?.id || '') !== oldTopNews || nl.length !== (window.allNewsPosts?.length || 0)) changed = true;
                 window.allNewsPosts = nl;
             }
             const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
-            window.feedLim = 5;
-            if (pf) pf.dataset.renderedIds = '';
-            renderFeed();
-            if (window.renderReelsTopBar) window.renderReelsTopBar();
-            if (window.renderNewsChannels) window.renderNewsChannels();
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (changed) {
+                const pf = document.getElementById('postsFeed');
+                if (pf) pf.dataset.renderedIds = '';
+                window.feedLim = 5;
+                renderFeed();
+            }
+        }).catch(() => {}).finally(() => {
+            _refreshHomeInFlight = false;
+        });
     } catch (e) {
+        _refreshHomeInFlight = false;
         console.error('refreshHome error:', e);
     }
 };
 window.goHome = () => {
     if(!window.currentUser) { window.location.replace('#/login'); return; }
-    window.location.hash = ''; window.scrollTo({top:0, behavior:'smooth'}); $('chatBox').classList.remove('show'); $('floatingChat').style.display='none';
+    document.body.classList.remove('messages-route-open');
+    document.body.style.overflow = 'auto';
+    if (window.location.hash && window.location.hash !== '#' && window.location.hash !== '#/') {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { window.location.hash = ''; }
+    }
+    window.scrollTo({top:0, behavior:'smooth'});
+    $('chatBox')?.classList.remove('show');
+    const fc = $('floatingChat'); if (fc) fc.style.display = 'none';
     if(window.chatUnsubscribe){ window.chatUnsubscribe(); window.chatUnsubscribe=null; }
     window.currentChatTarget = null; window.isChatBoxVisible = false;
-    window.closeNotifPanel(); ['userMenuDropdown','mobileUserMenuDropdown'].forEach(x => { let e=$(x); if(e) e.style.display='none'; });
+    window.closeNotifPanel?.();
+    ['userMenuDropdown','mobileUserMenuDropdown'].forEach(x => { let e=$(x); if(e) e.style.display='none'; });
     let sb = $('sidebarArea'); if(sb) sb.classList.remove('mobile-show');
-    $('globalSearch').value=''; $('searchResults').style.display='none'; $('chatSearchInput').value=''; $('chatSearchBox').style.display='none'; $('friendsList').style.display='block';
-    let rl=$('msgRequestsList'); if(rl&&rl.innerHTML!=='') { $('msgRequestsHeader').style.display='block'; rl.style.display='block'; }
-    window.renderedPostIds = new Set(window.allPosts.map(p => p.id)); $('newPostsBtn').style.display='none'; window.feedLim=5; renderFeed();
+    const gs = $('globalSearch'); if (gs) gs.value = '';
+    const sr = $('searchResults'); if (sr) sr.style.display = 'none';
+    const csi = $('chatSearchInput'); if (csi) csi.value = '';
+    const csb = $('chatSearchBox'); if (csb) csb.style.display = 'none';
+    const fl = $('friendsList'); if (fl) fl.style.display = 'block';
+    let rl=$('msgRequestsList'); if(rl&&rl.innerHTML!=='') { const mrh = $('msgRequestsHeader'); if (mrh) mrh.style.display='block'; rl.style.display='block'; }
+    window.renderedPostIds = new Set((window.allPosts || []).map(p => p.id));
+    const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
+    window.feedLim = 5;
+    renderFeed();
 };
 
 window.compressImageWebP = (fileOrBlob) => new Promise((resolve) => {
