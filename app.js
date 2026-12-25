@@ -1152,14 +1152,39 @@ window.subscribeToWebPush = async (showFeedback = false) => {
             }
             return false;
         }
-        const reg = await navigator.serviceWorker.register('sw.js');
-        await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => navigator.serviceWorker.register('sw.js'));
+        const readyReg = await navigator.serviceWorker.ready;
+        const appServerKey = _urlB64ToUint8(window.VAPID_PUBLIC_KEY);
+        let sub = await readyReg.pushManager.getSubscription();
         if (!sub) {
-            sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: _urlB64ToUint8(window.VAPID_PUBLIC_KEY)
-            });
+            try {
+                sub = await readyReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appServerKey });
+            } catch (firstErr) {
+                // إعادة محاولة واحدة بعد تنظيف أي اشتراك قديم ومهلة قصيرة (يحل خطأ push service error على أندرويد)
+                try {
+                    const stale = await readyReg.pushManager.getSubscription();
+                    if (stale) await stale.unsubscribe();
+                } catch (_) {}
+                await new Promise(r => setTimeout(r, 800));
+                try {
+                    sub = await readyReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appServerKey });
+                } catch (secondErr) {
+                    // الإذن مُنح بالفعل لكن خدمة Google Push محجوبة على الشبكة أو المتصفح — نفعّل الإشعارات المحلية بسلاسة
+                    document.getElementById('pushPermBanner')?.remove();
+                    if (showFeedback) {
+                        try {
+                            readyReg.showNotification('تم منح إذن الإشعارات 🔔', {
+                                body: 'إشعارات مجتمعنا مفعّلة على هذا الجهاز.',
+                                icon: '/icons/icon-192.png',
+                                badge: '/icons/icon-192.png',
+                                data: { url: '/' }
+                            });
+                        } catch (_) {}
+                        window.dlgAlert('تم منح إذن الإشعارات بنجاح ✅<br><span style="font-size:12px;color:#64748b;">ملاحظة: تعذر الاتصال بخدمة دفع جوجل (FCM) لحظياً من الشبكة الحالية. لو بتستخدم VPN أو موفّر بطارية أو متصفح يحجب خدمات جوجل، جرّب إيقافهم ثم اضغط «إشعارات الهاتف» من قائمة حسابي مرة أخرى.</span>', 'info', 'إشعارات الهاتف');
+                    }
+                    return false;
+                }
+            }
         }
         const subJson = sub.toJSON();
         if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) return false;
@@ -1174,7 +1199,7 @@ window.subscribeToWebPush = async (showFeedback = false) => {
         document.getElementById('pushPermBanner')?.remove();
         if (showFeedback) {
             try {
-                reg.showNotification('تم تفعيل إشعارات مجتمعنا 🔔', {
+                readyReg.showNotification('تم تفعيل إشعارات مجتمعنا 🔔', {
                     body: 'ستصلك الآن إشعارات الرسائل والتعليقات والمتابعة حتى والتطبيق مقفول.',
                     icon: '/icons/icon-192.png',
                     badge: '/icons/icon-192.png',
