@@ -935,7 +935,7 @@ window.refreshHome = () => {
             let changed = false;
             if (pSnap && pSnap.exists()) {
                 const l = [];
-                pSnap.forEach(c => { const p = c.val(); p.id = c.key; window.postCache[p.id] = p; if (!p.isNewsBot) l.push(p); });
+                pSnap.forEach(c => { const p = c.val(); if (!p || c.key.startsWith('pm_') || !p.author) return; p.id = c.key; window.postCache[p.id] = p; if (!p.isNewsBot) l.push(p); });
                 l.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
                 if ((l[0]?.id || '') !== oldTopPost || l.length !== (window.allPosts?.length || 0)) changed = true;
                 window.allPosts = l;
@@ -1590,7 +1590,7 @@ window.renderInterestsModal = () => { window.selectedInterests = new Set(); let 
 window.toggleInterest = (el, cat) => { if(window.selectedInterests.has(cat)) { window.selectedInterests.delete(cat); el.classList.remove('selected'); } else { window.selectedInterests.add(cat); el.classList.add('selected'); } };
 window.saveUserInterests = () => { if(window.selectedInterests.size < 3) return window.dlgAlert("الرجاء اختيار 3 اهتمامات على الأقل ليتم تخصيص المنصة لك.", "warning", "تنبيه"); let arr = Array.from(window.selectedInterests); let btn = $('saveInterestsBtn'), ot = btn.innerText; btn.innerText = "جاري الحفظ..."; btn.disabled = true; update(ref(db, `users/${window.currentUser}`), { interests: arr }).then(async () => { $('interestsModal').classList.remove('show'); document.body.style.overflow = 'auto'; btn.innerText = ot; btn.disabled = false; await window.dlgAlert("تم تخصيص تجربتك بنجاح! ✨", "success", "تم الحفظ"); if (window.pendingLocationStep) { window.pendingLocationStep = false; if (window.renderLocationStepModal) window.renderLocationStepModal(); } }).catch(e => { window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ"); btn.innerText = ot; btn.disabled = false; }); };
 
-function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(180)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
+function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(180)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
         if(window.isInitialLoad){
             // ── أول تحميل — اعرض كل المنشورات ──
             window.renderedPostIds = new Set(l.map(p=>p.id));
@@ -2893,6 +2893,33 @@ window.openProfileLogic = (u) => {
     }
 };
 
+window.openProfilePhotoViewer = async (userId, type = 'avatar') => {
+    if (!userId) return;
+    const d = (window.allUsersData && window.allUsersData[userId]) || window.currentProfileData || {};
+    const imgUrl = type === 'cover'
+        ? (d.coverPic || document.getElementById('profCoverImgEnhanced')?.src || '')
+        : ((window.getUserAvatar ? window.getUserAvatar(userId) : d.profilePic) || document.getElementById('profPicEnhanced')?.src || dA);
+    if (!imgUrl) return;
+    const safeUser = String(userId).replace(/[.%$#\[\]\/]/g, '_');
+    const pid = `pm_${safeUser}_${type}`;
+    let snapVal = null;
+    try {
+        const s = await get(ref(db, `posts/${pid}`));
+        if (s.exists()) snapVal = s.val();
+    } catch (_) {}
+    const virtualPost = {
+        id: pid,
+        author: userId,
+        text: type === 'cover' ? 'صورة الغلاف' : 'الصورة الشخصية',
+        timestamp: (snapVal && snapVal.timestamp) || d.joinedAt || Date.now(),
+        image: imgUrl,
+        likes: (snapVal && snapVal.likes) || {},
+        comments: (snapVal && snapVal.comments) || {}
+    };
+    window.postCache[pid] = virtualPost;
+    window.openMediaViewer([{ type: 'image', u: imgUrl }], 0, virtualPost);
+};
+
 window.renderProfileData = (u, d) => {
     const oldModal = document.getElementById('profileModal');
     if (oldModal) oldModal.classList.remove('show');
@@ -2910,6 +2937,7 @@ window.renderProfileData = (u, d) => {
     const isFollowedByTarget = window.currentUser ? !!(window.currentFollowers[u]) : false;
     const hasRequest = window.currentRequests && window.currentRequests[u];
     const sentRequest = window.sentFollowRequests && window.sentFollowRequests[u];
+    const avatarSrc = (window.getUserAvatar ? window.getUserAvatar(u) : (d.profilePic || dA)) || dA;
     
     modal.innerHTML = `
         <div class="modal-content" style="max-width: 1100px; padding: 20px;">
@@ -2919,13 +2947,13 @@ window.renderProfileData = (u, d) => {
                 <div class="profile-right-col">
                     <div class="profile-card-enhanced">
                         <div class="profile-cover-enhanced" id="profCoverEnhanced">
-                            ${d.coverPic ? `<img src="${d.coverPic}" id="profCoverImgEnhanced">` : '<div style="height:100%;"></div>'}
-                            ${isOwnProfile ? `<label class="cover-edit-btn-enhanced"><i class="fas fa-camera"></i> تغيير الغلاف<input type="file" accept="image/*" style="display:none" onchange="window.previewCoverImageEnhanced(event)"></label>` : ''}
+                            ${d.coverPic ? `<img src="${d.coverPic}" id="profCoverImgEnhanced" style="cursor:pointer;" title="عرض صورة الغلاف" onclick="window.openProfilePhotoViewer('${u}','cover')">` : '<div style="height:100%;"></div>'}
+                            ${isOwnProfile ? `<label class="cover-edit-btn-enhanced" onclick="event.stopPropagation()"><i class="fas fa-camera"></i> تغيير الغلاف<input type="file" accept="image/*" style="display:none" onchange="window.previewCoverImageEnhanced(event)"></label>` : ''}
                         </div>
                         
                         <div class="profile-avatar-enhanced">
-                            <img src="${d.profilePic || dA}" id="profPicEnhanced">
-                            ${isOwnProfile ? `<label class="avatar-edit-btn"><i class="fas fa-camera"></i><input type="file" accept="image/*" style="display:none" onchange="window.previewAvatarEnhanced(event)"></label>` : ''}
+                            <img src="${avatarSrc}" id="profPicEnhanced" style="cursor:pointer;" title="عرض الصورة الشخصية" onclick="window.openProfilePhotoViewer('${u}','avatar')" onerror="this.src='${dA}'">
+                            ${isOwnProfile ? `<label class="avatar-edit-btn" onclick="event.stopPropagation()"><i class="fas fa-camera"></i><input type="file" accept="image/*" style="display:none" onchange="window.previewAvatarEnhanced(event)"></label>` : ''}
                         </div>
                         
                         <div class="profile-info-enhanced">
