@@ -1196,6 +1196,7 @@ window.subscribeToWebPush = async (showFeedback = false) => {
             ua: (navigator.userAgent || '').slice(0, 120),
             updatedAt: Date.now()
         });
+        try { localStorage.setItem('mogtam3_push_ok', '1'); } catch (_) {}
         document.getElementById('pushPermBanner')?.remove();
         if (showFeedback) {
             try {
@@ -1227,16 +1228,17 @@ window.initMobilePushPrompt = () => {
     if (_pushPromptChecked || !window.currentUser) return;
     _pushPromptChecked = true;
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
-    if (Notification.permission === 'granted') {
+    const alreadyOk = localStorage.getItem('mogtam3_push_ok') === '1';
+    if (Notification.permission === 'granted' && alreadyOk) {
         setTimeout(() => { window.subscribeToWebPush(false); }, 2000);
         return;
     }
-    if (Notification.permission !== 'default') return;
+    if (Notification.permission === 'denied') return;
     const dismissedAt = Number(localStorage.getItem('mogtam3_push_prompt_dismissed') || 0);
     if (dismissedAt && (Date.now() - dismissedAt) < 24 * 3600 * 1000) return;
 
     setTimeout(() => {
-        if (!window.currentUser || Notification.permission !== 'default' || document.getElementById('pushPermBanner')) return;
+        if (!window.currentUser || Notification.permission === 'denied' || document.getElementById('pushPermBanner')) return;
         const bar = document.createElement('div');
         bar.id = 'pushPermBanner';
         bar.className = 'push-perm-banner';
@@ -1251,7 +1253,7 @@ window.initMobilePushPrompt = () => {
                 <button type="button" class="push-perm-later" onclick="window.dismissPushPrompt()">لاحقاً</button>
             </div>`;
         document.body.appendChild(bar);
-    }, 2800);
+    }, 2200);
 };
 window.toastTimeout = null;
 window.showToast = (t, x, i, onClick) => {
@@ -1532,6 +1534,14 @@ window.openFullMenu = () => {
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </a>
+            <div class="fmenu-card" onclick="window.closeFullMenu();window.subscribeToWebPush(true)">
+                <div class="fmenu-icon" style="background:rgba(14,116,144,.12)"><i class="fas fa-bell" style="color:#0E7490"></i></div>
+                <div class="fmenu-txt">
+                    <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" style="background:${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? '#10b981' : '#0E7490'}">${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? 'مفعّلة' : 'تفعيل'}</span></div>
+                    <div class="fmenu-desc">استلم الرسائل والتعليقات حتى والتطبيق مقفول</div>
+                </div>
+                <i class="fas fa-chevron-left fmenu-chevron"></i>
+            </div>
             <div class="fmenu-card" onclick="window.toggleClassicTheme && window.toggleClassicTheme()">
                 <div class="fmenu-icon" style="background:var(--gold-soft,rgba(182,141,64,.14))"><i class="fas fa-moon" style="color:var(--gold,#B68D40)"></i></div>
                 <div class="fmenu-txt">
