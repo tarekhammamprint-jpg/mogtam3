@@ -4911,7 +4911,8 @@ window.toggleReelCaption = (btn) => {
     const cap = wrap?.querySelector('.reel-caption');
     if (!cap) return;
     const expanded = cap.classList.toggle('expanded');
-    btn.innerText = expanded ? 'عرض أقل' : 'عرض المزيد';
+    wrap.classList.toggle('is-expanded', expanded);
+    btn.innerText = expanded ? 'أقل' : 'المزيد..';
 };
 
 window.toggleReelMuteBtn = (btn) => {
@@ -5006,7 +5007,7 @@ window.openReelsLogic = (startIdx) => {
         let hl = window.currentUser && r.likes && r.likes[window.currentUser];
         let rawDesc = String(r.text || r.caption || r.description || r.title || '').trim();
         let formattedDesc = rawDesc ? (window.formatMentions ? window.formatMentions(rawDesc) : rawDesc) : '';
-        let isLongDesc = rawDesc.length > 85 || rawDesc.split('\n').length > 2;
+        let isLongDesc = rawDesc.length > 32 || rawDesc.includes('\n');
         let timeStr = r.timestamp && window.timeAgo ? window.timeAgo(r.timestamp) : '';
         let canFollow = window.currentUser && r.author && r.author !== window.currentUser && !window.currentFollowing?.[r.author] && !window.sentFollowRequests?.[r.author];
         let followPill = canFollow ? `<button type="button" class="reel-follow-pill" data-follow-target="${r.author}" onclick="event.stopPropagation();window.followUser('${r.author}',this)">متابعة</button>` : '';
@@ -5031,7 +5032,7 @@ window.openReelsLogic = (startIdx) => {
                     </div>
                     ${followPill}
                 </div>
-                ${formattedDesc ? `<div class="reel-cap-wrap"><p class="reel-caption">${formattedDesc}</p>${isLongDesc ? `<button type="button" class="reel-cap-more" onclick="event.stopPropagation();window.toggleReelCaption(this)">عرض المزيد</button>` : ''}</div>` : ''}
+                ${formattedDesc ? `<div class="reel-cap-wrap"><p class="reel-caption">${formattedDesc}</p>${isLongDesc ? `<button type="button" class="reel-cap-more" onclick="event.stopPropagation();window.toggleReelCaption(this)">المزيد..</button>` : ''}</div>` : ''}
             </div>`;
         area.appendChild(div);
     });

@@ -1467,25 +1467,34 @@ body.theme-midnight .login-wrapper .login-input:focus {
   white-space: nowrap;
 }
 .reel-cap-wrap {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.62));
-  border-radius: 12px;
-  padding: 8px 11px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.3), rgba(15, 23, 42, 0.58));
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.reel-cap-wrap.is-expanded {
+  display: block;
 }
 .reel-info .reel-caption {
   margin: 0 !important;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 13.5px !important;
-  line-height: 1.6 !important;
+  line-height: 1.55 !important;
   color: #FFFFFF !important;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  white-space: pre-wrap;
+  white-space: normal;
   word-break: break-word;
 }
 .reel-info .reel-caption.expanded {
   display: block;
   -webkit-line-clamp: unset;
+  white-space: pre-wrap;
   max-height: 40vh;
   overflow-y: auto;
   padding-left: 4px;
@@ -1495,10 +1504,16 @@ body.theme-midnight .login-wrapper .login-input:focus {
   background: transparent;
   color: #38BDF8;
   font-family: 'Cairo', sans-serif;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
-  padding: 4px 0 0;
+  padding: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
   cursor: pointer;
+}
+.reel-cap-wrap.is-expanded .reel-cap-more {
+  margin-top: 4px;
+  display: inline-block;
 }
 
 
