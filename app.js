@@ -843,7 +843,15 @@ window.openRequestsModal = () => { if(!window.currentUser) return window.showReg
 window.openAdminStats = () => { window.saveRouteScrollPosition?.(); window.location.hash = '#/stats'; }; 
 window.openEditProfileModal = () => { window.saveRouteScrollPosition?.(); window.location.hash = '#/edit-profile'; }; 
 window.openReelsViewer = (idx) => { if(!window.currentUser) return window.showRegisterModal(); window.saveRouteScrollPosition?.(); window.currentReelIdx = idx; window.location.hash = '#/reels'; };
-window.closeReelsViewer = () => { window.location.hash = ''; let m = $('reelsViewerModal'); if(m) m.classList.remove('show'); document.body.style.overflow = 'auto'; };
+window.stopAllReelsVideos = () => {
+    try { if (reelsObserver) reelsObserver.disconnect(); } catch (_) {}
+    const area = document.getElementById('reelsScrollArea');
+    if (area) {
+        area.querySelectorAll('video').forEach(v => { try { v.pause(); v.muted = true; v.currentTime = 0; } catch (_) {} });
+        area.innerHTML = '';
+    }
+};
+window.closeReelsViewer = () => { window.stopAllReelsVideos(); window.location.hash = ''; let m = $('reelsViewerModal'); if(m) m.classList.remove('show'); document.body.style.overflow = 'auto'; };
 
 /* ═══ صور التعليقات: اليوميات والبروفايل والمجتمعات والنافذة ═══
  * التعليق: { author, text, image?, timestamp }. تُضغط الصورة (حتى 1280px) وتُرفع عبر مركز الرفع الحالي. */
@@ -1004,8 +1012,55 @@ window.uploadToCloudinary = (file, type, onProgress, bucket) => {
     } catch(err) { reject(err); }
   });
 };
-window.videoObserver = new IntersectionObserver((entries) => { entries.forEach(entry => { if(entry.isIntersecting) { try { entry.target.muted = true; let playPromise = entry.target.play(); if(playPromise !== undefined) { playPromise.catch(error => {}); } } catch(e){} } else { try { if(!entry.target.paused) entry.target.pause(); } catch(e){} } }); }, {threshold: 0.5});
-reelsObserver = new IntersectionObserver((entries) => { entries.forEach(entry => { let video = entry.target.querySelector('video'); if(!video) return; if(entry.isIntersecting) { try { video.muted = false; video.currentTime = 0; let p = video.play(); if(p !== undefined) p.catch(e => {}); } catch(e) {} let rid = entry.target.getAttribute('data-id'); if(rid && window.currentUser) { let vRef = ref(db, `posts/${rid}/views/${window.currentUser}`); get(vRef).then(s => { if(!s.exists()) set(vRef, true); }); } } else { try { if(!video.paused) video.pause(); } catch(e) {} } }); }, {threshold: 0.7});
+window.pauseAllOtherVideos = (activeVideo = null) => {
+    const reelsOpen = !!document.getElementById('reelsViewerModal')?.classList.contains('show');
+    document.querySelectorAll('video').forEach(v => {
+        if (v === activeVideo) return;
+        const inReelsViewer = !!v.closest('#reelsScrollArea');
+        if (inReelsViewer || reelsOpen || !v.muted) {
+            try { v.muted = true; if (!v.paused) v.pause(); } catch (_) {}
+        }
+    });
+};
+document.addEventListener('play', (e) => {
+    const v = e.target;
+    if (v && v.tagName === 'VIDEO' && !v.muted) window.pauseAllOtherVideos(v);
+}, true);
+document.addEventListener('volumechange', (e) => {
+    const v = e.target;
+    if (v && v.tagName === 'VIDEO' && !v.muted && !v.paused) window.pauseAllOtherVideos(v);
+}, true);
+window.addEventListener('hashchange', () => {
+    if (window.location.hash !== '#/reels' && typeof window.stopAllReelsVideos === 'function') {
+        window.stopAllReelsVideos();
+    }
+});
+
+window.videoObserver = new IntersectionObserver((entries) => { entries.forEach(entry => { if (document.getElementById('reelsViewerModal')?.classList.contains('show')) { try { if(!entry.target.paused) entry.target.pause(); } catch(e){} return; } if(entry.isIntersecting) { try { entry.target.muted = true; let playPromise = entry.target.play(); if(playPromise !== undefined) { playPromise.catch(error => {}); } } catch(e){} } else { try { if(!entry.target.paused) entry.target.pause(); } catch(e){} } }); }, {threshold: 0.5});
+reelsObserver = new IntersectionObserver((entries) => {
+    const modal = document.getElementById('reelsViewerModal');
+    if (!modal || !modal.classList.contains('show')) return;
+    entries.forEach(entry => {
+        let video = entry.target.querySelector('video');
+        if (!video) return;
+        if (entry.isIntersecting) {
+            window.pauseAllOtherVideos(video);
+            try {
+                video.muted = false;
+                video.currentTime = 0;
+                let p = video.play();
+                if (p !== undefined) p.catch(() => { video.muted = true; video.play().catch(() => {}); });
+            } catch (e) {}
+            let rid = entry.target.getAttribute('data-id');
+            if (rid && window.currentUser) {
+                let vRef = ref(db, `posts/${rid}/views/${window.currentUser}`);
+                get(vRef).then(s => { if (!s.exists()) set(vRef, true); });
+            }
+        } else {
+            try { video.muted = true; if (!video.paused) video.pause(); } catch (e) {}
+        }
+    });
+}, { threshold: 0.75 });
 
 window.playNotifSound = () => { try { const now = Date.now(); if (window._lastNotifSoundAt && now - window._lastNotifSoundAt < 3000) return; window._lastNotifSoundAt = now; if (!window._notifAudio) { window._notifAudio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'); window._notifAudio.volume = 0.5; } window._notifAudio.currentTime = 0; window._notifAudio.play().catch(e => {}); } catch(err) {} };
 window.sendMobilePush = async (to, title, body) => {
@@ -4821,7 +4876,8 @@ window.openReelsLogic = (startIdx) => {
     let area = document.getElementById('reelsScrollArea');
     let modal = document.getElementById('reelsViewerModal');
     if (!area || !modal) return;
-    area.innerHTML = '';
+    if (window.stopAllReelsVideos) window.stopAllReelsVideos();
+    if (window.pauseAllOtherVideos) window.pauseAllOtherVideos(null);
     let baseReels = (window.allReels && window.allReels.length > 0) ? window.allReels : (window.allPosts || []).filter(p => p.video);
     if (baseReels.length === 0) {
         area.innerHTML = '<p style="text-align:center;color:#fff;padding:40px;font-size:16px;">لا يوجد ريلز حالياً.</p>';
@@ -4829,13 +4885,13 @@ window.openReelsLogic = (startIdx) => {
         document.body.style.overflow = 'hidden';
         return;
     }
-    // ترتيب عشوائي لظهور الريلز، مع ضمان أن الريلز المضغوط عليه يظهر أولًا
-    let clickedReel = baseReels[startIdx || 0];
-    let reels = window.shuffleArray(baseReels);
-    let realStartIdx = clickedReel ? reels.findIndex(r => r.id === clickedReel.id) : 0;
-    if (realStartIdx === -1) realStartIdx = 0;
-    reels.forEach((r) => {
-        let ap = (window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA;
+    // وضع الريلز المضغوط عليه أولاً دائماً لمنع تشغيل فيديو آخر بالخطأ أثناء التمرير
+    let safeIdx = Math.max(0, Math.min(startIdx || 0, baseReels.length - 1));
+    let clickedReel = baseReels[safeIdx];
+    let others = window.shuffleArray(baseReels.filter((_, i) => i !== safeIdx));
+    let reels = clickedReel ? [clickedReel, ...others] : others;
+    reels.forEach((r, i) => {
+        let ap = window.getUserAvatar ? window.getUserAvatar(r.author) : ((window.allUsersData[r.author] && window.allUsersData[r.author].profilePic) ? window.allUsersData[r.author].profilePic : dA);
         let dn = window.getDisplayName(r.author);
         let vc = r.views ? Object.keys(r.views).length : 0;
         let lc = r.likes ? Object.keys(r.likes).length : 0;
@@ -4843,21 +4899,24 @@ window.openReelsLogic = (startIdx) => {
         let div = document.createElement('div');
         div.className = 'reel-screen';
         div.setAttribute('data-id', r.id);
-        div.innerHTML = `<video src="${r.video}" loop playsinline preload="auto"></video><div class="reel-overlay"></div><div class="reel-side-actions"><button class="reel-action-btn" onclick="window.toggleReelLike('${r.id}',this)"><i class="${hl ? 'fas' : 'far'} fa-heart" style="${hl ? 'color:#ef4444;' : ''}"></i><span>${lc}</span></button><div class="reel-action-btn"><i class="fas fa-eye"></i><span>${vc}</span></div></div><div class="reel-info"><div class="r-author-hdr" onclick="window.history.back();setTimeout(()=>window.openProfile('${r.author}'),200)"><img src="${ap}"><h4>${dn}</h4></div><p>${r.text || ''}</p></div>`;
+        div.innerHTML = `<video src="${r.video}" loop muted playsinline preload="${i === 0 ? 'auto' : 'metadata'}"></video><div class="reel-overlay"></div><div class="reel-side-actions"><button class="reel-action-btn" onclick="window.toggleReelLike('${r.id}',this)"><i class="${hl ? 'fas' : 'far'} fa-heart" style="${hl ? 'color:#ef4444;' : ''}"></i><span>${lc}</span></button><div class="reel-action-btn"><i class="fas fa-eye"></i><span>${vc}</span></div></div><div class="reel-info"><div class="r-author-hdr" onclick="window.stopAllReelsVideos();window.history.back();setTimeout(()=>window.openProfile('${r.author}'),200)"><img src="${ap}"><h4>${dn}</h4></div><p>${r.text || ''}</p></div>`;
         area.appendChild(div);
-        if (reelsObserver) reelsObserver.observe(div);
     });
     modal.classList.add('show');
     document.body.style.overflow = 'hidden';
+    area.scrollTop = 0;
+    window.currentReelIdx = 0;
     attachReelsSwipeHandlers(area);
     setTimeout(() => {
         let items = area.querySelectorAll('.reel-screen');
-        let idx = Math.min(realStartIdx || 0, items.length - 1);
-        if (items[idx]) items[idx].scrollIntoView({ behavior: 'instant' });
-        window.currentReelIdx = idx;
-        let firstVid = items[idx] ? items[idx].querySelector('video') : null;
-        if (firstVid) { firstVid.muted = false; firstVid.play().catch(() => { firstVid.muted = true; firstVid.play().catch(() => {}); }); }
-    }, 150);
+        items.forEach(div => { if (reelsObserver) reelsObserver.observe(div); });
+        let firstVid = items[0] ? items[0].querySelector('video') : null;
+        if (firstVid) {
+            if (window.pauseAllOtherVideos) window.pauseAllOtherVideos(firstVid);
+            firstVid.muted = false;
+            firstVid.play().catch(() => { firstVid.muted = true; firstVid.play().catch(() => {}); });
+        }
+    }, 60);
 };
 
 window.toggleReelLike = (id, btn) => {
