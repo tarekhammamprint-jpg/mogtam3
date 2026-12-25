@@ -61,15 +61,21 @@ self.addEventListener('push', (e) => {
     let data = {};
     try { data = e.data.json(); } catch (_) { data = { title: 'مجتمعنا', body: e.data?.text() || 'لديك إشعار جديد' }; }
 
+    const origin = self.location.origin;
+    const iconUrl = (data.icon && /^https?:\/\//i.test(data.icon)) ? data.icon : (origin + '/icons/icon-192.png');
+    const badgeUrl = origin + '/icons/badge-96.png';
+
     e.waitUntil(
         self.registration.showNotification(data.title || 'مجتمعنا', {
             body: data.body || 'لديك إشعار جديد',
-            icon: data.icon || '/icons/icon-192.png',
-            badge: data.badge || '/icons/icon-192.png',
+            icon: iconUrl,
+            badge: badgeUrl,
             image: data.image || undefined,
-            tag: data.tag || 'mogtam3-notif',
+            tag: data.tag || ('mogtam3-' + Date.now()),
             renotify: true,
+            silent: false,
             vibrate: [200, 100, 200],
+            timestamp: Date.now(),
             data: { url: data.url || '/' }
         })
     );

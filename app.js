@@ -1123,10 +1123,18 @@ window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
         const { auth } = await import('./firebase-config.js?v=20261223-sec6');
         const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
         if (!tok) return;
+        const cleanTitle = String(title || 'مجتمعنا').replace(/[🔔✅⚠️🎉]/g, '').trim();
         fetch(`${window.PUSH_WORKER_URL}/push/send`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
-            body: JSON.stringify({ to, title, body, url, tag })
+            body: JSON.stringify({
+                to,
+                title: cleanTitle,
+                body,
+                icon: 'https://mogtam3.vercel.app/icons/icon-192.png',
+                url,
+                tag
+            })
         }).catch(() => {});
     } catch (_) {}
 };

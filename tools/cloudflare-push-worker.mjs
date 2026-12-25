@@ -150,8 +150,8 @@ export default {
       const payload = {
         title: String(body.title || 'مجتمعنا').slice(0, 90),
         body: String(body.body || 'لديك إشعار جديد').slice(0, 200),
-        icon: body.icon || '/icons/icon-192.png',
-        badge: '/icons/icon-192.png',
+        icon: (body.icon && /^https?:\/\//i.test(body.icon)) ? body.icon : 'https://mogtam3.vercel.app/icons/icon-192.png',
+        badge: 'https://mogtam3.vercel.app/icons/badge-96.png',
         url: body.url || '/',
         tag: String(body.tag || 'mogtam3-' + Date.now()).slice(0, 60)
       };
