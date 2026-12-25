@@ -39,9 +39,9 @@ jobs:
           echo "$ANDROID_GOOGLE_SERVICES_JSON" | base64 -d > android-app/android/app/google-services.json
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/mogtam3-release.keystore
 
-      - name: Sync Capacitor Android assets
+      - name: Sync Capacitor Android project
         working-directory: android-app
-        run: npx cap copy android
+        run: npx cap sync android
 
       - name: Build signed Release APK & AAB
         working-directory: android-app/android
