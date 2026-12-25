@@ -1105,18 +1105,128 @@ reelsObserver = new IntersectionObserver((entries) => {
 }, { threshold: 0.75 });
 
 window.playNotifSound = () => { try { const now = Date.now(); if (window._lastNotifSoundAt && now - window._lastNotifSoundAt < 3000) return; window._lastNotifSoundAt = now; if (!window._notifAudio) { window._notifAudio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'); window._notifAudio.volume = 0.5; } window._notifAudio.currentTime = 0; window._notifAudio.play().catch(e => {}); } catch(err) {} };
-window.sendMobilePush = async (to, title, body) => {
-  try {
-    if (!to || to === window.currentUser || !window.MEDIA_WORKER_URL) return;
-    const { auth } = await import('./firebase-config.js?v=20261223-sec6');
-    const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
-    if (!tok) return;
-    fetch(`${window.MEDIA_WORKER_URL.replace(/\/+$/, '')}/push/send`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
-      body: JSON.stringify({ to, title, body })
-    }).catch(() => {});
-  } catch (_) {}
+window.PUSH_WORKER_URL = 'https://mogtam3-push.tarek-hammam-print.workers.dev';
+window.VAPID_PUBLIC_KEY = 'BJJUP1uFlDMa7j_aGilc5FAaQn9RG_IjN-EjSDg3NCqxKVbqg4QTB6iz_sMno-LYlhURRc3H4Z3T9LT-Yx9ECcs';
+
+function _urlB64ToUint8(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+}
+
+window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
+    try {
+        if (!to || to === window.currentUser || !window.PUSH_WORKER_URL) return;
+        const { auth } = await import('./firebase-config.js?v=20261223-sec6');
+        const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+        if (!tok) return;
+        fetch(`${window.PUSH_WORKER_URL}/push/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+            body: JSON.stringify({ to, title, body, url, tag })
+        }).catch(() => {});
+    } catch (_) {}
+};
+
+window.subscribeToWebPush = async (showFeedback = false) => {
+    try {
+        if (!window.currentUser) return false;
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            if (showFeedback) window.dlgAlert('متصفحك الحالي لا يدعم إشعارات الخلفية. جرّب فتح المنصة من Chrome أو تثبيت التطبيق.', 'info', 'إشعارات الهاتف');
+            return false;
+        }
+        if (Notification.permission === 'denied') {
+            document.getElementById('pushPermBanner')?.remove();
+            if (showFeedback) window.dlgAlert('تم حظر الإشعارات سابقاً من إعدادات الهاتف/المتصفح.<br>لتفعيلها: افتح إعدادات الموقع أو التطبيق ← الإشعارات ← سماح.', 'warning', 'إذن الإشعارات محظور');
+            return false;
+        }
+        // طلب الإذن الأصلي من نظام الهاتف (يظهر خيارات: سماح / عدم السماح)
+        const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        if (perm !== 'granted') {
+            if (showFeedback) {
+                document.getElementById('pushPermBanner')?.remove();
+                window.dlgAlert('لم يتم منح إذن الإشعارات. يمكنك تفعيلها في أي وقت من القائمة.', 'info', 'إشعارات الهاتف');
+            }
+            return false;
+        }
+        const reg = await navigator.serviceWorker.register('sw.js');
+        await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: _urlB64ToUint8(window.VAPID_PUBLIC_KEY)
+            });
+        }
+        const subJson = sub.toJSON();
+        if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) return false;
+        const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(subJson.endpoint));
+        const subId = [...new Uint8Array(hashBuf)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+        await set(ref(db, `pushSubscriptions/${window.currentUser}/${subId}`), {
+            endpoint: subJson.endpoint,
+            keys: { p256dh: subJson.keys.p256dh, auth: subJson.keys.auth },
+            ua: (navigator.userAgent || '').slice(0, 120),
+            updatedAt: Date.now()
+        });
+        document.getElementById('pushPermBanner')?.remove();
+        if (showFeedback) {
+            try {
+                reg.showNotification('تم تفعيل إشعارات مجتمعنا 🔔', {
+                    body: 'ستصلك الآن إشعارات الرسائل والتعليقات والمتابعة حتى والتطبيق مقفول.',
+                    icon: '/icons/icon-192.png',
+                    badge: '/icons/icon-192.png',
+                    vibrate: [150, 80, 150],
+                    data: { url: '/' }
+                });
+            } catch (_) {}
+            if (window.showToast) window.showToast('تم تفعيل إشعارات الهاتف ✅', 'ستصلك الإشعارات حتى والتطبيق مقفول', 'icons/icon-192.png');
+        }
+        return true;
+    } catch (e) {
+        console.warn('subscribeToWebPush error:', e);
+        if (showFeedback) window.dlgAlert('تعذر تفعيل الإشعارات حالياً: ' + (e?.message || ''), 'danger', 'خطأ');
+        return false;
+    }
+};
+
+window.dismissPushPrompt = () => {
+    try { localStorage.setItem('mogtam3_push_prompt_dismissed', String(Date.now())); } catch (_) {}
+    document.getElementById('pushPermBanner')?.remove();
+};
+
+let _pushPromptChecked = false;
+window.initMobilePushPrompt = () => {
+    if (_pushPromptChecked || !window.currentUser) return;
+    _pushPromptChecked = true;
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission === 'granted') {
+        setTimeout(() => { window.subscribeToWebPush(false); }, 2000);
+        return;
+    }
+    if (Notification.permission !== 'default') return;
+    const dismissedAt = Number(localStorage.getItem('mogtam3_push_prompt_dismissed') || 0);
+    if (dismissedAt && (Date.now() - dismissedAt) < 24 * 3600 * 1000) return;
+
+    setTimeout(() => {
+        if (!window.currentUser || Notification.permission !== 'default' || document.getElementById('pushPermBanner')) return;
+        const bar = document.createElement('div');
+        bar.id = 'pushPermBanner';
+        bar.className = 'push-perm-banner';
+        bar.innerHTML = `
+            <div class="push-perm-ico"><i class="fas fa-bell"></i></div>
+            <div class="push-perm-txt">
+                <strong>تفعيل إشعارات الهاتف</strong>
+                <span>استلم الرسائل والتعليقات وطلبات المتابعة حتى والتطبيق مقفول</span>
+            </div>
+            <div class="push-perm-acts">
+                <button type="button" class="push-perm-allow" onclick="window.subscribeToWebPush(true)">سماح</button>
+                <button type="button" class="push-perm-later" onclick="window.dismissPushPrompt()">لاحقاً</button>
+            </div>`;
+        document.body.appendChild(bar);
+    }, 2800);
 };
 window.toastTimeout = null;
 window.showToast = (t, x, i, onClick) => {
@@ -1240,7 +1350,7 @@ window._renderNotifications = (rawVal) => {
 
 window.rerenderNotifications = () => { if (window.currentUser) window._renderNotifications(window._lastNotifRaw); };
 
-function listenToNotifications() { onValue(ref(db, `notifications/${window.currentUser}`), s => { window._renderNotifications(s.exists() ? s.val() : null); }); }
+function listenToNotifications() { window.initMobilePushPrompt?.(); onValue(ref(db, `notifications/${window.currentUser}`), s => { window._renderNotifications(s.exists() ? s.val() : null); }); }
 window.handleNotifClick = (id, t, f, p, communityId, depositRequestId) => {
     update(ref(db, `notifications/${window.currentUser}/${id}`), {read:true});
     window.closeNotifPanel();
@@ -2192,7 +2302,7 @@ window.toggleLike = (id, htmlAuthor, btn) => {
     }
     get(r).then(s => {
         if (s.exists()) { remove(r); }
-        else { set(r, true).then(() => { let p = cachedPost || window.allPosts.find(x => x.id === id), tg = p ? p.author : htmlAuthor; if (tg && tg !== window.currentUser) push(ref(db, `notifications/${tg}`), {type:'like', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); }); }
+        else { set(r, true).then(() => { let p = cachedPost || window.allPosts.find(x => x.id === id), tg = p ? p.author : htmlAuthor; if (tg && tg !== window.currentUser) { push(ref(db, `notifications/${tg}`), {type:'like', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); window.sendMobilePush?.(tg, 'إعجاب جديد — مجتمعنا', `أعجب ${window.getDisplayName(window.currentUser)} بمنشورك`, `/#/post/${id}`, `like-${id}`); } }); }
     });
 };
 
@@ -2267,7 +2377,7 @@ window.addComment = async (id, htmlAuthor, px) => {
     await push(ref(db, `posts/${id}/comments`), cdata);
     let p = window.postCache[id] || window.allPosts.find(x => x.id === id);
     let tg = p ? p.author : htmlAuthor;
-    if(tg && tg !== window.currentUser) push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false});
+    if(tg && tg !== window.currentUser) { push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); window.sendMobilePush?.(tg, 'تعليق جديد — مجتمعنا', `علّق ${window.getDisplayName(window.currentUser)} على منشورك`, `/#/post/${id}`, `cmt-${id}`); }
     window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); });
     $('globalMentionBox').style.display = 'none';
 };
@@ -3687,7 +3797,7 @@ window.followUser = (target, button) => {
         [`followRequests/${target}/${window.currentUser}`]: Date.now(),
         [`outgoingFollowRequests/${window.currentUser}/${target}`]: Date.now()
     } : { [base]: true, [reverse]: true };
-    update(ref(db), updates).then(() => push(ref(db, `notifications/${target}`), {type: isPrivate ? 'follow_request' : 'follow', from:window.currentUser, timestamp:Date.now(), read:false}));
+    update(ref(db), updates).then(() => { push(ref(db, `notifications/${target}`), {type: isPrivate ? 'follow_request' : 'follow', from:window.currentUser, timestamp:Date.now(), read:false}); window.sendMobilePush?.(target, isPrivate ? 'طلب متابعة جديد — مجتمعنا' : 'متابع جديد — مجتمعنا', isPrivate ? `أرسل ${window.getDisplayName(window.currentUser)} طلب متابعة لك` : `بدأ ${window.getDisplayName(window.currentUser)} بمتابعتك`, isPrivate ? '/#/requests' : `/#/@${window.currentUser}`, `follow-${window.currentUser}`); });
 };
 window.unfollowUser = (target) => {
     if (!window.currentUser) return;
@@ -4178,6 +4288,7 @@ window.sendMessagesPageMessage = () => {
         update(ref(db, `recentChats/${tg}`), {[window.currentUser]: n});
         let ur = ref(db, `unreadChats/${tg}/${window.currentUser}`);
         get(ur).then(s => set(ur, (s.exists() ? s.val() : 0) + 1));
+        window.sendMobilePush?.(tg, 'رسالة جديدة — مجتمعنا', `${window.getDisplayName(window.currentUser)}: ${t.slice(0, 90)}`, '/#/messages', `chat-${window.currentUser}`);
     });
 };
 
