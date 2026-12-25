@@ -1226,9 +1226,136 @@ window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
     } catch (_) {}
 };
 
+window.isNativeAndroidApp = () => Boolean(
+    window.Capacitor &&
+    typeof window.Capacitor.isNativePlatform === 'function' &&
+    window.Capacitor.isNativePlatform() &&
+    window.Capacitor.Plugins?.PushNotifications
+);
+
+async function _saveNativeFcmToken(tokenValue) {
+    if (!tokenValue || !window.currentUser) {
+        if (tokenValue) window._pendingFcmToken = tokenValue;
+        return false;
+    }
+    try {
+        const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tokenValue));
+        const tokenId = [...new Uint8Array(hashBuf)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+        await set(ref(db, `fcmTokens/${window.currentUser}/${tokenId}`), {
+            token: tokenValue,
+            platform: 'android',
+            updatedAt: Date.now()
+        });
+        window._pendingFcmToken = null;
+        try { localStorage.setItem('mogtam3_push_ok', '1'); } catch (_) {}
+        document.getElementById('pushPermBanner')?.remove();
+        return true;
+    } catch (e) {
+        console.warn('saveNativeFcmToken error:', e);
+        return false;
+    }
+}
+
+function _navigateFromPushUrl(url) {
+    if (!url || typeof url !== 'string') return;
+    try {
+        if (url.startsWith('#')) {
+            location.hash = url;
+        } else if (url.startsWith('/')) {
+            const hashIdx = url.indexOf('#');
+            if (hashIdx >= 0) location.hash = url.slice(hashIdx);
+            else if (url === '/messages' || url.includes('messages')) window.openMessagesModal?.();
+        } else if (url.startsWith('https://mogtam3.vercel.app')) {
+            const parsed = new URL(url);
+            if (parsed.hash) location.hash = parsed.hash;
+        }
+    } catch (_) {}
+}
+
+window._capPushListenersReady = false;
+window._initNativeCapacitorPushListeners = () => {
+    if (window._capPushListenersReady || !window.isNativeAndroidApp()) return;
+    window._capPushListenersReady = true;
+    try {
+        const PushNotifications = window.Capacitor.Plugins.PushNotifications;
+        PushNotifications.addListener('registration', (token) => {
+            if (token?.value) _saveNativeFcmToken(token.value);
+        });
+        PushNotifications.addListener('registrationError', (err) => {
+            console.warn('Native FCM registration error:', err);
+        });
+        PushNotifications.addListener('pushNotificationReceived', (notification) => {
+            try {
+                const title = notification?.title || 'مجتمعنا';
+                const body = notification?.body || '';
+                const url = notification?.data?.url || '/';
+                window.playNotifSound?.();
+                window.showToast?.(title, body, 'icons/icon-192.png', () => _navigateFromPushUrl(url));
+            } catch (_) {}
+        });
+        PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+            try {
+                const url = action?.notification?.data?.url || '/';
+                setTimeout(() => _navigateFromPushUrl(url), 250);
+            } catch (_) {}
+        });
+        // زر الرجوع الفعلي في الأندرويد يغلق النوافذ أولاً بدل إغلاق التطبيق
+        const CapApp = window.Capacitor.Plugins?.App;
+        if (CapApp?.addListener) {
+            CapApp.addListener('backButton', ({ canGoBack }) => {
+                const fullMenu = document.getElementById('fullMenuOverlay');
+                if (fullMenu && fullMenu.classList.contains('open')) {
+                    window.closeFullMenu?.();
+                    return;
+                }
+                const openModals = document.querySelectorAll('.modal-overlay.show, .modal-overlay.open, .reels-viewer-overlay.open');
+                if (openModals.length > 0) {
+                    if (window.closeReelsViewer && document.querySelector('.reels-viewer-overlay.open')) {
+                        window.closeReelsViewer();
+                    } else {
+                        openModals[openModals.length - 1].classList.remove('show', 'open');
+                    }
+                    return;
+                }
+                if (canGoBack) window.history.back();
+                else if (CapApp.minimizeApp) CapApp.minimizeApp();
+            });
+        }
+    } catch (e) {
+        console.warn('initNativeCapacitorPushListeners error:', e);
+    }
+};
+
 window.subscribeToWebPush = async (showFeedback = false) => {
     try {
         if (!window.currentUser) return false;
+        // 1) تطبيق الأندرويد الأصلي (Capacitor Native FCM — بدون كروم وبدون تحذيرات)
+        if (window.isNativeAndroidApp()) {
+            window._initNativeCapacitorPushListeners();
+            const PushNotifications = window.Capacitor.Plugins.PushNotifications;
+            let perm = await PushNotifications.checkPermissions();
+            if (perm?.receive !== 'granted') {
+                perm = await PushNotifications.requestPermissions();
+            }
+            if (perm?.receive !== 'granted') {
+                document.getElementById('pushPermBanner')?.remove();
+                if (showFeedback) {
+                    window.dlgAlert('لتفعيل الإشعارات: افتح إعدادات الهاتف ← التطبيقات ← مجتمعنا ← الإشعارات ← سماح.', 'warning', 'إذن الإشعارات');
+                }
+                return false;
+            }
+            await PushNotifications.register();
+            if (window._pendingFcmToken) {
+                await _saveNativeFcmToken(window._pendingFcmToken);
+            }
+            try { localStorage.setItem('mogtam3_push_ok', '1'); } catch (_) {}
+            document.getElementById('pushPermBanner')?.remove();
+            if (showFeedback) {
+                window.playNotifSound?.();
+                window.showToast?.('تم تفعيل إشعارات مجتمعنا ✅', 'ستصلك الإشعارات الفورية بالصوت والاهتزاز حتى والتطبيق مقفول', 'icons/icon-192.png');
+            }
+            return true;
+        }
         if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
             if (showFeedback) window.dlgAlert('متصفحك الحالي لا يدعم إشعارات الخلفية. جرّب فتح المنصة من Chrome أو تثبيت التطبيق.', 'info', 'إشعارات الهاتف');
             return false;
@@ -1322,6 +1449,12 @@ let _pushPromptChecked = false;
 window.initMobilePushPrompt = () => {
     if (_pushPromptChecked || !window.currentUser) return;
     _pushPromptChecked = true;
+    // داخل تطبيق الأندرويد الأصلي: نطلب الإذن ونسجّل FCM تلقائياً بمجرد فتح التطبيق
+    if (window.isNativeAndroidApp()) {
+        window._initNativeCapacitorPushListeners();
+        setTimeout(() => { window.subscribeToWebPush(false); }, 700);
+        return;
+    }
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
     const alreadyOk = localStorage.getItem('mogtam3_push_ok') === '1';
     if (Notification.permission === 'granted' && alreadyOk) {
@@ -1632,7 +1765,7 @@ window.openFullMenu = () => {
             <div class="fmenu-card" onclick="window.closeFullMenu();window.subscribeToWebPush(true)">
                 <div class="fmenu-icon" style="background:rgba(14,116,144,.12)"><i class="fas fa-bell" style="color:#0E7490"></i></div>
                 <div class="fmenu-txt">
-                    <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" style="background:${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? '#10b981' : '#0E7490'}">${('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mogtam3_push_ok') === '1') ? 'مفعّلة' : 'تفعيل'}</span></div>
+                    <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" style="background:${((window.isNativeAndroidApp?.() || ('Notification' in window && Notification.permission === 'granted')) && localStorage.getItem('mogtam3_push_ok') === '1') ? '#10b981' : '#0E7490'}">${((window.isNativeAndroidApp?.() || ('Notification' in window && Notification.permission === 'granted')) && localStorage.getItem('mogtam3_push_ok') === '1') ? 'مفعّلة' : 'تفعيل'}</span></div>
                     <div class="fmenu-desc">استلم الرسائل والتعليقات حتى والتطبيق مقفول</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>

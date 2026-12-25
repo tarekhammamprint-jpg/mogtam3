@@ -51,7 +51,7 @@ async function getFirebaseToken(saJson) {
   const h = b64urlEncode(te.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
   const c = b64urlEncode(te.encode(JSON.stringify({
     iss: sa.client_email,
-    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/firebase.messaging',
     aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
     iat: now,
     exp: now + 3600
@@ -168,42 +168,102 @@ export default {
       try {
         const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
         const token = await getFirebaseToken(env.FIREBASE_SERVICE_ACCOUNT);
-        const subRes = await fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}.json`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const [fcmRes, subRes] = await Promise.all([
+          fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}.json`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}.json`, { headers: { Authorization: `Bearer ${token}` } })
+        ]);
+        const fcmMap = fcmRes.ok ? (await fcmRes.json()) : null;
         const subs = subRes.ok ? (await subRes.json()) : null;
-        if (!subs || typeof subs !== 'object') return J({ ok: true, sent: 0, reason: 'no_subscriptions' });
 
-        let sent = 0, removed = 0;
-        const entries = Object.entries(subs).slice(0, 10);
-        for (const [subId, sub] of entries) {
-          if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) continue;
-          try {
-            const encrypted = await encryptWebPush(payload, sub);
-            const authHeader = await buildVapidHeader(sub.endpoint, env);
-            const pr = await fetch(sub.endpoint, {
-              method: 'POST',
-              headers: {
-                Authorization: authHeader,
-                'Content-Encoding': 'aes128gcm',
-                'Content-Type': 'application/octet-stream',
-                TTL: '86400',
-                Urgency: 'high'
-              },
-              body: encrypted
-            });
-            if (pr.status >= 200 && pr.status < 300) {
-              sent++;
-            } else if (pr.status === 404 || pr.status === 410) {
-              removed++;
-              await fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}/${encodeURIComponent(subId)}.json`, {
-                method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` }
-              }).catch(() => {});
-            }
-          } catch (_) {}
+        let fcmSent = 0, sent = 0, removed = 0;
+
+        // 1) إشعارات أندرويد الأصلية (Native FCM HTTP v1 — بدون Chrome وبدون تحذير سبام، بصوت وشعار منسدل)
+        if (fcmMap && typeof fcmMap === 'object') {
+          const sa = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string' ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT) : env.FIREBASE_SERVICE_ACCOUNT;
+          const projectId = sa.project_id || 'mogtam3-1b98f';
+          for (const [tid, entry] of Object.entries(fcmMap).slice(0, 10)) {
+            const devToken = typeof entry === 'string' ? entry : entry?.token;
+            if (!devToken) continue;
+            try {
+              const fr = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  message: {
+                    token: devToken,
+                    notification: {
+                      title: payload.title,
+                      body: payload.body
+                    },
+                    data: {
+                      url: String(payload.url || '/'),
+                      tag: String(payload.tag || '')
+                    },
+                    android: {
+                      priority: 'HIGH',
+                      notification: {
+                        channel_id: 'mogtam3_messages',
+                        sound: 'default',
+                        default_sound: true,
+                        default_vibrate_timings: true,
+                        notification_priority: 'PRIORITY_MAX',
+                        visibility: 'PUBLIC',
+                        color: '#0E7490',
+                        icon: 'ic_stat_mogtam3',
+                        tag: payload.tag
+                      }
+                    }
+                  }
+                })
+              });
+              if (fr.ok) {
+                fcmSent++;
+              } else if (fr.status === 404 || fr.status === 400) {
+                const errTxt = await fr.text().catch(() => '');
+                if (/UNREGISTERED|INVALID_ARGUMENT/i.test(errTxt)) {
+                  removed++;
+                  await fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}/${encodeURIComponent(tid)}.json`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${token}` }
+                  }).catch(() => {});
+                }
+              }
+            } catch (_) {}
+          }
         }
-        return J({ ok: true, sent, removed });
+
+        // 2) إشعارات الويب (Web Push — للمتصفح وiOS PWA)
+        if (subs && typeof subs === 'object') {
+          const entries = Object.entries(subs).slice(0, 10);
+          for (const [subId, sub] of entries) {
+            if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) continue;
+            try {
+              const encrypted = await encryptWebPush(payload, sub);
+              const authHeader = await buildVapidHeader(sub.endpoint, env);
+              const pr = await fetch(sub.endpoint, {
+                method: 'POST',
+                headers: {
+                  Authorization: authHeader,
+                  'Content-Encoding': 'aes128gcm',
+                  'Content-Type': 'application/octet-stream',
+                  TTL: '86400',
+                  Urgency: 'high'
+                },
+                body: encrypted
+              });
+              if (pr.status >= 200 && pr.status < 300) {
+                sent++;
+              } else if (pr.status === 404 || pr.status === 410) {
+                removed++;
+                await fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}/${encodeURIComponent(subId)}.json`, {
+                  method: 'DELETE',
+                  headers: { Authorization: `Bearer ${token}` }
+                }).catch(() => {});
+              }
+            } catch (_) {}
+          }
+        }
+        return J({ ok: true, fcmSent, webSent: sent, removed });
       } catch (e) {
         return J({ ok: false, error: String(e?.message || e) }, 500);
       }

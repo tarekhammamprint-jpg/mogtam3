@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مجتمعنا</string>
+    <string name="title_activity_main">مجتمعنا</string>
+    <string name="package_name">com.mogtam3.app</string>
+    <string name="custom_url_scheme">com.mogtam3.app</string>
+</resources>

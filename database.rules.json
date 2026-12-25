@@ -158,6 +158,15 @@
       }
     },
 
+    "fcmTokens": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$tokenId": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+        }
+      }
+    },
+
     "recentChats": {
       "$u": {
         ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",

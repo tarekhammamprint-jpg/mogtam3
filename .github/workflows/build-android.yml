@@ -1,0 +1,87 @@
+name: Build Android App (APK & AAB)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Capacitor dependencies
+        working-directory: android-app
+        run: npm install --no-audit --no-fund
+
+      - name: Decode Firebase google-services.json & Release Keystore
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_GOOGLE_SERVICES_JSON" | base64 -d > android-app/android/app/google-services.json
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/mogtam3-release.keystore
+
+      - name: Sync Capacitor Android assets
+        working-directory: android-app
+        run: npx cap copy android
+
+      - name: Build signed Release APK & AAB
+        working-directory: android-app/android
+        env:
+          KEYSTORE_PATH: /tmp/mogtam3-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Prepare release artifacts
+        run: |
+          mkdir -p dist-android
+          cp android-app/android/app/build/outputs/apk/release/app-release.apk dist-android/mogtam3-release.apk
+          cp android-app/android/app/build/outputs/bundle/release/app-release.aab dist-android/mogtam3-release.aab
+          ls -lh dist-android/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mogtam3-android-release
+          path: dist-android/*
+
+      - name: Publish GitHub Release (v1.0-android)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0-android"
+          TITLE="تطبيق مجتمعنا للأندرويد v1.0 (إشعارات FCM أصلية)"
+          cat <<'EOF' > /tmp/release-notes.md
+          نسخة الأندرويد الأصلية لتطبيق **مجتمعنا** (`com.mogtam3.app`):
+          - إشعارات فورية أصلية عبر Firebase Cloud Messaging بالصوت والاهتزاز واللوجو الرسمي (بدون أي تحذيرات من المتصفح).
+          - خالية تماماً من الإعلانات.
+          - **mogtam3-release.apk**: للتثبيت المباشر على الهاتف.
+          - **mogtam3-release.aab**: للرفع المباشر على متجر Google Play.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-android/mogtam3-release.apk dist-android/mogtam3-release.aab --clobber
+          else
+            gh release create "$TAG" dist-android/mogtam3-release.apk dist-android/mogtam3-release.aab --title "$TITLE" --notes-file /tmp/release-notes.md
+          fi
