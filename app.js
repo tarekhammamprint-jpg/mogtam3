@@ -2817,12 +2817,14 @@ function renderFeed() {
     const myLoc = window.parseUserLocation ? window.parseUserLocation(meData.location || '') : { city: '', country: '' };
     const myInterests = new Set(meData.interests || []);
     let myFollowing = meData.following || {};
-    const followedSet = new Set([
-        ...(window.myFriends || []),
-        ...Object.keys(window.currentFollowing || {}),
-        ...Object.keys(myFollowing)
-    ]);
-    const totalFollowing = followedSet.size;
+    const followedHumanSet = new Set(
+        [
+            ...(window.myFriends || []),
+            ...Object.keys(window.currentFollowing || {}),
+            ...Object.keys(myFollowing)
+        ].filter(u => u && !window.allUsersData?.[u]?.isNewsBot && !u.startsWith('news_'))
+    );
+    const totalFollowing = followedHumanSet.size;
     const isColdStart = totalFollowing < 3;
     const mode = window.feedMode || 'latest';
     const now = Date.now();
@@ -3610,35 +3612,67 @@ function normalizeLocName(s) {
         .trim().toLowerCase();
 }
 
-// دالة مشتركة: تحاول تحديد الموقع عبر GPS المتصفح وتحويله لاسم دولة/محافظة مطابق لقائمتنا الرسمية
-// (بديل مجاني عن خرائط جوجل لا يحتاج مفتاح API، مناسب لموقع مستضاف على GitHub Pages)
-// ترجع Promise بـ {country, gov, city} عند النجاح، أو null عند الفشل/الرفض
+// مطابقة رمز الدولة ISO (للتحديد التلقائي عبر IP حتى بدون GPS)
+const _ISO_TO_AR_COUNTRY = {
+    EG: 'مصر', SA: 'السعودية', AE: 'الإمارات', KW: 'الكويت', JO: 'الأردن',
+    IQ: 'العراق', MA: 'المغرب', DZ: 'الجزائر', TN: 'تونس', PS: 'فلسطين',
+    LB: 'لبنان', SD: 'السودان', LY: 'ليبيا', OM: 'عُمان', QA: 'قطر', BH: 'البحرين'
+};
+
+function _matchGeoToOfficial(detectedCountry, detectedRegion, detectedCity, countryCode) {
+    let matchedCountry = (countryCode && _ISO_TO_AR_COUNTRY[String(countryCode).toUpperCase()])
+        || COUNTRY_NAMES.find(c => c === detectedCountry)
+        || COUNTRY_NAMES.find(c => detectedCountry && (c.includes(detectedCountry) || detectedCountry.includes(c)));
+    if (!matchedCountry) return { country: '', gov: '', city: detectedCity || detectedRegion || detectedCountry || '' };
+    const govList = COUNTRIES_DATA[matchedCountry] || [];
+    const matchedGov = govList.find(g => normalizeLocName(g) === normalizeLocName(detectedRegion))
+        || govList.find(g => detectedRegion && normalizeLocName(detectedRegion).includes(normalizeLocName(g)))
+        || govList.find(g => detectedRegion && normalizeLocName(g).includes(normalizeLocName(detectedRegion)))
+        || govList.find(g => detectedCity && (normalizeLocName(g).includes(normalizeLocName(detectedCity)) || normalizeLocName(detectedCity).includes(normalizeLocName(g))));
+    return { country: matchedCountry, gov: matchedGov || '', city: detectedCity || '' };
+}
+
+async function _attemptIpGeoDetection() {
+    try {
+        const r = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=ar');
+        if (r.ok) {
+            const d = await r.json();
+            const m = _matchGeoToOfficial((d.countryName || '').trim(), (d.principalSubdivision || '').trim(), (d.city || d.locality || '').trim(), d.countryCode);
+            if (m.country) return m;
+        }
+    } catch (_) {}
+    try {
+        const r2 = await fetch('https://ipapi.co/json/');
+        if (r2.ok) {
+            const d2 = await r2.json();
+            const m2 = _matchGeoToOfficial((d2.country_name || '').trim(), (d2.region || '').trim(), (d2.city || '').trim(), d2.country_code);
+            if (m2.country) return m2;
+        }
+    } catch (_) {}
+    return null;
+}
+
+// دالة مشتركة: تحاول التحديد الدقيق عبر GPS أولاً، وعند رفض الإذن أو التأخر تنتقل تلقائياً للتحديد عبر IP بدون إجبار يدوي
 function attemptGeoDetection() {
     return new Promise((resolve) => {
-        if (!navigator.geolocation) return resolve(null);
+        const fallbackIp = async () => resolve(await _attemptIpGeoDetection());
+        if (!navigator.geolocation) return fallbackIp();
         navigator.geolocation.getCurrentPosition(async (pos) => {
             try {
                 const { latitude, longitude } = pos.coords;
                 const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=ar`);
-                if (!res.ok) return resolve(null);
+                if (!res.ok) return fallbackIp();
                 const data = await res.json();
-                const detectedCountry = (data.countryName || '').trim();
-                const detectedRegion = (data.principalSubdivision || '').trim();
-                const detectedCity = (data.city || data.locality || '').trim();
-
-                let matchedCountry = COUNTRY_NAMES.find(c => c === detectedCountry)
-                    || COUNTRY_NAMES.find(c => detectedCountry && (c.includes(detectedCountry) || detectedCountry.includes(c)));
-                if (!matchedCountry) return resolve({ country: '', gov: '', city: detectedCity || detectedRegion || detectedCountry });
-
-                let govList = COUNTRIES_DATA[matchedCountry] || [];
-                let matchedGov = govList.find(g => normalizeLocName(g) === normalizeLocName(detectedRegion))
-                    || govList.find(g => detectedRegion && normalizeLocName(detectedRegion).includes(normalizeLocName(g)))
-                    || govList.find(g => detectedRegion && normalizeLocName(g).includes(normalizeLocName(detectedRegion)))
-                    || govList.find(g => detectedCity && (normalizeLocName(g).includes(normalizeLocName(detectedCity)) || normalizeLocName(detectedCity).includes(normalizeLocName(g))));
-
-                resolve({ country: matchedCountry, gov: matchedGov || '', city: detectedCity });
-            } catch (e) { resolve(null); }
-        }, () => resolve(null), { enableHighAccuracy: true, timeout: 12000 });
+                const matched = _matchGeoToOfficial(
+                    (data.countryName || '').trim(),
+                    (data.principalSubdivision || '').trim(),
+                    (data.city || data.locality || '').trim(),
+                    data.countryCode
+                );
+                if (matched.country) resolve(matched);
+                else fallbackIp();
+            } catch (e) { fallbackIp(); }
+        }, () => fallbackIp(), { enableHighAccuracy: false, timeout: 4500, maximumAge: 300000 });
     });
 }
 
@@ -3646,42 +3680,41 @@ function attemptGeoDetection() {
 window.detectMyLocation = async () => {
     const statusEl = $('geoLocStatus');
     const setStatus = (msg) => { if (statusEl) statusEl.innerText = msg; };
-    if (!navigator.geolocation) { setStatus('متصفحك لا يدعم تحديد الموقع الجغرافي'); return; }
-    setStatus('جارِ تحديد موقعك بدقة... يرجى السماح بالوصول للموقع');
+    setStatus('جارِ تحديد موقعك تلقائياً...');
 
     const result = await attemptGeoDetection();
-    if (!result) { setStatus('تم رفض إذن الموقع أو تعذر تحديده — يمكنك الاختيار يدوياً من القائمة'); return; }
-    if (!result.country) { setStatus(`تم تحديد موقعك (${result.city || 'غير معروف'})، لكن الدولة غير مدرجة بعد — الرجاء الاختيار يدوياً`); return; }
+    if (!result) { setStatus('تعذر التحديد التلقائي حالياً — يمكنك الاختيار من القائمة'); return; }
+    if (!result.country) { setStatus(`تم تحديد موقعك (${result.city || 'غير معروف'})، لكن الدولة غير مدرجة بعد — الرجاء الاختيار من القائمة`); return; }
 
     $('editCountrySelect').value = result.country;
     window.populateGovernorateSelect($('editGovernorateSelect'), result.country);
     if (result.gov) {
         $('editGovernorateSelect').value = result.gov;
         $('editLocation').value = `${result.country} - ${result.gov}`;
-        setStatus(`✓ تم تحديد موقعك بدقة: ${result.country} - ${result.gov}`);
+        setStatus(`✓ تم تحديد موقعك تلقائياً: ${result.country} - ${result.gov}`);
     } else {
         $('editLocation').value = result.country;
-        setStatus(`✓ تم تحديد الدولة: ${result.country}${result.city ? ' (بالقرب من ' + result.city + ')' : ''} — اختر المحافظة يدوياً من القائمة`);
+        setStatus(`✓ تم تحديد الدولة تلقائياً: ${result.country}${result.city ? ' (بالقرب من ' + result.city + ')' : ''}`);
     }
 };
 
-// ═══════════ خطوة تحديد الموقع الإجبارية بعد التسجيل ═══════════
+// ═══════════ خطوة تحديد الموقع التلقائية بعد التسجيل ═══════════
 window.pendingLocationStep = false;
 
-// ينسّق خطوات الإعداد المطلوبة بعد تسجيل الدخول: الاهتمامات أولاً ثم الموقع الجغرافي
+// ينسّق خطوات الإعداد المطلوبة بعد تسجيل الدخول: الاهتمامات أولاً ثم الموقع الجغرافي التلقائي
 window.runOnboardingChecks = (d) => {
     let needsInterests = !d.interests || d.interests.length === 0;
-    let needsLocation = !d.locationPrecise; // نطلب التحديد الدقيق حتى لو موجود موقع قديم غير دقيق مسجّل من قبل
+    let needsLocation = !d.locationPrecise;
     window.pendingLocationStep = needsLocation;
     if (needsInterests) {
-        setTimeout(() => { if (window.renderInterestsModal) window.renderInterestsModal(); }, 1000);
+        setTimeout(() => { if (window.renderInterestsModal) window.renderInterestsModal(); }, 1800);
     } else if (needsLocation) {
-        setTimeout(() => { if (window.renderLocationStepModal) window.renderLocationStepModal(); }, 1000);
+        setTimeout(() => { if (window.renderLocationStepModal) window.renderLocationStepModal(); }, 1500);
     }
 };
 
 window.renderLocationStepModal = () => {
-    $('locStepStatus').innerHTML = '<em class="fas fa-spinner fa-spin"></em> جارِ محاولة تحديد موقعك تلقائيًا...';
+    $('locStepStatus').innerHTML = '<em class="fas fa-spinner fa-spin"></em> جارِ تحديد موقعك تلقائياً...';
     $('locStepManualWrap').style.display = 'none';
     $('locStepContinueBtn').disabled = true;
     $('locStepContinueBtn').style.opacity = '.5';
@@ -3696,11 +3729,11 @@ window.renderLocationStepModal = () => {
             window.locStepResult = `${result.country}${result.gov ? ' - ' + result.gov : ''}`;
             $('locStepCountry').value = result.country;
             window.populateGovernorateSelect($('locStepGov'), result.country, result.gov);
-            $('locStepStatus').innerHTML = `<em class="fas fa-check-circle" style="color:#16a34a;"></em> تم تحديد موقعك تلقائيًا: ${window.locStepResult}`;
+            $('locStepStatus').innerHTML = `<em class="fas fa-check-circle" style="color:#16a34a;"></em> تم تحديد موقعك تلقائياً: <b>${window.locStepResult}</b>`;
             $('locStepManualWrap').style.display = 'block';
             window.enableLocStepContinue();
         } else {
-            $('locStepStatus').innerHTML = `<em class="fas fa-info-circle"></em> تعذر التحديد التلقائي (قد يكون الإذن مرفوضاً) — اختر موقعك يدوياً من فضلك`;
+            $('locStepStatus').innerHTML = `<em class="fas fa-info-circle"></em> تعذر التحديد التلقائي حالياً — يمكنك اختيار بلدك من القائمة`;
             $('locStepManualWrap').style.display = 'block';
         }
     });
