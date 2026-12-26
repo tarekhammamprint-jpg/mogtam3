@@ -4953,14 +4953,14 @@ window.getLocationProximity = (locA, locB) => {
     const b = typeof locB === 'string' ? window.parseUserLocation(locB) : (locB || { city: '', country: '' });
     if ((!a.city && !a.country) || (!b.city && !b.country)) return { level: 0, label: '' };
     if (a.city && b.city && a.city === b.city) {
-        return { level: 3, label: `من بلدتك · ${b.city}` };
+        return { level: 3, label: 'من منطقتك' };
     }
     if (a.city && b.city) {
         const sameRegion = _NEARBY_REGIONS.some(g => g.includes(a.city) && g.includes(b.city));
-        if (sameRegion) return { level: 2, label: `قريب منك · ${b.city}` };
+        if (sameRegion) return { level: 2, label: 'قريب من منطقتك' };
     }
     if (a.country && b.country && a.country === b.country) {
-        return { level: 1, label: b.city ? `من ${b.country} · ${b.city}` : `من ${b.country}` };
+        return { level: 1, label: 'من نفس البلد' };
     }
     return { level: 0, label: '' };
 };
@@ -5169,13 +5169,13 @@ function createNewUserWelcomeWidget(followingCount, myLoc) {
             <div class="welcome-start-ico"><i class="fas fa-compass"></i></div>
             <div>
                 <strong>أهلاً بك يا ${name} في مجتمعنا ✨</strong>
-                <span>جمعنا لك أحدث المنشورات وأهل بلدتك — تابع 3 حسابات لتخصيص صفحتك (${Math.min(followingCount, 3)}/3)</span>
+                <span>جمعنا لك أحدث المنشورات وأشخاصاً من منطقتك — تابع 3 حسابات لتخصيص صفحتك (${Math.min(followingCount, 3)}/3)</span>
             </div>
         </div>
         <div class="welcome-start-bar"><div style="width:${pct}%"></div></div>
         <div class="welcome-start-actions">
             <button type="button" class="welcome-btn-primary" onclick="const c=document.getElementById('postContent');if(c){c.value='السلام عليكم، أنا عضو جديد في مجتمعنا! سعيد بوجودي معكم 👋✨';c.scrollIntoView({behavior:'smooth',block:'center'});c.focus();}"><i class="fas fa-pen-nib"></i> اكتب أول ترحيب لك</button>
-            ${!hasLoc ? `<button type="button" class="welcome-btn-ghost" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-map-marker-alt"></i> حدد بلدتك الآن</button>` : `<button type="button" class="welcome-btn-ghost" onclick="window.openRequestsLogic('discover')"><i class="fas fa-users"></i> اكتشف المزيد</button>`}
+            ${!hasLoc ? `<button type="button" class="welcome-btn-ghost" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-map-marker-alt"></i> حدد منطقتك الآن</button>` : `<button type="button" class="welcome-btn-ghost" onclick="window.openRequestsLogic('discover')"><i class="fas fa-users"></i> اكتشف المزيد</button>`}
         </div>
     </div>`;
 }
@@ -5193,7 +5193,7 @@ function createNearbyFriendsWidget() {
             <div class="nearby-hdr">
                 <div class="nearby-title">
                     <span class="nearby-pin"><i class="fas fa-map-marker-alt"></i></span>
-                    <div><strong>اكتشف أهل بلدتك والقريبين منك</strong><span>حدد مدينتك لتظهر لك أقرب المنشورات والأصدقاء</span></div>
+                    <div><strong>اكتشف أشخاصاً من منطقتك</strong><span>حدد موقعك لتظهر لك أقرب المنشورات والأصدقاء</span></div>
                 </div>
                 <button type="button" class="nearby-set-btn" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-location-arrow"></i> تحديد الآن</button>
             </div>
@@ -5202,7 +5202,6 @@ function createNearbyFriendsWidget() {
     if (nearby.length === 0) return '';
 
     const avFor = (u) => (window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData?.[u]?.profilePic || dA));
-    const placeTitle = myLoc.city ? `${myLoc.city}${myLoc.country ? '، ' + myLoc.country : ''}` : myLoc.country;
     const cards = nearby.map(x => {
         const name = window.getDisplayName(x.name);
         const pic = avFor(x.name);
@@ -5215,7 +5214,7 @@ function createNearbyFriendsWidget() {
             <a href="#/@${x.name}" class="sg-card-link">
                 <span class="sg-card-av"><img src="${pic}" onerror="this.src='avatar-male.jpg'">${x.data?.online ? '<i class="sg-dot"></i>' : ''}</span>
                 <span class="sg-card-name">${name}</span>
-                <span class="nearby-chip ${tagCls}"><i class="fas fa-map-marker-alt"></i> ${x.geoLabel || placeTitle}</span>
+                <span class="nearby-chip ${tagCls}"><i class="fas fa-map-marker-alt"></i> ${x.geoLabel || 'من منطقتك'}</span>
             </a>
             <button type="button" class="sg-card-btn" data-follow-target="${x.name}" onclick="event.preventDefault();event.stopPropagation();window.followUser('${x.name}',this);return false;"><i class="fas ${btnIco}"></i> ${btnTxt}</button>
         </div>`;
@@ -5225,7 +5224,7 @@ function createNearbyFriendsWidget() {
         <div class="nearby-hdr">
             <div class="nearby-title">
                 <span class="nearby-pin"><i class="fas fa-map-marker-alt"></i></span>
-                <div><strong>أصدقاء مقربون من بلدتك</strong><span>أعضاء من ${placeTitle} والمناطق القريبة</span></div>
+                <div><strong>أصدقاء مقربون من منطقتك</strong><span>أعضاء قريبون منك في مجتمعنا</span></div>
             </div>
             <button type="button" class="sg-see-all" onclick="window.openRequestsLogic('discover')">الكل <i class="fas fa-chevron-left"></i></button>
         </div>
