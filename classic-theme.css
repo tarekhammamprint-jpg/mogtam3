@@ -1763,10 +1763,280 @@ html, body {
   flex-shrink: 0;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   نظام الرسائل المطور — تصميم أصلي خاص بمجتمعنا (لا يشبه فيسبوك)
+   ═══════════════════════════════════════════════════════════════════ */
 
+/* 1) نافذة المحادثة السريعة (#chatBox) — بطاقة عائمة أنيقة على الكمبيوتر وشاشة كاملة متناسقة على الهاتف */
+.chat-box {
+  bottom: 20px !important;
+  left: 24px !important;
+  width: 385px !important;
+  max-width: calc(100vw - 32px) !important;
+  max-height: min(560px, calc(100dvh - 104px)) !important;
+  border-radius: 22px !important;
+  background: var(--card-bg, #ffffff) !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  box-shadow: 0 20px 50px rgba(11, 31, 58, 0.22), 0 0 0 1px rgba(14, 116, 144, 0.08) !important;
+  overflow: hidden !important;
+  z-index: 3850 !important;
+}
+.chat-box .chat-header {
+  background: var(--card-bg, #ffffff) !important;
+  color: var(--text-main, #0B1F3A) !important;
+  padding: 12px 14px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
+  border-top: 3px solid #0E7490 !important;
+  box-shadow: 0 2px 10px rgba(11, 31, 58, 0.05) !important;
+}
+.chat-box .chat-header #chatHeaderAvatar {
+  width: 40px !important;
+  height: 40px !important;
+  border: 2px solid rgba(14, 116, 144, 0.35) !important;
+  box-shadow: 0 2px 8px rgba(14, 116, 144, 0.16) !important;
+}
+.chat-box .chat-header #chatTargetName {
+  color: var(--text-main, #0B1F3A) !important;
+  font-weight: 900 !important;
+  font-size: 15px !important;
+}
+.chat-box .chat-header #chatTypingStatus {
+  color: #0E7490 !important;
+  font-weight: 700 !important;
+}
+.chat-box .chat-header > div:last-child span {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 12px !important;
+  background: var(--bg-secondary, #f1f5f9) !important;
+  color: var(--text-main, #0B1F3A) !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease !important;
+}
+.chat-box .chat-header > div:last-child span:hover {
+  background: #0E7490 !important;
+  color: #ffffff !important;
+  border-color: #0E7490 !important;
+  transform: translateY(-1px) !important;
+}
 
+/* خلفية محادثة هادئة بنقشة دقيقة احترافية */
+.chat-box .chat-messages,
+.messages-page-messages {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  background-color: var(--bg-color, #f4f7fa) !important;
+  background-image: radial-gradient(rgba(14, 116, 144, 0.08) 1px, transparent 1px) !important;
+  background-size: 18px 18px !important;
+  padding: 16px 14px !important;
+  gap: 10px !important;
+}
+.chat-box .chat-messages {
+  height: 360px !important;
+}
 
+/* فقاعات الرسائل العصرية (أزرق بحري → فيروزي للمرسَل، وبطاقة ناعمة للمستقبَل) */
+.chat-messages .msg,
+.messages-page-messages .msg {
+  padding: 10px 14px !important;
+  max-width: 78% !important;
+  font-size: 14px !important;
+  line-height: 1.55 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+.chat-messages .msg.me,
+.messages-page-messages .msg.me {
+  background: linear-gradient(135deg, #0B1F3A 0%, #0E7490 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 18px 18px 18px 6px !important;
+  box-shadow: 0 6px 16px rgba(11, 31, 58, 0.16) !important;
+}
+.chat-messages .msg.other,
+.messages-page-messages .msg.other {
+  background: var(--card-bg, #ffffff) !important;
+  color: var(--text-main, #0f172a) !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  border-radius: 18px 18px 6px 18px !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05) !important;
+}
 
+/* شريط الكتابة والإرسال العصري (موحّد وواضح تماماً) */
+.chat-box .chat-input-area,
+.messages-page-input-area {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  background: var(--card-bg, #ffffff) !important;
+  border-top: 1px solid var(--border-color, #e2e8f0) !important;
+  flex-shrink: 0 !important;
+}
+.chat-box .chat-input-area .mp-media-btn,
+.messages-page-input-area .mp-media-btn {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 12px !important;
+  background: var(--bg-secondary, #f1f5f9) !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 16px !important;
+  flex-shrink: 0 !important;
+  padding: 0 !important;
+}
+.chat-box .chat-input-area .chat-input,
+.messages-page-input-area .chat-input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  border-radius: 14px !important;
+  border: 1.5px solid var(--border-color, #e2e8f0) !important;
+  background: var(--bg-secondary, #f8fafc) !important;
+  color: var(--text-main, #0f172a) !important;
+  padding: 0 14px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+.chat-box .chat-input-area .chat-input:focus,
+.messages-page-input-area .chat-input:focus {
+  border-color: #0E7490 !important;
+  background: var(--card-bg, #ffffff) !important;
+  box-shadow: 0 0 0 3px rgba(14, 116, 144, 0.14) !important;
+}
+.chat-box .chat-input-area .chat-send,
+.messages-page-input-area .chat-send {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, #0B1F3A 0%, #0E7490 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 6px 14px rgba(14, 116, 144, 0.28) !important;
+}
 
+/* 2) صفحة الرسائل الكاملة (#messagesPageModal) */
+.messages-page-modal {
+  top: 70px !important;
+  height: calc(100dvh - 70px) !important;
+  max-height: calc(100dvh - 70px) !important;
+  padding: 0 !important;
+}
+.messages-page-list-header {
+  border-top: 3px solid #0E7490 !important;
+  padding: 14px 16px !important;
+}
+.messages-page-thread-header {
+  background: var(--card-bg, #ffffff) !important;
+  border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
+  padding: 12px 16px !important;
+  gap: 10px !important;
+}
+.messages-page-thread-header .mp-call-action {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  background: var(--bg-secondary, #f1f5f9) !important;
+  color: #0E7490 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+.mp-conv-row {
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  border: 1px solid transparent !important;
+  margin-bottom: 4px !important;
+}
+.mp-conv-row.active {
+  background: rgba(14, 116, 144, 0.09) !important;
+  border-color: rgba(14, 116, 144, 0.28) !important;
+}
+.mp-unread-dot {
+  background: #0E7490 !important;
+  box-shadow: 0 0 0 3px rgba(14, 116, 144, 0.18) !important;
+}
+
+/* 3) تناسق الهاتف الكامل (إلغاء أي تداخل مع شريط التنقل السفلي تماماً) */
+@media (max-width: 900px) {
+  .messages-page-modal {
+    top: 70px !important;
+    bottom: 0 !important;
+    height: calc(100dvh - 70px) !important;
+    max-height: calc(100dvh - 70px) !important;
+    z-index: 3550 !important;
+  }
+  .messages-page-modal .messages-page-conv-list {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  /* عند فتح محادثة: تغطي الشاشة كاملة فوق الشريط السفلي فتكون خانة الكتابة 100% ظاهرة */
+  .messages-page-modal.mobile-thread-open {
+    z-index: 3850 !important;
+  }
+  .messages-page-modal.mobile-thread-open .messages-page-input-area {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .messages-page-modal .mp-mobile-back {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 12px !important;
+    background: var(--bg-secondary, #f1f5f9) !important;
+    border: 1px solid var(--border-color, #e2e8f0) !important;
+    color: var(--text-main, #0B1F3A) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* نافذة الدردشة السريعة على الهاتف: لوحة كاملة أنيقة فوق الشريط السفلي بدون قص أو تداخل */
+  .chat-box {
+    top: 70px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: calc(100dvh - 70px) !important;
+    max-height: calc(100dvh - 70px) !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-bottom: 0 !important;
+    z-index: 3860 !important;
+  }
+  .chat-box .chat-messages {
+    height: auto !important;
+    flex: 1 1 auto !important;
+  }
+  .chat-box .chat-input-area {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* الوضع الداكن للرسائل */
+body.theme-midnight .chat-box,
+body.theme-midnight .messages-page-modal .messages-page-inner,
+body.theme-midnight .messages-page-list-col,
+body.theme-midnight .messages-page-thread-header,
+body.theme-midnight .chat-box .chat-header,
+body.theme-midnight .chat-box .chat-input-area,
+body.theme-midnight .messages-page-input-area {
+  background: var(--card-bg) !important;
+  border-color: var(--border-color) !important;
+}
+body.theme-midnight .chat-box .chat-messages,
+body.theme-midnight .messages-page-messages {
+  background-color: var(--bg-color) !important;
+  background-image: radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px) !important;
+}
+body.theme-midnight .chat-messages .msg.other,
+body.theme-midnight .messages-page-messages .msg.other {
+  background: #162235 !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
 
 
