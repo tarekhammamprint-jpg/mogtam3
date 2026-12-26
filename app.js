@@ -2373,7 +2373,21 @@ function createPostHTML(p, cp, it=false, im=false) {
     let dt = window.timeAgo(p.timestamp), dtFull = window.fullDateTime(p.timestamp), ap = window.allUsersData[p.author]?.profilePic || dA, ism = p.author === window.currentUser, ad = window.getDisplayName(p.author), ah = `<span style="font-size:12px;color:var(--text-muted);font-weight:normal;">@${p.author}</span>`, af = '';
     let abg = window.isPlatformAdmin?.(p.author) ? '<span style="background:#7c3aed;color:#fff;padding:2px 6px;border-radius:6px;font-size:10px;margin-right:5px;font-weight:bold;">إدارة</span>' : '';
     let isNewsChannel = !!(p.isNewsBot || window.allUsersData[p.author]?.isNewsBot);
-    if(window.currentUser && !ism && !isNewsChannel && !window.myFriends.includes(p.author)) { let rr = window.currentRequests && window.currentRequests[p.author]; if(window.sentRequests && window.sentRequests[p.author]) af = `<button class="btn-primary" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;background:#e2e8f0;color:#0f172a;" disabled><i class="fas fa-clock"></i> تم</button>`; else if(rr) af = `<button class="btn-primary" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;background:#10b981;" onclick="event.stopPropagation();window.acceptRequestFromFeed('${p.author}')"><i class="fas fa-check"></i> قبول</button>`; else af = `<button class="btn-primary" data-action="add" data-target="${p.author}" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;" onclick="event.stopPropagation();window.sendFriendRequestToFromFeed('${p.author}',this)"><i class="fas fa-user-plus"></i> إضافة</button>`; }
+    const isAlreadyFollowing = !!(window.currentFollowing?.[p.author] || window.myFriends?.includes(p.author));
+    const isSentFollow = !!(window.sentFollowRequests?.[p.author] || window.sentRequests?.[p.author]);
+    const hasIncomingFollow = !!(window.incomingFollowRequests?.[p.author] || window.currentRequests?.[p.author]);
+    const isFollowedByAuthor = !!(window.currentFollowers?.[p.author]);
+    const isPrivateAuthor = window.allUsersData?.[p.author]?.accountPrivacy === 'private';
+    if (window.currentUser && !ism && !isNewsChannel && !isAlreadyFollowing) {
+        if (isSentFollow) {
+            af = `<button class="btn-primary" data-follow-target="${p.author}" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;background:#e2e8f0;color:#0f172a;" disabled><i class="fas fa-clock"></i> تم إرسال الطلب</button>`;
+        } else if (hasIncomingFollow) {
+            af = `<button class="btn-primary" data-follow-target="${p.author}" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;background:#10b981;" onclick="event.stopPropagation();window.acceptFollowRequest('${p.author}',this)"><i class="fas fa-check"></i> قبول المتابعة</button>`;
+        } else {
+            const fLbl = isPrivateAuthor ? 'طلب متابعة' : (isFollowedByAuthor ? 'رد المتابعة' : 'متابعة');
+            af = `<button class="btn-primary" data-action="add" data-follow-target="${p.author}" data-target="${p.author}" style="padding:2px 10px;font-size:11px;border-radius:6px;margin-right:10px;" onclick="event.stopPropagation();window.followUser('${p.author}',this)"><i class="fas fa-user-plus"></i> ${fLbl}</button>`;
+        }
+    }
     let tbg = it ? `<span style="background:#ff9800;color:#fff;padding:2px 8px;border-radius:12px;font-size:11px;margin-right:10px;font-weight:bold;"><i class="fas fa-fire"></i> رائج</span>` : '', ch = `<div class="post-options-wrap"><button class="post-options-btn" onclick="event.stopPropagation();window.togglePostOptionsMenu('${p.id}')"><i class="fas fa-ellipsis-h"></i></button><div class="post-options-menu" id="postOptMenu_${p.id}">${ism ? `<div onclick="event.stopPropagation();window.closeAllPostOptMenus();window.editPost('${p.id}')"><i class="fas fa-edit"></i> تعديل المنشور</div><div onclick="event.stopPropagation();window.closeAllPostOptMenus();window.deletePost('${p.id}')"><i class="fas fa-trash"></i> حذف المنشور</div><div onclick="event.stopPropagation();window.closeAllPostOptMenus();window.copyPostLink('${p.id}')"><i class="fas fa-link"></i> نسخ رابط المنشور</div>` : `<div onclick="event.stopPropagation();window.closeAllPostOptMenus();window.reportPost('${p.id}','${p.author}')"><i class="fas fa-flag"></i> الإبلاغ عن المنشور</div>`}</div></div>`;
     let hl = window.currentUser ? (p.likes && p.likes[window.currentUser]) : false, hi = hl ? '<i class="fas fa-heart" style="color:#ef4444;"></i>' : '<i class="far fa-heart" style="color:#64748b;"></i>', lc = p.likes ? Object.keys(p.likes).length : 0, lt = lc > 0 ? `<span style="font-size:14px;margin-right:5px;color:#64748b;">${lc}</span>` : `<span style="font-size:14px;margin-right:5px;color:#64748b;">إعجاب</span>`;
     let autoActionText = p.isProfilePicUpdate ? 'قام بتحديث صورته الشخصية' : (p.isCoverUpdate ? 'قام بتحديث صورة الغلاف' : '');
@@ -2397,14 +2411,15 @@ function createPostHTML(p, cp, it=false, im=false) {
     }
     let cmh = ''; if(p.comments && typeof p.comments === 'object') { let ca = Object.entries(p.comments).map(([id,val]) => ({id,...val})).sort((a,b) => a.timestamp - b.timestamp), cs = ca; cs.forEach((c, cix) => { const isExtra = !im && cix < ca.length - 2; const canDelC = window.currentUser && (c.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser)); const cDel = canDelC ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}',null)" style="margin-right:5px;color:#ef4444;">حذف</span>` : ''; let cPic = window.allUsersData[c.author]?.profilePic || dA, cD = window.getDisplayName(c.author), sct = window.formatMentions(c.text), rh = ''; let cLikes = c.likes && typeof c.likes === 'object' ? c.likes : {}, cLc = Object.keys(cLikes).length, cLiked = window.currentUser && !!cLikes[window.currentUser]; let cLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}',null,this)" style="margin-right:5px;color:${cLiked?'#ef4444':'inherit'};font-weight:${cLiked?'800':'inherit'};">إعجاب${cLc>0?` <span class="lc-count">${cLc}</span>`:''}</span>` : ''; if(c.replies && typeof c.replies === 'object') { Object.entries(c.replies).map(([rid,val]) => ({rid,...val})).sort((a,b) => a.timestamp - b.timestamp).forEach(r => { let rPic = window.allUsersData[r.author]?.profilePic || dA, rD = window.getDisplayName(r.author), srt = window.formatMentions(r.text), srb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${r.author}')" style="margin-top:4px;display:inline-block;margin-right:5px;">رد</span>` : ''; let rDel = (window.currentUser && (r.author === window.currentUser || p.author === window.currentUser || window.isPlatformAdmin?.(window.currentUser))) ? `<span class="reply-btn" onclick="window.deleteComment('${p.id}','${c.id}','${r.rid}')" style="margin-top:4px;display:inline-block;margin-right:5px;color:#ef4444;">حذف</span>` : ''; let rLikes = r.likes && typeof r.likes === 'object' ? r.likes : {}, rLc = Object.keys(rLikes).length, rLiked = window.currentUser && !!rLikes[window.currentUser]; let rLb = window.currentUser ? `<span class="reply-btn" onclick="window.toggleCommentLike('${p.id}','${c.id}','${r.rid}',this)" style="margin-top:4px;display:inline-block;margin-right:5px;color:${rLiked?'#ef4444':'inherit'};font-weight:${rLiked?'800':'inherit'};">إعجاب${rLc>0?` <span class="lc-count">${rLc}</span>`:''}</span>` : ''; rh += `<div class="comment reply-block" data-rid="${r.rid}" style="margin-bottom:8px;"><a href="#/@${r.author}"><img src="${rPic}" class="avatar-small" style="width:24px;height:24px;"></a><div style="flex:1;"><div class="comment-text-box" style="background:#fff;border:1px solid #e2e8f0;margin-bottom:2px;padding:8px 12px;"><a href="#/@${r.author}" class="comment-author" data-hc="${r.author}" style="color:inherit; text-decoration:none; display:block;">${rD}</a><div>${srt}</div>${window.cmtImgHTML(r.image)}</div>${rLb}${srb}${rDel}</div></div>`; }); } let rb = im ? `<span class="reply-btn" onclick="window.prepareReply('${c.id}','${c.author}')">رد</span>` : ''; cmh += `<div class="comment${isExtra ? ' comment-extra' : ''}" data-cid="${c.id}"><a href="#/@${c.author}"><img src="${cPic}" class="avatar-small" style="width:28px;height:28px;"></a><div style="flex:1;"><div class="comment-text-box"><a href="#/@${c.author}" class="comment-author" data-hc="${c.author}" style="color:inherit; text-decoration:none; display:block;">${cD}</a><div>${sct}</div>${window.cmtImgHTML(c.image)}</div>${cLb}${rb}${cDel}${(rh && !im) ? `<span class="reply-btn replies-toggle" onclick="event.stopPropagation();window.toggleReplies(this)" style="margin-right:5px;">عرض الردود (${Object.keys(c.replies).length})</span>` : ''}<div id="replies_${c.id}" class="replies-wrap${(rh && !im) ? ' replies-collapsed' : ''}">${rh}</div></div></div>`; }); if(!im && ca.length > 2) cmh = `<div class="show-all-comments" data-n="${ca.length}" onclick="event.stopPropagation();window.toggleAllComments('${p.id}',this)">عرض كل التعليقات (${ca.length})</div>` + cmh; }
     let myPic = (window.allUsersData && window.allUsersData[window.currentUser]?.profilePic) || dA;
-    let cia = (!window.currentUser || cp === 'modal') ? '' : `<div class="comment-input-area" data-cmt-area="1"><div class="cmt-prev"></div><img src="${myPic}" class="avatar-small" style="width:32px;height:32px;" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput(this)" id="commentInp_${cp}_${p.id}" class="comment-input" placeholder="اكتب تعليقاً..." onkeypress="if(event.key==='Enter') window.addComment('${p.id}','${p.author}','${cp}')">${window.cmtAttachHTML()}<button class="btn-primary" style="padding:8px 15px;border-radius:20px;" onclick="window.addComment('${p.id}','${p.author}','${cp}')"><i class="fas fa-paper-plane"></i></button></div>`;
+    let cia = (!window.currentUser || cp === 'modal') ? '' : `<div class="comment-input-area" data-cmt-area="1" onclick="event.stopPropagation()"><div class="cmt-prev"></div><img src="${myPic}" class="avatar-small" style="width:32px;height:32px;" onerror="this.src='${dA}'"><input type="text" oninput="window.handleMentionInput(this)" id="commentInp_${cp}_${p.id}" class="comment-input" placeholder="اكتب تعليقاً..." onkeypress="if(event.key==='Enter'){event.preventDefault();window.addComment('${p.id}','${p.author}','${cp}',this)}">${window.cmtAttachHTML()}<button type="button" class="btn-primary" style="padding:8px 15px;border-radius:20px;" onclick="event.stopPropagation();window.addComment('${p.id}','${p.author}','${cp}',this)"><i class="fas fa-paper-plane"></i></button></div>`;
     let admC = (window.currentUser && window.isPlatformAdmin?.(window.currentUser)) ? `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;gap:10px;justify-content:flex-end;"><button onclick="window.warnUser('${p.author}')" style="background:#f59e0b;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-exclamation-triangle"></i> تحذير</button><button onclick="window.adminDeletePost('${p.id}')" style="background:#ef4444;color:#fff;border:0;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-family:inherit;font-size:12px;"><i class="fas fa-trash"></i> حذف إداري</button></div>` : '';
     const cmtCount = (p.comments && typeof p.comments === 'object') ? Object.keys(p.comments).length : 0;
     const likeSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${hl ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>`;
     const discussSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 20.5l1.4-5.1A8.5 8.5 0 1 1 21 11.5z"/></svg>`;
     const repostSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
     const linkSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>`;
-    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'إعجاب'}</span></button><button class="pro-react-pill" onclick="${im ? `$('modalCommentInput').focus()` : `window.openPostModal('${p.id}')`}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" aria-label="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${p.id}">${cmh}${cia}</div>${admC}</div>`;
+    const discussAction = im ? `$('modalCommentInput').focus()` : (cp === 'profile' ? `event.stopPropagation();window.focusPostCommentInput('${p.id}',this)` : `window.openPostModal('${p.id}')`);
+    return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'إعجاب'}</span></button><button class="pro-react-pill" onclick="${discussAction}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" aria-label="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${cp}_${p.id}">${cmh}${cia}</div>${admC}</div>`;
 }
 
 // ── نظام الخوارزمية ──────────────────────────────
@@ -2620,10 +2635,24 @@ window.toggleCommentLike = (postId, commentId, replyId, btn) => {
     });
 };
 
-window.addComment = async (id, htmlAuthor, px) => {
+window.focusPostCommentInput = (id, btn) => {
+    if (!window.currentUser) return window.showRegisterModal();
+    const postEl = btn?.closest?.('.post');
+    const sec = postEl?.querySelector('.comments-section');
+    if (sec) sec.classList.add('show-all');
+    const inp = postEl?.querySelector('.comment-input') || $(`commentInp_profile_${id}`) || $(`commentInp_feed_${id}`);
+    if (inp) {
+        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => inp.focus(), 120);
+    } else {
+        window.openPostModal(id);
+    }
+};
+
+window.addComment = async (id, htmlAuthor, px, triggerEl) => {
     if(!window.currentUser) return window.showRegisterModal();
-    // يبحث عن الـ input بعدة طرق للتأكد من إيجاده حتى لو تغيّر الـ context
-    let i = $(`commentInp_${px}_${id}`);
+    // يبحث أولاً داخل نفس المنشور الذي ضغط المستخدم عليه (يمنع تعارض الـ IDs بين البروفايل والرئيسية)
+    let i = triggerEl?.closest?.('.comment-input-area')?.querySelector('.comment-input') || $(`commentInp_${px}_${id}`);
     if(!i) i = document.querySelector(`[id^="commentInp_"][id$="_${id}"]`);
     if(!i) return;
     let t = i.value.trim(); const ia = i.closest('.comment-input-area'), file = ia && ia._cmtFile;
@@ -2643,14 +2672,24 @@ window.addComment = async (id, htmlAuthor, px) => {
     let nh = `<div class="comment"><img src="${mp}" class="avatar-small" style="width:28px;height:28px;"><div class="comment-text-box"><div class="comment-author">${md}</div><div>${st}</div>${window.cmtImgHTML(imgUrl)}</div></div>`;
     if(ia) ia.insertAdjacentHTML('beforebegin', nh);
     i.value = '';
-    // أرسل لـ Firebase
+    // أرسل لـ Firebase (يدعم المنشورات العادية ومنشورات القنوات)
+    let p = window.postCache[id] || window.allPosts.find(x => x.id === id) || (window.allNewsPosts || []).find(x => x.id === id);
+    const baseNode = (p?.isNewsBot || window.allUsersData?.[htmlAuthor]?.isNewsBot) ? 'newsPosts' : 'posts';
     const cdata = {author:window.currentUser, text:t, timestamp:Date.now()}; if (imgUrl) cdata.image = imgUrl;
-    await push(ref(db, `posts/${id}/comments`), cdata);
-    let p = window.postCache[id] || window.allPosts.find(x => x.id === id);
-    let tg = p ? p.author : htmlAuthor;
-    if(tg && tg !== window.currentUser) { push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); window.sendMobilePush?.(tg, 'تعليق جديد — مجتمعنا', `علّق ${window.getDisplayName(window.currentUser)} على منشورك`, `/#/post/${id}`, `cmt-${id}`); }
-    window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); });
-    $('globalMentionBox').style.display = 'none';
+    try {
+        const res = await push(ref(db, `${baseNode}/${id}/comments`), cdata);
+        if (p) {
+            if (!p.comments || typeof p.comments !== 'object') p.comments = {};
+            p.comments[res.key] = cdata;
+        }
+        let tg = p ? p.author : htmlAuthor;
+        if(tg && tg !== window.currentUser) { push(ref(db, `notifications/${tg}`), {type:'comment', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); window.sendMobilePush?.(tg, 'تعليق جديد — مجتمعنا', `علّق ${window.getDisplayName(window.currentUser)} على منشورك`, `/#/post/${id}`, `cmt-${id}`); }
+        window.myFriends.forEach(f => { if(t.includes('@'+f)) push(ref(db, `notifications/${f}`), {type:'mention', from:window.currentUser, postId:id, timestamp:Date.now(), read:false}); });
+    } catch (err) {
+        console.error('addComment error:', err);
+        window.dlgAlert('تعذر حفظ التعليق حالياً، تأكد من اتصالك بالإنترنت وحاول مرة أخرى.', 'danger', 'خطأ');
+    }
+    const mb = $('globalMentionBox'); if (mb) mb.style.display = 'none';
 };
 
 window.toggleReplies = (btn) => {
@@ -2660,7 +2699,7 @@ window.toggleReplies = (btn) => {
     btn.textContent = hide ? `عرض الردود (${n})` : 'إخفاء الردود';
 };
 window.toggleAllComments = (pid, btn) => {
-    const sec = document.getElementById('commentsSection_' + pid); if (!sec) return;
+    const sec = btn?.closest?.('.comments-section') || document.querySelector(`[data-post-id="${pid}"] .comments-section`); if (!sec) return;
     const on = sec.classList.toggle('show-all');
     btn.textContent = on ? 'إخفاء التعليقات القديمة' : `عرض كل التعليقات (${btn.dataset.n})`;
 };
@@ -2677,7 +2716,7 @@ window.deleteComment = async (pid, cid, rid) => {
         if (p && p.comments) { if (rid) { if (p.comments[cid] && p.comments[cid].replies) delete p.comments[cid].replies[rid]; } else delete p.comments[cid]; }
         document.querySelectorAll(`[data-post-id="${pid}"] ${rid ? `[data-rid="${rid}"]` : `[data-cid="${cid}"]`}, #postModalBody ${rid ? `[data-rid="${rid}"]` : `[data-cid="${cid}"]`}`).forEach(el => el.remove());
         // تحديث «عرض كل التعليقات» وآخر تعليقين بعد الحذف
-        if (!rid) document.querySelectorAll(`[id="commentsSection_${pid}"]`).forEach(sec => {
+        if (!rid) document.querySelectorAll(`[data-post-id="${pid}"] .comments-section`).forEach(sec => {
             const cs = [...sec.querySelectorAll(':scope > .comment[data-cid]')];
             cs.forEach((el, i) => el.classList.toggle('comment-extra', i < cs.length - 2));
             const b = sec.querySelector(':scope > .show-all-comments');

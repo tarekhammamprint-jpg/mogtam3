@@ -238,9 +238,9 @@
 
     const me = window.currentUser;
     const isSelf = (username === me);
-    const isFriend = me && window.myFriends && window.myFriends.includes(username);
-    const sentReq  = me && window.sentRequests && window.sentRequests[username];
-    const gotReq   = me && window.currentRequests && window.currentRequests[username];
+    const isFriend = !!(me && (window.currentFollowing?.[username] || window.myFriends?.includes(username)));
+    const sentReq  = !!(me && (window.sentFollowRequests?.[username] || window.sentRequests?.[username]));
+    const gotReq   = !!(me && (window.incomingFollowRequests?.[username] || window.currentRequests?.[username]));
 
     // حساب الأصدقاء المشتركين
     let mutual = [];
@@ -316,11 +316,11 @@
     let friendBtn = '';
     if (isFriend) {
       friendBtn = `<button class="hc-btn hc-btn-unfriend" onclick="hcUnfriend('${username}')">
-        <i class="fas fa-user-minus"></i> إلغاء صداقة
+        <i class="fas fa-user-minus"></i> إلغاء المتابعة
       </button>`;
     } else if (gotReq) {
       friendBtn = `<button class="hc-btn hc-btn-accept" onclick="hcAcceptRequest('${username}')">
-        <i class="fas fa-check"></i> قبول الطلب
+        <i class="fas fa-check"></i> قبول المتابعة
       </button>`;
     } else if (sentReq) {
       friendBtn = `<button class="hc-btn hc-btn-cancel" onclick="hcCancelRequest('${username}')">
@@ -328,7 +328,7 @@
       </button>`;
     } else {
       friendBtn = `<button class="hc-btn hc-btn-add" onclick="hcAddFriend('${username}', this)">
-        <i class="fas fa-user-plus"></i> إضافة صديق
+        <i class="fas fa-user-plus"></i> متابعة
       </button>`;
     }
 
@@ -409,28 +409,36 @@
   // ── أفعال الأزرار ────────────────────────────────────
   window.hcAddFriend = (username, btn) => {
     removeCard();
-    if (window.sendFriendRequestToFromFeed) {
+    if (window.followUser) {
+      window.followUser(username, btn);
+    } else if (window.sendFriendRequestToFromFeed) {
       window.sendFriendRequestToFromFeed(username, btn);
     }
   };
 
   window.hcCancelRequest = (username) => {
     removeCard();
-    if (window.cancelFriendRequest) {
+    if (window.cancelFollowRequest) {
+      window.cancelFollowRequest(username);
+    } else if (window.cancelFriendRequest) {
       window.cancelFriendRequest(username);
     }
   };
 
   window.hcAcceptRequest = (username) => {
     removeCard();
-    if (window.acceptRequest) {
+    if (window.acceptFollowRequest) {
+      window.acceptFollowRequest(username);
+    } else if (window.acceptRequest) {
       window.acceptRequest(username);
     }
   };
 
   window.hcUnfriend = (username) => {
     removeCard();
-    if (window.unfriend) {
+    if (window.unfollowUser) {
+      window.unfollowUser(username);
+    } else if (window.unfriend) {
       window.unfriend(username);
     }
   };
