@@ -974,6 +974,7 @@ window.refreshHome = (force = false) => {
                 nl.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
                 if ((nl[0]?.id || '') !== oldTopNews || nl.length !== (window.allNewsPosts?.length || 0)) changed = true;
                 window.allNewsPosts = nl;
+                window.renderedNewsIds = new Set(nl.map(p => p.id));
             }
             const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
             if (force && typeof window._refreshSeenFeedSnapshot === 'function') window._refreshSeenFeedSnapshot();
@@ -2149,7 +2150,18 @@ function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestam
             handleRouting();
         } else {
             let hash = window.location.hash;
-            if(hash.startsWith('#/post/')){ let up=window.postCache[decodeURIComponent(hash.replace('#/post/',''))]; if(up) window.openPostLogic(up.id); }
+            if (hash.startsWith('#/post/')) {
+                const openPid = decodeURIComponent(hash.replace('#/post/', ''));
+                const up = window.postCache[openPid];
+                const modalBody = document.getElementById('postModalBody');
+                const activeVideo = modalBody && [...modalBody.querySelectorAll('video')].some(v => !v.paused);
+                const typingInModal = document.activeElement && document.activeElement.id === 'modalCommentInput';
+                const sig = up ? `${Object.keys(up.comments || {}).length}:${Object.keys(up.likes || {}).length}:${up.text || ''}` : '';
+                if (up && !activeVideo && !typingInModal && window._openPostSig !== sig) {
+                    window._openPostSig = sig;
+                    window.openPostLogic(up.id);
+                }
+            }
 
             // منشورات جديدة من أي حد
             const newPosts = l.filter(p => !window.renderedPostIds.has(p.id));
@@ -2172,7 +2184,7 @@ function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestam
             }
 
             if (othersNewPosts.length > 0) {
-                // ── منشورات الآخرين — أظهر زر "منشورات جديدة" زي Facebook ──
+                // ── منشورات الآخرين — أظهر زر "منشورات جديدة" زي Facebook بدون تحديث تلقائي مزعج ──
                 const total = othersNewPosts.length;
                 const nb = $('newPostsBtn');
                 if (nb) {
@@ -2186,8 +2198,19 @@ function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestam
                 const ci = new Set(l.map(p=>p.id));
                 for(let id of window.renderedPostIds) if(!ci.has(id)) window.renderedPostIds.delete(id);
             }
-        } if(window.location.hash.startsWith('#/@')) try { renderProfilePosts(decodeURIComponent(window.location.hash.replace('#/@', ''))) } catch(e){} }); }
-window.showNewPosts = () => { window.renderedPostIds = new Set(window.allPosts.map(p=>p.id)); window.feedLim=5; let pf=document.getElementById('postsFeed'); if(pf) pf.dataset.renderedIds=''; renderFeed(); $('newPostsBtn').style.display='none'; window.scrollTo({top:0, behavior:'smooth'}); };
+        } }); }
+window.showNewPosts = () => {
+    window.renderedPostIds = new Set((window.allPosts || []).map(p => p.id));
+    window.renderedNewsIds = new Set((window.allNewsPosts || []).map(p => p.id));
+    window._refreshSeenFeedSnapshot?.();
+    window.feedLim = 5;
+    let pf = document.getElementById('postsFeed');
+    if (pf) pf.dataset.renderedIds = '';
+    renderFeed();
+    const nb = $('newPostsBtn');
+    if (nb) nb.style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 window.addEventListener('scroll', () => { if((window.innerHeight+window.scrollY) >= document.body.offsetHeight-800){ if(window.feedLim < window.allPosts.length){ window.feedLim += 5; let pf=document.getElementById('postsFeed'); if(pf) pf.dataset.renderedIds=''; renderFeed(); } } });
 
 // ── مشغّل الفيديو الذكي ─────────────────────────────────────
@@ -2692,7 +2715,9 @@ function renderFeed() {
     const freshWindow = 72 * 3600 * 1000; // 72 ساعة للمنشورات غير المشاهدة
 
     // ── دمج منشورات البوتات مع المنشورات العادية ──
-    const allBotPosts = (window.allNewsPosts || []).map(p => ({ ...p, _isBot: true }));
+    const allBotPosts = (window.allNewsPosts || [])
+        .filter(p => !window.renderedNewsIds || window.renderedNewsIds.has(p.id))
+        .map(p => ({ ...p, _isBot: true }));
     const allRegPosts = (window.allPosts || []).filter(p => window.renderedPostIds.has(p.id));
     const seenFeedIds = new Set();
     const combinedPosts = [...allRegPosts, ...allBotPosts].filter(p => {
@@ -5231,7 +5256,22 @@ function listenToNewsBotPosts() {
             }
         });
         window.allNewsPosts.sort((a, b) => b.timestamp - a.timestamp);
-        if (window.currentUser && !window.isInitialLoad) { renderFeed(); }
+        if (!window.renderedNewsIds) {
+            window.renderedNewsIds = new Set(window.allNewsPosts.map(p => p.id));
+            if (window.currentUser && !window.isInitialLoad) { renderFeed(); }
+        } else {
+            // لا تعيد رسم الصفحة تلقائياً أثناء القراءة — أظهر زر "مقالات جديدة" فقط إذا كانت من قناة يتابعها المستخدم
+            const freshFollowedNews = window.allNewsPosts.filter(p =>
+                !window.renderedNewsIds.has(p.id) && window.isFollowingChannel?.(p.author)
+            );
+            if (freshFollowedNews.length > 0) {
+                const nb = $('newPostsBtn');
+                if (nb) {
+                    nb.innerHTML = `<i class='fas fa-arrow-up'></i> ${freshFollowedNews.length} مقال جديد`;
+                    nb.style.display = 'flex';
+                }
+            }
+        }
     });
 }
 
@@ -5295,7 +5335,7 @@ function coalesce(minGapMs, handler) {
     };
 }
 function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ const raw = s.val(); for (const uname in raw) { const u = raw[uname]; if (u && (!u.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(u.profilePic)))) { u.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(u) : 'avatar-male.jpg'; } } window.allUsersData = raw; if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ const me = raw[window.currentUser]; if (me) { if (window.updateSessionCache) window.updateSessionCache(window.currentUser, me); if (me.profilePic) { ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => { const el = $(id); if(el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic; }); } } renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
-function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; renderSidebarUsers(); if(!window.isInitialLoad){ renderFeed(); } })); }
+function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { const prevSig = (window.myFriends || []).slice().sort().join(','); window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; const nextSig = window.myFriends.slice().sort().join(','); renderSidebarUsers(); if(!window.isInitialLoad && prevSig !== nextSig){ renderFeed(); } })); }
 function listenToUnreadChats(){ let isInitialUnreadLoad = true; onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } let unreadSenders = []; for(let x in window.unreadChatsData){ let c = Number(window.unreadChatsData[x]) || 0, p = Number(window.previousUnreadChats[x]) || 0; t+=c; if(c>0 && x!==window.currentChatTarget && x!==window.mpCurrentTarget){ if(isInitialUnreadLoad) unreadSenders.push(x); else if(c>p) { const sender = x; window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(sender)} رسالة`, window.allUsersData[sender]?.profilePic, () => window.openChat(sender)); } } } if(isInitialUnreadLoad && unreadSenders.length > 0){ let first = unreadSenders[0], name = window.getDisplayName(first); let body = unreadSenders.length === 1 ? `لديك رسالة واردة من ${name}` : `لديك رسائل واردة من ${name} و${unreadSenders.length - 1} آخرين`; window.showToast("رسالة واردة", body, window.allUsersData[first]?.profilePic, () => window.openChat(first)); } isInitialUnreadLoad = false; window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToRecentChats(){ onValue(ref(db,`recentChats/${window.currentUser}`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToCommunities() { onValue(ref(db, 'communities'), coalesce(500, s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); })); }
