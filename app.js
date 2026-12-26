@@ -2894,6 +2894,7 @@ function renderFeed() {
     });
 
     combinedPosts.forEach(p => {
+        if (window.isEitherBlocked && window.isEitherBlocked(p.author)) return;
         let im   = p.author === window.currentUser;
         let ifR  = window.myFriends.includes(p.author);
         let iBot = !!(p._isBot || window.allUsersData[p.author]?.isNewsBot);
@@ -3887,12 +3888,49 @@ window.renderProfileData = (u, d) => {
     modal.className = 'modal';
     
     const isOwnProfile = (u === window.currentUser);
+    const iBlockedTarget = !isOwnProfile && !!(window.isUserBlocked && window.isUserBlocked(u));
+    const targetBlockedMe = !isOwnProfile && !!(window.isBlockedByUser && window.isBlockedByUser(u));
     const isFriend = window.currentUser ? window.myFriends.includes(u) : false;
     const isFollowing = window.currentUser ? !!(window.currentFollowing[u] || isFriend || (d?.isNewsBot && window.isFollowingChannel?.(u))) : false;
     const isFollowedByTarget = window.currentUser ? !!(window.currentFollowers[u]) : false;
     const hasRequest = window.currentRequests && window.currentRequests[u];
     const sentRequest = window.sentFollowRequests && window.sentFollowRequests[u];
     const avatarSrc = (window.getUserAvatar ? window.getUserAvatar(u) : (d.profilePic || dA)) || dA;
+
+    if (iBlockedTarget || targetBlockedMe) {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 820px; padding: 20px;">
+                <span onclick="window.closeModal('profileModalEnhanced')" class="close-btn"><em class="fas fa-times"></em></span>
+                <div class="profile-blocked-shell">
+                    <div class="profile-card-enhanced">
+                        <div class="profile-cover-enhanced" id="profCoverEnhanced">
+                            ${d.coverPic ? `<img src="${d.coverPic}" id="profCoverImgEnhanced">` : '<div style="height:100%;"></div>'}
+                        </div>
+                        <div class="profile-avatar-enhanced">
+                            <img src="${avatarSrc}" id="profPicEnhanced" onerror="this.src='${dA}'">
+                        </div>
+                        <div class="profile-info-enhanced" style="padding-bottom:10px;">
+                            <h1 class="profile-name-enhanced">${window.getDisplayName(u)}</h1>
+                            <div class="profile-handle-enhanced">@${u}</div>
+                        </div>
+                    </div>
+                    <div class="profile-blocked-banner">
+                        <div class="profile-blocked-icon">⚠️</div>
+                        <h3>${iBlockedTarget ? '⚠️ قمت بحظر هذا الحساب' : '⚠️ هذا الحساب محظور'}</h3>
+                        <p>${iBlockedTarget
+                            ? 'لا يمكنك رؤية منشورات هذا الحساب أو التفاعل معه، ولن يتمكن من مراسلتك حتى تقوم بإلغاء الحظر (يمكنك إلغاء الحظر من هنا أو من قائمة الطلبات ← المحظورون).'
+                            : 'عذراً، هذا الحساب محظور ولا يمكنك عرض منشوراته أو صوره أو مراسلته حالياً.'}</p>
+                        ${iBlockedTarget ? `<button type="button" class="profile-unblock-btn" onclick="window.unblockUser('${u}')"><i class="fas fa-unlock"></i> إلغاء الحظر</button>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        setTimeout(() => { modal.classList.add('show'); document.body.style.overflow = 'hidden'; }, 10);
+        window.currentProfileUser = u;
+        window.currentProfileData = d;
+        return;
+    }
     
     modal.innerHTML = `
         <div class="modal-content" style="max-width: 1100px; padding: 20px;">
@@ -4062,12 +4100,18 @@ window.generateProfileActions = (u, isOwnProfile, isFollowing, isFollowedByTarge
             <button class="btn-secondary" onclick="window.shareProfile('${u}')"><i class="fas fa-share-alt"></i> مشاركة</button>
         `;
     }
+
+    const isBot = !!(window.allUsersData?.[u]?.isNewsBot || u.startsWith('news_'));
+    const blockBtn = !isBot
+        ? `<button class="btn-secondary" onclick="window.blockUser('${u}')" style="color:#dc2626;border-color:rgba(220,38,38,0.28);"><i class="fas fa-ban"></i> حظر</button>`
+        : '';
     
     if (isFollowing) {
         return `
             <button class="btn-primary" onclick="window.openChat('${u}')"><i class="fas fa-comment-dots"></i> رسالة</button>
             <button class="btn-secondary" onclick="window.unfollowUser('${u}')" style="background:#ef4444; color:#fff;"><i class="fas fa-user-minus"></i> إلغاء المتابعة</button>
             <button class="btn-secondary" onclick="window.shareProfile('${u}')"><i class="fas fa-share-alt"></i> مشاركة</button>
+            ${blockBtn}
         `;
     }
     
@@ -4075,12 +4119,14 @@ window.generateProfileActions = (u, isOwnProfile, isFollowing, isFollowedByTarge
         return `
             <button class="btn-secondary" onclick="window.cancelFollowRequest('${u}')"><i class="fas fa-clock"></i> تم إرسال الطلب</button>
             <button class="btn-secondary" onclick="window.shareProfile('${u}')"><i class="fas fa-share-alt"></i> مشاركة</button>
+            ${blockBtn}
         `;
     }
     
     return `
         <button class="btn-primary" onclick="window.followUser('${u}',this)"><i class="fas fa-user-plus"></i> ${isFollowedByTarget ? 'متابعة بالمثل' : 'متابعة'}</button>
         <button class="btn-secondary" onclick="window.shareProfile('${u}')"><i class="fas fa-share-alt"></i> مشاركة</button>
+        ${blockBtn}
     `;
 };
 
@@ -4675,10 +4721,88 @@ window.acceptRequest = (s) => { if(!window.currentUser) return; let up = {}; up[
 window.rejectRequest = (s) => { if(!window.currentUser) return; remove(ref(db, `friendRequests/${window.currentUser}/${s}`)); };
 window.unfriend = (t) => { if(!window.currentUser) return; window.dlgDanger("هل تريد حذف هذه الصداقة؟", "حذف الصداقة").then(ok => { if(ok) { let up = {}; up[`friends/${window.currentUser}/${t}`] = null; up[`friends/${t}/${window.currentUser}`] = null; update(ref(db), up).then(() => window.openProfile(t)); } }); };
 
+window.blockedUsers = window.blockedUsers || {};
+window.blockedByUsers = window.blockedByUsers || {};
+window.isUserBlocked = (u) => Boolean(u && window.blockedUsers && window.blockedUsers[u]);
+window.isBlockedByUser = (u) => Boolean(u && window.blockedByUsers && window.blockedByUsers[u]);
+window.isEitherBlocked = (u) => Boolean(window.isUserBlocked(u) || window.isBlockedByUser(u));
+
+window.blockUser = async (target) => {
+    if (!window.currentUser) return window.showRegisterModal();
+    if (!target || target === window.currentUser) return;
+    const ok = await window.dlgDanger(
+        `هل تريد حظر <b>${window.getDisplayName(target)}</b>؟<br><span style="font-size:12px;color:#64748b;">لن يتمكن من مراسلتك أو رؤية منشوراتك، وسيتم إلغاء المتابعة بينكما. يمكنك إلغاء الحظر لاحقاً من قائمة الطلبات ← المحظورون.</span>`,
+        'تأكيد الحظر'
+    );
+    if (!ok) return;
+    const me = window.currentUser;
+    const updates = {
+        [`blockedUsers/${me}/${target}`]: Date.now(),
+        [`blockedBy/${target}/${me}`]: true,
+        [`following/${me}/${target}`]: null,
+        [`followers/${target}/${me}`]: null,
+        [`following/${target}/${me}`]: null,
+        [`followers/${me}/${target}`]: null,
+        [`friends/${me}/${target}`]: null,
+        [`friends/${target}/${me}`]: null,
+        [`followRequests/${me}/${target}`]: null,
+        [`followRequests/${target}/${me}`]: null,
+        [`outgoingFollowRequests/${me}/${target}`]: null,
+        [`outgoingFollowRequests/${target}/${me}`]: null
+    };
+    try {
+        await update(ref(db), updates);
+        window.blockedUsers[target] = Date.now();
+        if (window.currentFollowing) delete window.currentFollowing[target];
+        if (window.currentFollowers) delete window.currentFollowers[target];
+        if (window.sentFollowRequests) delete window.sentFollowRequests[target];
+        if (window.currentChatTarget === target) window.closeChat?.();
+        if (window.mpCurrentTarget === target) window.closeMessagesPageChat?.();
+        renderRequests();
+        const pf = document.getElementById('postsFeed');
+        if (pf) pf.dataset.renderedIds = '';
+        if (typeof renderFeed === 'function') renderFeed();
+        const pm = document.getElementById('profileModalEnhanced');
+        if (pm && pm.classList.contains('show') && window.currentProfileUser === target && window.allUsersData?.[target]) {
+            window.renderProfileData(target, window.allUsersData[target]);
+        }
+        window.showToast?.('تم الحظر 🚫', `تم حظر ${window.getDisplayName(target)} بنجاح`, 'icons/icon-192.png');
+    } catch (e) {
+        console.error('blockUser error:', e);
+        window.dlgAlert('تعذر إتمام الحظر حالياً، حاول مرة أخرى.', 'danger', 'خطأ');
+    }
+};
+
+window.unblockUser = async (target) => {
+    if (!window.currentUser || !target) return;
+    const ok = await window.dlgConfirm(`هل تريد إلغاء حظر ${window.getDisplayName(target)}؟`, 'إلغاء الحظر', 'question', 'تأكيد');
+    if (!ok) return;
+    const me = window.currentUser;
+    try {
+        await update(ref(db), {
+            [`blockedUsers/${me}/${target}`]: null,
+            [`blockedBy/${target}/${me}`]: null
+        });
+        if (window.blockedUsers) delete window.blockedUsers[target];
+        renderRequests();
+        const pf = document.getElementById('postsFeed');
+        if (pf) pf.dataset.renderedIds = '';
+        if (typeof renderFeed === 'function') renderFeed();
+        const pm = document.getElementById('profileModalEnhanced');
+        if (pm && pm.classList.contains('show') && window.currentProfileUser === target && window.allUsersData?.[target]) {
+            window.renderProfileData(target, window.allUsersData[target]);
+        }
+        window.showToast?.('تم إلغاء الحظر ✅', `تم إلغاء حظر ${window.getDisplayName(target)}`, 'icons/icon-192.png');
+    } catch (e) {
+        console.error('unblockUser error:', e);
+        window.dlgAlert('تعذر إلغاء الحظر حالياً، حاول مرة أخرى.', 'danger', 'خطأ');
+    }
+};
+
 window._activeFollowHubTab = 'incoming';
 window.switchFollowHubTab = (tab) => {
     window._activeFollowHubTab = tab || 'incoming';
-    const map = { incoming: 'fhPaneIncoming', outgoing: 'fhPaneOutgoing', following: 'fhPaneFollowing', discover: 'fhPaneDiscover' };
+    const map = { incoming: 'fhPaneIncoming', outgoing: 'fhPaneOutgoing', following: 'fhPaneFollowing', discover: 'fhPaneDiscover', blocked: 'fhPaneBlocked' };
     Object.entries(map).forEach(([k, id]) => {
         const el = $(id);
         if (el) el.style.display = (k === window._activeFollowHubTab) ? 'block' : 'none';
@@ -4689,6 +4813,7 @@ window.switchFollowHubTab = (tab) => {
 
 window.canMessageUser = (targetUid) => {
     if (!targetUid || !window.currentUser || targetUid === window.currentUser) return true;
+    if (window.isEitherBlocked && window.isEitherBlocked(targetUid)) return false;
     if (window.isPlatformAdmin && window.isPlatformAdmin(window.currentUser)) return true;
     const td = window.allUsersData?.[targetUid];
     if (!td || td.messagePrivacy !== 'mutual') return true;
@@ -4887,11 +5012,37 @@ function renderRequests() {
     }
     if ($('followingPeopleList')) $('followingPeopleList').innerHTML = folHtml;
 
+    // 4) تبويب المحظورون (blockedUsers)
+    const blockedArr = Object.entries(window.blockedUsers || {})
+        .filter(([u]) => u && u !== window.currentUser)
+        .map(([u, ts]) => ({ id: u, time: typeof ts === 'number' ? ts : 0 }))
+        .sort((a, b) => b.time - a.time);
+    let blkHtml = '';
+    if (blockedArr.length > 0) {
+        blkHtml += `<div class="fh-sec-title"><i class="fas fa-ban" style="color:#dc2626;"></i> الحسابات التي قمت بحظرها (${blockedArr.length})</div>`;
+        blockedArr.forEach(item => {
+            const u = item.id;
+            blkHtml += `<div class="fh-row">
+                <a href="#/@${u}" class="fh-user" onclick="window.openProfileFromFollowHub('${u}',event)">
+                    <img src="${avFor(u)}" onerror="this.src='avatar-male.jpg'">
+                    <div class="fh-meta"><strong>${window.getDisplayName(u)}</strong><span>@${u} · محظور ⚠️</span></div>
+                </a>
+                <div class="fh-acts">
+                    <button class="fh-btn primary" onclick="window.unblockUser('${u}')"><i class="fas fa-unlock"></i> إلغاء الحظر</button>
+                </div>
+            </div>`;
+        });
+    } else {
+        blkHtml = '<div class="fh-empty"><i class="fas fa-shield-alt" style="font-size:22px;display:block;margin-bottom:8px;opacity:.6;"></i>لا توجد حسابات محظورة حالياً</div>';
+    }
+    if ($('blockedUsersList')) $('blockedUsersList').innerHTML = blkHtml;
+
     // تحديث العدادات والشارات
     const incomingTotal = reqArr.length + followersArr.length;
     if ($('fhCntIncoming')) $('fhCntIncoming').innerText = incomingTotal;
     if ($('fhCntOutgoing')) $('fhCntOutgoing').innerText = outArr.length;
     if ($('fhCntFollowing')) $('fhCntFollowing').innerText = folPeople.length;
+    if ($('fhCntBlocked')) $('fhCntBlocked').innerText = blockedArr.length;
 
     let b1 = $('reqBadge'), b2 = $('reqBadgeMobile');
     if (reqArr.length > 0) {
@@ -4931,6 +5082,24 @@ function listenToFollowData() {
         renderRequests();
         const openProfile = document.getElementById('profileModalEnhanced');
         if (openProfile && openProfile.classList.contains('show') && window.currentProfileUser && window.allUsersData[window.currentProfileUser]) window.renderProfileData(window.currentProfileUser, window.allUsersData[window.currentProfileUser]);
+    });
+    const refreshAfterBlockSync = () => {
+        renderRequests();
+        const pf = document.getElementById('postsFeed');
+        if (pf) pf.dataset.renderedIds = '';
+        if (!window.isInitialLoad && typeof renderFeed === 'function') renderFeed();
+        const openProfile = document.getElementById('profileModalEnhanced');
+        if (openProfile && openProfile.classList.contains('show') && window.currentProfileUser && window.allUsersData[window.currentProfileUser]) {
+            window.renderProfileData(window.currentProfileUser, window.allUsersData[window.currentProfileUser]);
+        }
+    };
+    onValue(ref(db, `blockedUsers/${window.currentUser}`), s => {
+        window.blockedUsers = s.exists() ? s.val() : {};
+        refreshAfterBlockSync();
+    });
+    onValue(ref(db, `blockedBy/${window.currentUser}`), s => {
+        window.blockedByUsers = s.exists() ? s.val() : {};
+        refreshAfterBlockSync();
     });
 }
 
@@ -5028,7 +5197,7 @@ window.getSuggestions = () => {
     const dismissed = getDismissedSuggestions();
     const sg = [];
     for (let u in (window.allUsersData || {})) {
-        if (u === window.currentUser || followingMap[u] || sentMap[u] || dismissed.has(u)) continue;
+        if (u === window.currentUser || followingMap[u] || sentMap[u] || dismissed.has(u) || (window.isEitherBlocked && window.isEitherBlocked(u))) continue;
         const d = window.allUsersData[u];
         if (!d || d.isNewsChannel || d.isNewsBot || u.startsWith('news_') || d.isBot) continue;
         const tf = Object.keys(window.allFriendsData[u] || {});

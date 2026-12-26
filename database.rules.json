@@ -340,6 +340,24 @@
       }
     },
 
+    "blockedUsers": {
+      "$u": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $u",
+        "$target": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+        }
+      }
+    },
+
+    "blockedBy": {
+      "$target": {
+        ".read": "auth != null && root.child('uidNames').child(auth.uid).val() === $target",
+        "$u": {
+          ".write": "auth != null && root.child('uidNames').child(auth.uid).val() === $u"
+        }
+      }
+    },
+
     "communities": {
       ".read": true,
       "$cid": {
