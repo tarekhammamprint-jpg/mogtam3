@@ -2244,7 +2244,7 @@ window.saveUserInterests = () => {
     });
 };
 
-function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(180)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
+function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(60)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
         if(window.isInitialLoad){
             // ── أول تحميل — اعرض كل المنشورات ──
             window.renderedPostIds = new Set(l.map(p=>p.id));
@@ -5531,7 +5531,7 @@ window.addEventListener('load', () => setTimeout(injectUploadUI, 1200));
 
 function listenToNewsBotPosts() {
     // نستمع على newsPosts (منشورات جديدة) + posts القديمة التي isNewsBot=true
-    onValue(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(50)), s => {
+    onValue(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(30)), s => {
         window.allNewsPosts = [];
         if (s.exists()) {
             s.forEach(c => { let p = c.val(); p.id = c.key; p.channelId = p.channelId || p.author; window.allNewsPosts.push(p); window.postCache[p.id] = p; });
@@ -5621,8 +5621,147 @@ function coalesce(minGapMs, handler) {
         if (wait === 0) run(); else timer = setTimeout(run, wait);
     };
 }
-function listenToUsers(){ onValue(ref(db,'users'), coalesce(1500, s => { if(s.exists()){ const raw = s.val(); for (const uname in raw) { const u = raw[uname]; if (u && (!u.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(u.profilePic)))) { u.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(u) : 'avatar-male.jpg'; } } window.allUsersData = raw; if(window.isInitialLoad){ listenToPosts(); } if(window.currentUser){ const me = raw[window.currentUser]; if (me) { if (window.updateSessionCache) window.updateSessionCache(window.currentUser, me); if (me.profilePic) { ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => { const el = $(id); if(el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic; }); } } renderSidebarUsers(); renderRequests(); window.renderSidebarTop(); window.initRightSidebar && window.initRightSidebar(); window.rerenderNotifications && window.rerenderNotifications(); window.refreshEligibleAds && window.refreshEligibleAds(); } } })); }
-function listenToAllFriends(){ onValue(ref(db,'friends'), coalesce(1200, s => { const prevSig = (window.myFriends || []).slice().sort().join(','); window.allFriendsData = s.exists() ? s.val() : {}; window.myFriends = window.allFriendsData[window.currentUser] ? Object.keys(window.allFriendsData[window.currentUser]) : []; const nextSig = window.myFriends.slice().sort().join(','); renderSidebarUsers(); if(!window.isInitialLoad && prevSig !== nextSig){ renderFeed(); } })); }
+const _USERS_CACHE_KEY = 'mogtam3_users_dir_v1';
+const _USERS_CACHE_TTL = 10 * 60 * 1000; // 10 دقائق
+let _myUserListenerAttached = null;
+
+function _applyUsersDirectory(raw) {
+    if (!raw || typeof raw !== 'object') return;
+    for (const uname in raw) {
+        const u = raw[uname];
+        if (u && (!u.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(u.profilePic)))) {
+            u.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(u) : 'avatar-male.jpg';
+        }
+    }
+    window.allUsersData = raw;
+    if (window.isInitialLoad) { listenToPosts(); }
+    if (window.currentUser) {
+        const me = raw[window.currentUser];
+        if (me) {
+            if (window.updateSessionCache) window.updateSessionCache(window.currentUser, me);
+            if (me.profilePic) {
+                ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => {
+                    const el = $(id);
+                    if (el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic;
+                });
+            }
+        }
+        renderSidebarUsers();
+        renderRequests();
+        window.renderSidebarTop();
+        window.initRightSidebar && window.initRightSidebar();
+        window.rerenderNotifications && window.rerenderNotifications();
+        window.refreshEligibleAds && window.refreshEligibleAds();
+    }
+}
+
+function _saveCompactUsersCache(raw) {
+    try {
+        const compact = {};
+        for (const k in raw) {
+            const u = raw[k];
+            if (!u || typeof u !== 'object') continue;
+            compact[k] = {
+                displayName: u.displayName || k,
+                profilePic: u.profilePic || '',
+                coverPic: u.coverPic || '',
+                bio: u.bio || '',
+                location: u.location || '',
+                gender: u.gender || '',
+                job: u.job || '',
+                online: !!u.online,
+                isNewsBot: !!u.isNewsBot,
+                accountPrivacy: u.accountPrivacy || 'public',
+                interests: Array.isArray(u.interests) ? u.interests : undefined,
+                followers: u.isNewsBot ? (u.followers || {}) : undefined
+            };
+        }
+        localStorage.setItem(_USERS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: compact }));
+    } catch (_) {}
+}
+
+window.refreshUsersDirectory = async (force = false) => {
+    try {
+        if (!force) {
+            const cachedRaw = localStorage.getItem(_USERS_CACHE_KEY);
+            if (cachedRaw) {
+                const parsed = JSON.parse(cachedRaw);
+                if (parsed?.data && (Date.now() - (parsed.ts || 0)) < _USERS_CACHE_TTL) {
+                    _applyUsersDirectory(parsed.data);
+                    return;
+                }
+            }
+        }
+    } catch (_) {}
+    try {
+        const snap = await get(ref(db, 'users'));
+        if (snap.exists()) {
+            const raw = snap.val();
+            _saveCompactUsersCache(raw);
+            _applyUsersDirectory(raw);
+        } else if (window.isInitialLoad) {
+            listenToPosts();
+        }
+    } catch (e) {
+        console.warn('refreshUsersDirectory error:', e);
+        if (window.isInitialLoad) listenToPosts();
+    }
+};
+
+function listenToUsers() {
+    // 1) تحميل فوري من الكاش المحلي + تحديث مرة واحدة فقط من Firebase كل 10 دقائق (يوفر ~90% من الباندويث)
+    try {
+        const cachedRaw = localStorage.getItem(_USERS_CACHE_KEY);
+        if (cachedRaw) {
+            const parsed = JSON.parse(cachedRaw);
+            if (parsed?.data) _applyUsersDirectory(parsed.data);
+            if (!parsed?.ts || (Date.now() - parsed.ts) >= _USERS_CACHE_TTL) {
+                window.refreshUsersDirectory(true);
+            }
+        } else {
+            window.refreshUsersDirectory(true);
+        }
+    } catch (_) {
+        window.refreshUsersDirectory(true);
+    }
+    // 2) بث مباشر لبيانات المستخدم الحالي فقط (حجم صغير جداً)
+    if (window.currentUser && _myUserListenerAttached !== window.currentUser) {
+        _myUserListenerAttached = window.currentUser;
+        onValue(ref(db, `users/${window.currentUser}`), s => {
+            if (!s.exists()) return;
+            const me = s.val();
+            if (me && (!me.profilePic || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(me.profilePic)))) {
+                me.profilePic = window.getDefaultAvatar ? window.getDefaultAvatar(me) : 'avatar-male.jpg';
+            }
+            if (!window.allUsersData) window.allUsersData = {};
+            window.allUsersData[window.currentUser] = me;
+            if (window.updateSessionCache) window.updateSessionCache(window.currentUser, me);
+            if (me.profilePic) {
+                ['myNavAvatar','mobileNavAvatar','composerAvatar','cpComposerAvatar','myShareAvatar','modalMyPic'].forEach(id => {
+                    const el = $(id);
+                    if (el && (!el.src || (window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(el.src)))) el.src = me.profilePic;
+                });
+            }
+            window.initRightSidebar && window.initRightSidebar();
+            window.refreshEligibleAds && window.refreshEligibleAds();
+        });
+    }
+}
+
+function listenToAllFriends() {
+    if (!window.currentUser) return;
+    // يستمع لقائمة أصدقاء المستخدم الحالي فقط بدل تحميل أصدقاء المنصة كلها
+    onValue(ref(db, `friends/${window.currentUser}`), coalesce(800, s => {
+        const prevSig = (window.myFriends || []).slice().sort().join(',');
+        const mine = s.exists() ? s.val() : {};
+        if (!window.allFriendsData) window.allFriendsData = {};
+        window.allFriendsData[window.currentUser] = mine;
+        window.myFriends = Object.keys(mine);
+        const nextSig = window.myFriends.slice().sort().join(',');
+        renderSidebarUsers();
+        if (!window.isInitialLoad && prevSig !== nextSig) { renderFeed(); }
+    }));
+}
 function listenToUnreadChats(){ let isInitialUnreadLoad = true; onValue(ref(db,`unreadChats/${window.currentUser}`), s => { window.unreadChatsData = s.exists() ? s.val() : {}; let t=0; if(window.currentChatTarget && window.isChatBoxVisible && window.unreadChatsData[window.currentChatTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.currentChatTarget}`)); delete window.unreadChatsData[window.currentChatTarget]; } let mpm = $('messagesPageModal'); if(window.mpCurrentTarget && mpm && mpm.classList.contains('show') && window.unreadChatsData[window.mpCurrentTarget]){ remove(ref(db,`unreadChats/${window.currentUser}/${window.mpCurrentTarget}`)); delete window.unreadChatsData[window.mpCurrentTarget]; } let unreadSenders = []; for(let x in window.unreadChatsData){ let c = Number(window.unreadChatsData[x]) || 0, p = Number(window.previousUnreadChats[x]) || 0; t+=c; if(c>0 && x!==window.currentChatTarget && x!==window.mpCurrentTarget){ if(isInitialUnreadLoad) unreadSenders.push(x); else if(c>p) { const sender = x; window.showToast("رسالة جديدة", `أرسل ${window.getDisplayName(sender)} رسالة`, window.allUsersData[sender]?.profilePic, () => window.openChat(sender)); } } } if(isInitialUnreadLoad && unreadSenders.length > 0){ let first = unreadSenders[0], name = window.getDisplayName(first); let body = unreadSenders.length === 1 ? `لديك رسالة واردة من ${name}` : `لديك رسائل واردة من ${name} و${unreadSenders.length - 1} آخرين`; window.showToast("رسالة واردة", body, window.allUsersData[first]?.profilePic, () => window.openChat(first)); } isInitialUnreadLoad = false; window.previousUnreadChats = {...window.unreadChatsData}; let b1=$('chatBadge'), b2=$('chatBadgeMobile'); if(t>0){ b1.style.display='inline-block'; b1.innerText=t; b2.style.display='inline-block'; b2.innerText=t; } else { b1.style.display='none'; b2.style.display='none'; } renderSidebarUsers(); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToRecentChats(){ onValue(ref(db,`recentChats/${window.currentUser}`), s => { window.recentChatsData = s.exists() ? s.val() : {}; renderSidebarUsers(); let mpm = $('messagesPageModal'); if(mpm && mpm.classList.contains('show')) window.renderMessagesPageList(); }); }
 function listenToCommunities() { onValue(ref(db, 'communities'), coalesce(500, s => { window.allCommunities = s.exists() ? s.val() : {}; if($('communitiesModal') && $('communitiesModal').classList.contains('show')) { window.renderCommunitiesList(); } window.renderRightSidebarCommunities && window.renderRightSidebarCommunities(); if (window.currentUser && typeof window.startCallListener === "function") window.startCallListener(); })); }
