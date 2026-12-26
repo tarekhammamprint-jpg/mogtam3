@@ -897,7 +897,7 @@ window.cmtAttachHTML = () => `<label class="cmt-attach" title="إرفاق صور
 // الضغط على شعار «مجتمعنا» (حاسوب) أو زر الرئيسية (هاتف): عودة فورية وسلسة بدون تعليق
 let _refreshHomeInFlight = false;
 let _lastRefreshHomeAt = 0;
-window.refreshHome = () => {
+window.refreshHome = (force = false) => {
     try {
         if (window.RichComposer?.stopAllMedia) window.RichComposer.stopAllMedia();
         if (typeof window.stopAllReelsVideos === 'function') window.stopAllReelsVideos();
@@ -918,9 +918,11 @@ window.refreshHome = () => {
         if (typeof updateFeedFilterVisibility === 'function') updateFeedFilterVisibility();
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        // تحديث خفيف في الخلفية بدون تجميد الواجهة (وبحد أقصى مرة كل 10 ثوانٍ)
+        // تحديث خفيف في الخلفية بدون تجميد الواجهة (وعند السحب للتحديث يتم إجبار التحديث فوراً)
         const now = Date.now();
-        if (!window.currentUser || _refreshHomeInFlight || (now - _lastRefreshHomeAt < 10000 && !wasOtherRoute)) return;
+        if (!window.currentUser || _refreshHomeInFlight || (!force && now - _lastRefreshHomeAt < 10000 && !wasOtherRoute)) {
+            return Promise.resolve(false);
+        }
         _refreshHomeInFlight = true;
         _lastRefreshHomeAt = now;
 
@@ -928,7 +930,7 @@ window.refreshHome = () => {
         const oldTopNews = window.allNewsPosts?.[0]?.id || '';
         const withTimeout = (p, ms = 5000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
-        Promise.all([
+        return Promise.all([
             withTimeout(get(query(ref(db, 'posts'), orderByChild('timestamp'), limitToLast(40)))),
             withTimeout(get(query(ref(db, 'newsPosts'), orderByChild('timestamp'), limitToLast(40))))
         ]).then(([pSnap, nSnap]) => {
@@ -949,20 +951,135 @@ window.refreshHome = () => {
                 window.allNewsPosts = nl;
             }
             const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
-            if (changed) {
+            if (changed || force) {
                 const pf = document.getElementById('postsFeed');
                 if (pf) pf.dataset.renderedIds = '';
                 window.feedLim = 5;
                 renderFeed();
+                if (typeof window.renderReelsStrip === 'function') window.renderReelsStrip();
             }
-        }).catch(() => {}).finally(() => {
+            return true;
+        }).catch(() => false).finally(() => {
             _refreshHomeInFlight = false;
         });
     } catch (e) {
         _refreshHomeInFlight = false;
         console.error('refreshHome error:', e);
+        return Promise.resolve(false);
     }
 };
+
+// ─── سحب الصفحة لأسفل للتحديث (مثل فيسبوك) ───
+(function initPullToRefresh() {
+    if (window._ptrInitialized) return;
+    window._ptrInitialized = true;
+    const THRESHOLD = 68;
+    const MAX_PULL = 110;
+    let startY = 0, startX = 0, pulling = false, refreshing = false, readySent = false, pullDist = 0;
+
+    function getIndicator() {
+        let el = document.getElementById('ptrIndicator');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'ptrIndicator';
+            el.innerHTML = '<span class="ptr-circle"><i class="fas fa-arrow-down"></i></span><span class="ptr-label">اسحب للتحديث</span>';
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function canStartPull(target) {
+        if (refreshing) return false;
+        if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) return false;
+        if (document.body.classList.contains('messages-route-open')) return false;
+        if (document.querySelector('.modal.show, .modal-overlay.show, .reels-viewer-overlay.open, #fullMenuOverlay.open, #fbMediaViewer, #profileModalEnhanced.show')) return false;
+        if (target && target.closest && target.closest('.reels-strip-track, .news-channels-scroll, .chat-messages, input, textarea, [contenteditable="true"]')) return false;
+        return true;
+    }
+
+    document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        if (!canStartPull(e.target)) { pulling = false; return; }
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+        pullDist = 0;
+        readySent = false;
+        pulling = true;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!pulling || refreshing || !e.touches || e.touches.length !== 1) return;
+        const dy = e.touches[0].clientY - startY;
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        if (dy <= 6 || (dx > dy && pullDist === 0)) {
+            if (dy < 0) pulling = false;
+            return;
+        }
+        if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) {
+            pulling = false;
+            return;
+        }
+        pullDist = Math.min(MAX_PULL, dy * 0.55);
+        const el = getIndicator();
+        el.classList.add('ptr-dragging');
+        el.classList.remove('ptr-refreshing');
+        const ratio = Math.min(1, pullDist / THRESHOLD);
+        el.style.opacity = String(Math.min(1, ratio * 1.15));
+        el.style.transform = `translate(-50%, ${-56 + pullDist}px) scale(${0.86 + ratio * 0.14})`;
+        const icon = el.querySelector('.ptr-circle i');
+        const lbl = el.querySelector('.ptr-label');
+        if (pullDist >= THRESHOLD) {
+            el.classList.add('ptr-ready');
+            if (icon) { icon.className = 'fas fa-sync-alt'; icon.style.transform = 'rotate(180deg)'; }
+            if (lbl) lbl.textContent = 'أفلت للتحديث';
+            if (!readySent) { readySent = true; try { navigator.vibrate?.(12); } catch (_) {} }
+        } else {
+            el.classList.remove('ptr-ready');
+            if (icon) { icon.className = 'fas fa-arrow-down'; icon.style.transform = `rotate(${Math.round(ratio * 180)}deg)`; }
+            if (lbl) lbl.textContent = 'اسحب للتحديث';
+        }
+    }, { passive: true });
+
+    function resetIndicator(el) {
+        if (!el) return;
+        el.classList.remove('ptr-dragging', 'ptr-ready', 'ptr-refreshing');
+        el.style.opacity = '0';
+        el.style.transform = 'translate(-50%, -64px) scale(0.85)';
+        const icon = el.querySelector('.ptr-circle i');
+        if (icon) icon.style.transform = '';
+    }
+
+    document.addEventListener('touchend', () => {
+        if (!pulling) return;
+        pulling = false;
+        const el = document.getElementById('ptrIndicator');
+        if (!el) return;
+        el.classList.remove('ptr-dragging');
+        if (pullDist >= THRESHOLD && !refreshing) {
+            refreshing = true;
+            el.classList.add('ptr-refreshing');
+            el.classList.remove('ptr-ready');
+            el.style.opacity = '1';
+            el.style.transform = 'translate(-50%, 10px) scale(1)';
+            const icon = el.querySelector('.ptr-circle i');
+            const lbl = el.querySelector('.ptr-label');
+            if (icon) { icon.className = 'fas fa-sync-alt'; icon.style.transform = ''; }
+            if (lbl) lbl.textContent = 'جاري التحديث...';
+            Promise.resolve(window.refreshHome?.(true)).finally(() => {
+                if (lbl) lbl.textContent = 'تم التحديث ✓';
+                if (icon) icon.className = 'fas fa-check';
+                el.classList.remove('ptr-refreshing');
+                setTimeout(() => {
+                    resetIndicator(el);
+                    refreshing = false;
+                }, 550);
+            });
+        } else {
+            resetIndicator(el);
+        }
+        pullDist = 0;
+    }, { passive: true });
+})();
 window.goHome = () => {
     if(!window.currentUser) { window.location.replace('#/login'); return; }
     document.body.classList.remove('messages-route-open');

@@ -1605,30 +1605,42 @@ body.theme-midnight .login-wrapper .login-input:focus {
   }
 }
 
-/* ─── إشعار منسدل من أعلى الشاشة (مثل فيسبوك وواتساب) ─── */
+/* ─── نافذة الإشعارات السفلية (تظهر في الأسفل فوق الشريط السفلي) ─── */
 .toast-notification {
-  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
-  bottom: auto !important;
-  left: 50% !important;
+  top: auto !important;
+  bottom: 24px !important;
+  left: 24px !important;
   right: auto !important;
-  width: min(410px, calc(100vw - 20px)) !important;
-  max-width: 410px !important;
-  transform: translate(-50%, -140%) !important;
+  width: min(370px, calc(100vw - 24px)) !important;
+  max-width: 370px !important;
+  transform: translateY(130%) !important;
   background: var(--card-bg, #ffffff) !important;
   color: var(--text-main, #0f172a) !important;
   border: 1px solid var(--border-accent, rgba(14, 116, 144, 0.35)) !important;
   border-right: 4px solid var(--accent, #0E7490) !important;
   border-radius: 16px !important;
   padding: 12px 14px !important;
-  box-shadow: 0 14px 34px rgba(11, 31, 58, 0.24) !important;
+  box-shadow: 0 12px 30px rgba(11, 31, 58, 0.22) !important;
   z-index: 2147483640 !important;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, visibility 0.25s ease !important;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, visibility 0.25s ease !important;
 }
 .toast-notification.show {
-  transform: translate(-50%, 0) !important;
+  transform: translateY(0) !important;
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;
+}
+@media (max-width: 768px) {
+  .toast-notification {
+    left: 50% !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: 400px !important;
+    transform: translate(-50%, 140%) !important;
+  }
+  .toast-notification.show {
+    transform: translate(-50%, 0) !important;
+  }
 }
 .toast-title {
   color: var(--text-main) !important;
@@ -1639,6 +1651,65 @@ body.theme-midnight .login-wrapper .login-input:focus {
   color: var(--text-muted) !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
+}
+
+/* ─── نظام سحب الصفحة للتحديث (مثل فيسبوك) ─── */
+html, body {
+  overscroll-behavior-y: contain;
+}
+#ptrIndicator {
+  position: fixed;
+  top: 74px;
+  left: 50%;
+  transform: translate(-50%, -64px) scale(0.85);
+  z-index: 2147483500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 999px;
+  background: var(--card-bg, #ffffff);
+  color: var(--text-main, #0B1F3A);
+  border: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: 0 8px 24px rgba(11, 31, 58, 0.16);
+  font-family: 'Cairo', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, border-color 0.2s ease;
+}
+#ptrIndicator.ptr-dragging {
+  transition: none;
+}
+#ptrIndicator .ptr-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(14, 116, 144, 0.12);
+  color: #0E7490;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+#ptrIndicator.ptr-ready {
+  border-color: #0E7490;
+}
+#ptrIndicator.ptr-ready .ptr-circle {
+  background: #0E7490;
+  color: #ffffff;
+}
+#ptrIndicator.ptr-refreshing .ptr-circle {
+  background: #0E7490;
+  color: #ffffff;
+}
+#ptrIndicator.ptr-refreshing .ptr-circle i {
+  animation: ptrSpin 0.75s linear infinite;
+}
+@keyframes ptrSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* ─── نافذة اختيار صوت الإشعارات ─── */
