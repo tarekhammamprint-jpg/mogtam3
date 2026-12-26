@@ -67,17 +67,18 @@ jobs:
           name: mogtam3-android-release
           path: dist-android/*
 
-      - name: Publish GitHub Release (v1.0-android)
+      - name: Publish GitHub Release (v1.1-android)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0-android"
-          TITLE="تطبيق مجتمعنا للأندرويد v1.0 (إشعارات FCM أصلية)"
+          TAG="v1.1-android"
+          TITLE="تطبيق مجتمعنا للأندرويد v1.1 (نغمة إشعارات مميزة)"
           cat <<'EOF' > /tmp/release-notes.md
-          نسخة الأندرويد الأصلية لتطبيق **مجتمعنا** (`com.mogtam3.app`):
-          - إشعارات فورية أصلية عبر Firebase Cloud Messaging بالصوت والاهتزاز واللوجو الرسمي (بدون أي تحذيرات من المتصفح).
+          نسخة الأندرويد الأصلية لتطبيق **مجتمعنا** (`com.mogtam3.app`) — الإصدار 1.1:
+          - **نغمة إشعارات مميزة وحصرية لتطبيق مجتمعنا** (`mogtam3_chime`) بدلاً من صوت الهاتف الافتراضي.
+          - إشعارات فورية أصلية عبر Firebase Cloud Messaging باللوجو الرسمي والاهتزاز (بدون أي تحذيرات من المتصفح).
           - خالية تماماً من الإعلانات.
-          - **mogtam3-release.apk**: للتثبيت المباشر على الهاتف.
+          - **mogtam3-release.apk**: للتثبيت المباشر على الهاتف (تحديث مباشر فوق v1.0 بدون مسح).
           - **mogtam3-release.aab**: للرفع المباشر على متجر Google Play.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then

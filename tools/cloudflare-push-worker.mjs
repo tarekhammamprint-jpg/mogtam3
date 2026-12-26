@@ -202,9 +202,9 @@ export default {
                     android: {
                       priority: 'HIGH',
                       notification: {
-                        channel_id: 'mogtam3_messages',
-                        sound: 'default',
-                        default_sound: true,
+                        channel_id: 'mogtam3_chime_v2',
+                        sound: 'mogtam3_chime',
+                        default_sound: false,
                         default_vibrate_timings: true,
                         notification_priority: 'PRIORITY_MAX',
                         visibility: 'PUBLIC',

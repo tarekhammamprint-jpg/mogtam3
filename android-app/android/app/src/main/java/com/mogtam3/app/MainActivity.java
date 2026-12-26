@@ -3,9 +3,9 @@ package com.mogtam3.app;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.ContentResolver;
 import android.graphics.Color;
 import android.media.AudioAttributes;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -24,9 +24,14 @@ public class MainActivity extends BridgeActivity {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager == null) return;
 
-            String channelId = "mogtam3_messages";
+            // Remove legacy default-sound channel so Android uses the new custom-sound channel
+            try {
+                manager.deleteNotificationChannel("mogtam3_messages");
+            } catch (Exception ignored) {}
+
+            String channelId = "mogtam3_chime_v2";
             CharSequence name = "إشعارات مجتمعنا";
-            String description = "إشعارات الرسائل والتفاعلات والمتابعات الفورية في مجتمعنا";
+            String description = "إشعارات الرسائل والتفاعلات والمتابعات الفورية بنغمة مجتمعنا المميزة";
             NotificationChannel channel = new NotificationChannel(
                 channelId,
                 name,
@@ -40,7 +45,9 @@ public class MainActivity extends BridgeActivity {
             channel.setShowBadge(true);
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
 
-            Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            Uri soundUri = Uri.parse(
+                ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + getPackageName() + "/" + R.raw.mogtam3_chime
+            );
             AudioAttributes audioAttrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
