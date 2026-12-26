@@ -1219,38 +1219,89 @@ window.compressImageWebP = (fileOrBlob) => new Promise((resolve) => {
   } catch (_) { resolve(fileOrBlob); }
 });
 
-window.uploadToCloudinary = (file, type, onProgress, bucket) => {
-  return new Promise(async (resolve, reject) => {
+function _dataUrlToFile(dataUrl) {
+  const parts = String(dataUrl).split(',');
+  const mimeMatch = parts[0].match(/data:([^;]+);/i);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const ext = mime.includes('png') ? 'png' : (mime.includes('webp') ? 'webp' : 'jpg');
+  const bin = atob(parts[1] || '');
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new File([u8], `photo.${ext}`, { type: mime });
+}
+
+function _reencodeImageJpeg(fileOrBlob, maxDim = 1280) {
+  return new Promise((resolve) => {
     try {
-      let uploadFile = file;
-      if (typeof file === 'string' && file.startsWith('data:')) { const r = await fetch(file); uploadFile = await r.blob(); }
-      const mediaType = (type === 'video' || type === 'reel') ? 'video' : 'image';
-      if (mediaType === 'image') uploadFile = await window.compressImageWebP(uploadFile);
-      const fd = new FormData();
-      fd.append('file', uploadFile); fd.append('type', mediaType); fd.append('user_id', window.currentUser || 'guest');
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', window.MEDIA_WORKER_URL + '/upload');
-      xhr.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)); };
-      xhr.onload = () => {
+      const url = URL.createObjectURL(fileOrBlob);
+      const img = new Image();
+      img.onload = () => {
         try {
-          const d = JSON.parse(xhr.responseText);
-          if (xhr.status >= 200 && xhr.status < 300 && d.secure_url) {
-            if (d.file_id) {
-              window._lastFileId = d.file_id;
-              window._lastProxyUrl = window.MEDIA_WORKER_URL + '/media/' + d.file_id;
-            }
-            // نحفظ proxy_url الدائم بدل secure_url المؤقت من Telegram
-            const finalUrl = d.file_id
-              ? (window.MEDIA_WORKER_URL + '/media/' + d.file_id)
-              : d.secure_url;
-            resolve(finalUrl);
-          } else reject(new Error(d.error || 'فشل الرفع'));
-        } catch(e) { reject(e); }
+          const r = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * r));
+          c.height = Math.max(1, Math.round(img.height * r));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob((b) => {
+            URL.revokeObjectURL(url);
+            resolve(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : fileOrBlob);
+          }, 'image/jpeg', 0.86);
+        } catch (_) { URL.revokeObjectURL(url); resolve(fileOrBlob); }
       };
-      xhr.onerror = () => reject(new Error('فشل الاتصال بالخادم'));
-      xhr.send(fd);
-    } catch(err) { reject(err); }
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(fileOrBlob); };
+      img.src = url;
+    } catch (_) { resolve(fileOrBlob); }
   });
+}
+
+window.uploadToCloudinary = (file, type, onProgress, bucket) => {
+  const sendOne = (blobOrFile, mediaType) => new Promise((resolve, reject) => {
+    const fd = new FormData();
+    const fallbackName = mediaType === 'video' ? 'video.mp4' : ((blobOrFile?.type || '').includes('webp') ? 'photo.webp' : 'photo.jpg');
+    const fileName = (blobOrFile && blobOrFile.name) ? blobOrFile.name : fallbackName;
+    fd.append('file', blobOrFile, fileName);
+    fd.append('type', mediaType);
+    fd.append('user_id', window.currentUser || 'guest');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', window.MEDIA_WORKER_URL + '/upload');
+    xhr.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)); };
+    xhr.onload = () => {
+      try {
+        const d = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300 && (d.secure_url || d.file_id)) {
+          if (d.file_id) {
+            window._lastFileId = d.file_id;
+            window._lastProxyUrl = window.MEDIA_WORKER_URL + '/media/' + d.file_id;
+          }
+          const finalUrl = d.file_id
+            ? (window.MEDIA_WORKER_URL + '/media/' + d.file_id)
+            : d.secure_url;
+          resolve(finalUrl);
+        } else reject(new Error(d.error || ('HTTP ' + xhr.status)));
+      } catch(e) { reject(e); }
+    };
+    xhr.onerror = () => reject(new Error('فشل الاتصال بالخادم'));
+    xhr.send(fd);
+  });
+
+  return (async () => {
+    let uploadFile = file;
+    if (typeof file === 'string' && file.startsWith('data:')) {
+      uploadFile = _dataUrlToFile(file);
+    }
+    const mediaType = (type === 'video' || type === 'reel') ? 'video' : 'image';
+    if (mediaType === 'image') {
+      const compressed = await window.compressImageWebP(uploadFile);
+      try {
+        return await sendOne(compressed, mediaType);
+      } catch (firstErr) {
+        // إعادة محاولة تلقائية بصيغة JPEG مضمونة في حال رفض WebP
+        const jpgFile = await _reencodeImageJpeg(uploadFile);
+        return await sendOne(jpgFile, mediaType);
+      }
+    }
+    return await sendOne(uploadFile, mediaType);
+  })();
 };
 window.pauseAllOtherVideos = (activeVideo = null) => {
     const reelsOpen = !!document.getElementById('reelsViewerModal')?.classList.contains('show');
