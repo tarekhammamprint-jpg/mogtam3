@@ -21,23 +21,47 @@ import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 // يجب أن تكون هذه الربط في بداية الملف قبل تعريف الدوال
 
 // ── قنوات الأخبار والمتابعة ──────────────────────────────────
+window.isFollowingChannel = (channelId) => Boolean(
+    window.currentUser && (
+        window.currentFollowing?.[channelId] ||
+        window.allUsersData?.[channelId]?.followers?.[window.currentUser] ||
+        window.allUsersData?.[window.currentUser]?.following?.[channelId]
+    )
+);
+
 window.followChannel = async (channelId, btn) => {
     if (!window.currentUser) return window.showRegisterModal();
-    const r = ref(db, `users/${channelId}/followers/${window.currentUser}`);
-    const snap = await get(r);
-    if (snap.exists()) {
-        await remove(r); await remove(ref(db, `users/${window.currentUser}/following/${channelId}`));
-        if (window.allUsersData[window.currentUser]) { if (!window.allUsersData[window.currentUser].following) window.allUsersData[window.currentUser].following = {}; delete window.allUsersData[window.currentUser].following[channelId]; }
+    const me = window.currentUser;
+    const isNowFollowed = window.isFollowingChannel(channelId);
+    if (!window.currentFollowing) window.currentFollowing = {};
+    if (window.allUsersData[channelId] && !window.allUsersData[channelId].followers) window.allUsersData[channelId].followers = {};
+    if (window.allUsersData[me] && !window.allUsersData[me].following) window.allUsersData[me].following = {};
+
+    if (isNowFollowed) {
+        delete window.currentFollowing[channelId];
+        if (window.allUsersData[channelId]?.followers) delete window.allUsersData[channelId].followers[me];
+        if (window.allUsersData[me]?.following) delete window.allUsersData[me].following[channelId];
         if (btn) { btn.innerHTML = '<i class="fas fa-plus"></i> متابعة'; btn.style.background = 'var(--primary)'; btn.style.color = '#fff'; }
+        await update(ref(db), {
+            [`following/${me}/${channelId}`]: null,
+            [`followers/${channelId}/${me}`]: null
+        }).catch(() => {});
+        await remove(ref(db, `users/${channelId}/followers/${me}`)).catch(() => {});
+        await remove(ref(db, `users/${me}/following/${channelId}`)).catch(() => {});
     } else {
-        await set(r, true); await set(ref(db, `users/${window.currentUser}/following/${channelId}`), true);
-        if (window.allUsersData[window.currentUser]) { if (!window.allUsersData[window.currentUser].following) window.allUsersData[window.currentUser].following = {}; window.allUsersData[window.currentUser].following[channelId] = true; }
+        window.currentFollowing[channelId] = true;
+        if (window.allUsersData[channelId]) window.allUsersData[channelId].followers[me] = true;
+        if (window.allUsersData[me]) window.allUsersData[me].following[channelId] = true;
         if (btn) { btn.innerHTML = '<i class="fas fa-check"></i> تتابع'; btn.style.background = '#e0e7ff'; btn.style.color = 'var(--primary)'; }
+        await update(ref(db), {
+            [`following/${me}/${channelId}`]: true,
+            [`followers/${channelId}/${me}`]: true
+        }).catch(() => {});
+        await set(ref(db, `users/${channelId}/followers/${me}`), true).catch(() => {});
+        await set(ref(db, `users/${me}/following/${channelId}`), true).catch(() => {});
     }
-    const cs = await get(ref(db, `users/${channelId}/followers`));
-    const count = cs.exists() ? Object.keys(cs.val()).length : 0;
-    const countEl = btn ? btn.closest('.channel-card')?.querySelector('.followers-count') : null;
-    if (countEl) countEl.innerText = count + ' متابع';
+    window.renderNewsChannels?.();
+    window.renderRSChannels?.();
     window.feedLim = 5; renderFeed();
 };
 
@@ -147,10 +171,11 @@ window.renderNewsChannels = async () => {
         const adminPublishBtn = isAdminUser
             ? `<button onclick="window.triggerNewsPublish(true,this)" style="margin-right:auto;border:1px solid var(--border-color);background:var(--bg-card,#fff);color:var(--primary);padding:5px 11px;border-radius:18px;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i class="fas fa-sync-alt"></i> نشر الأخبار الآن</button>`
             : '';
-        let h = `<div style="margin:0 0 12px;font-size:15px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-satellite-dish" style="color:var(--primary);"></i> قنوات الأخبار ${adminPublishBtn}</div><div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;">`;
+        let h = `<div style="margin:0 0 12px;font-size:15px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px;"><i class="fas fa-satellite-dish" style="color:var(--primary);"></i> قنوات الأخبار ${adminPublishBtn}</div><div class="news-channels-scroll" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;">`;
         for (const [id, u] of channels) {
-            const fc = u.followers ? Object.keys(u.followers).length : 0;
-            const isF = u.followers && u.followers[window.currentUser];
+            const isF = window.isFollowingChannel(id);
+            const rawFollowers = u.followers ? Object.keys(u.followers).length : 0;
+            const fc = (isF && !(u.followers && u.followers[window.currentUser])) ? rawFollowers + 1 : rawFollowers;
             h += `<div class="channel-card" style="flex-shrink:0;width:140px;background:#fff;border-radius:16px;border:1px solid var(--border-color);overflow:hidden;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);"><div style="height:55px;background:url('${u.coverPic||''}') center/cover;position:relative;cursor:pointer;" onclick="window.openProfile('${id}')"><img src="${u.profilePic||dA}" style="width:50px;height:50px;border-radius:50%;border:3px solid #fff;position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);object-fit:cover;"></div><div style="padding:26px 10px 12px;"><div style="font-size:12px;font-weight:800;color:var(--text-main);cursor:pointer;margin-bottom:3px;" onclick="window.openProfile('${id}')">${u.displayName}</div><div class="followers-count" style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">${fc} متابع</div><button onclick="window.followChannel('${id}',this)" style="width:100%;border:none;padding:6px;border-radius:20px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;background:${isF?'#e0e7ff':'var(--primary)'};color:${isF?'var(--primary)':'#fff'};"><i class="fas fa-${isF?'check':'plus'}"></i> ${isF?'تتابع':'متابعة'}</button></div></div>`;
         }
         h += '</div>';
@@ -362,7 +387,7 @@ window.renderRSChannels = async () => {
         if (channels.length === 0) { wrap.style.display = 'none'; return; }
         wrap.style.display = 'block';
         list.innerHTML = channels.slice(0, 6).map(([id, u]) => {
-            const isF = u.followers && u.followers[window.currentUser];
+            const isF = window.isFollowingChannel(id);
             return `<div class="rs-channel-row" onclick="window.openProfile('${id}')">
                 <img src="${u.profilePic||dA}" class="rs-channel-pic">
                 <span class="rs-channel-name">${u.displayName}</span>
@@ -3496,7 +3521,7 @@ window.renderProfileData = (u, d) => {
     
     const isOwnProfile = (u === window.currentUser);
     const isFriend = window.currentUser ? window.myFriends.includes(u) : false;
-    const isFollowing = window.currentUser ? !!(window.currentFollowing[u] || isFriend) : false;
+    const isFollowing = window.currentUser ? !!(window.currentFollowing[u] || isFriend || (d?.isNewsBot && window.isFollowingChannel?.(u))) : false;
     const isFollowedByTarget = window.currentUser ? !!(window.currentFollowers[u]) : false;
     const hasRequest = window.currentRequests && window.currentRequests[u];
     const sentRequest = window.sentFollowRequests && window.sentFollowRequests[u];
@@ -4224,13 +4249,30 @@ window.followUser = (target, button) => {
         [`followRequests/${target}/${window.currentUser}`]: Date.now(),
         [`outgoingFollowRequests/${window.currentUser}/${target}`]: Date.now()
     } : { [base]: true, [reverse]: true };
+    if (targetData.isNewsBot && !isPrivate) {
+        if (!targetData.followers) targetData.followers = {};
+        targetData.followers[window.currentUser] = true;
+        set(ref(db, `users/${target}/followers/${window.currentUser}`), true).catch(() => {});
+        set(ref(db, `users/${window.currentUser}/following/${target}`), true).catch(() => {});
+        window.renderNewsChannels?.();
+        window.renderRSChannels?.();
+    }
     update(ref(db), updates).then(() => { push(ref(db, `notifications/${target}`), {type: isPrivate ? 'follow_request' : 'follow', from:window.currentUser, timestamp:Date.now(), read:false}); window.sendMobilePush?.(target, isPrivate ? 'طلب متابعة جديد — مجتمعنا' : 'متابع جديد — مجتمعنا', isPrivate ? `أرسل ${window.getDisplayName(window.currentUser)} طلب متابعة لك` : `بدأ ${window.getDisplayName(window.currentUser)} بمتابعتك`, isPrivate ? '/#/requests' : `/#/@${window.currentUser}`, `follow-${window.currentUser}`); });
 };
 window.unfollowUser = (target) => {
     if (!window.currentUser) return;
+    const targetData = window.allUsersData?.[target];
     const updates = { [`following/${window.currentUser}/${target}`]: null, [`followers/${target}/${window.currentUser}`]: null, [`friends/${window.currentUser}/${target}`]: null, [`friends/${target}/${window.currentUser}`]: null };
     update(ref(db), updates).then(() => {
         if (window.currentFollowing) delete window.currentFollowing[target];
+        if (targetData?.isNewsBot) {
+            if (targetData.followers) delete targetData.followers[window.currentUser];
+            if (window.allUsersData?.[window.currentUser]?.following) delete window.allUsersData[window.currentUser].following[target];
+            remove(ref(db, `users/${target}/followers/${window.currentUser}`)).catch(() => {});
+            remove(ref(db, `users/${window.currentUser}/following/${target}`)).catch(() => {});
+            window.renderNewsChannels?.();
+            window.renderRSChannels?.();
+        }
         renderRequests();
         const pm = document.getElementById('profileModalEnhanced');
         if (pm && pm.classList.contains('show') && window.currentProfileUser === target) window.openProfile(target);
@@ -4504,6 +4546,8 @@ function listenToFollowData() {
     onValue(ref(db, `following/${window.currentUser}`), s => {
         window.currentFollowing = s.exists() ? s.val() : {};
         renderRequests();
+        window.renderNewsChannels?.();
+        window.renderRSChannels?.();
         const openProfile = document.getElementById('profileModalEnhanced');
         if (openProfile && openProfile.classList.contains('show') && window.currentProfileUser && window.allUsersData[window.currentProfileUser]) window.renderProfileData(window.currentProfileUser, window.allUsersData[window.currentProfileUser]);
     });
