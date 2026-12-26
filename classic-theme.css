@@ -2333,6 +2333,19 @@ body.theme-midnight .post-geo-pill {
   flex-shrink: 0;
 }
 
+/* زر «منشورات جديدة» يظهر في الصفحة الرئيسية فقط ولا يظهر فوق البروفايل أو الرسائل */
+.new-posts-btn {
+  z-index: 1200 !important;
+}
+html.modal-open .new-posts-btn,
+body.messages-route-open .new-posts-btn,
+body:has(#chatBox.show) .new-posts-btn,
+body:has(#fullMenuOverlay.open) .new-posts-btn,
+body:has(#fbMediaViewer) .new-posts-btn {
+  display: none !important;
+}
+
+
 
 
 

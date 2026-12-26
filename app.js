@@ -2338,10 +2338,14 @@ function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestam
             }
 
             if (othersNewPosts.length > 0) {
-                // ── منشورات الآخرين — أظهر زر "منشورات جديدة" زي Facebook بدون تحديث تلقائي مزعج ──
+                // ── منشورات الآخرين — أظهر زر "منشورات جديدة" في الصفحة الرئيسية فقط ──
+                const hash = window.location.hash || '';
+                const onHome = (!hash || hash === '#' || hash === '#/')
+                    && !document.body.classList.contains('messages-route-open')
+                    && !document.querySelector('.modal.show, #chatBox.show, #fullMenuOverlay.open, #fbMediaViewer, #profileModalEnhanced.show');
                 const total = othersNewPosts.length;
                 const nb = $('newPostsBtn');
-                if (nb) {
+                if (nb && onHome) {
                     nb.innerHTML = `<i class='fas fa-arrow-up'></i> ${total} منشور جديد`;
                     nb.style.display = 'flex';
                 }
@@ -5855,8 +5859,12 @@ function listenToNewsBotPosts() {
                 !window.renderedNewsIds.has(p.id) && window.isFollowingChannel?.(p.author)
             );
             if (freshFollowedNews.length > 0) {
+                const hash = window.location.hash || '';
+                const onHome = (!hash || hash === '#' || hash === '#/')
+                    && !document.body.classList.contains('messages-route-open')
+                    && !document.querySelector('.modal.show, #chatBox.show, #fullMenuOverlay.open, #fbMediaViewer, #profileModalEnhanced.show');
                 const nb = $('newPostsBtn');
-                if (nb) {
+                if (nb && onHome) {
                     nb.innerHTML = `<i class='fas fa-arrow-up'></i> ${freshFollowedNews.length} مقال جديد`;
                     nb.style.display = 'flex';
                 }
