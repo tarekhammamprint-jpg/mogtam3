@@ -2917,7 +2917,10 @@ function renderFeed() {
     final = _diversifyFeedItems(final);
 
     let sliced = final.slice(0, window.feedLim || 5);
-    let newIds = (isColdStart ? 'cs:' : '') + sliced.map(v => v.p.id).join(',');
+    const _obSig = isColdStart
+        ? `cs:${(window.allPosts || []).some(p => p && p.author === window.currentUser && !p.isNewsBot) ? 1 : 0}:${(meData.profilePic && !(window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(meData.profilePic))) ? 1 : 0}:${(myLoc.city || myLoc.country) ? 1 : 0}:${totalFollowing}:`
+        : '';
+    let newIds = _obSig + sliced.map(v => v.p.id).join(',');
 
     // ── لا تعيد الرسم إذا نفس المنشورات ──
     if (pf && pf.dataset.renderedIds === newIds && pf.children.length > 0) {
@@ -5160,22 +5163,70 @@ window.dismissNewUserWelcome = () => {
 function createNewUserWelcomeWidget(followingCount, myLoc) {
     if (!window.currentUser) return '';
     try { if (localStorage.getItem('mogtam3_welcome_dismissed') === '1') return ''; } catch (_) {}
-    const name = window.getDisplayName(window.currentUser);
+    const me = window.currentUser;
+    const meData = window.allUsersData?.[me] || {};
+    const name = window.getDisplayName(me);
+
+    const hasPosted = (window.allPosts || []).some(p => p && p.author === me && !p.isNewsBot);
+    const hasAvatar = Boolean(meData.profilePic && !(window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(meData.profilePic)));
     const hasLoc = !!(myLoc?.city || myLoc?.country);
-    const pct = Math.min(100, Math.round((followingCount / 3) * 100));
+    const hasFollowed3 = followingCount >= 3;
+
+    const steps = [
+        {
+            done: hasPosted,
+            chip: 'أول منشور',
+            desc: 'ابدأ بكتابة منشور ترحيبي قصير ليتعرف عليك أعضاء مجتمعنا',
+            btnIcon: 'fa-pen-nib',
+            btnText: 'اكتب أول ترحيب لك',
+            btnAction: `const c=document.getElementById('postContent');if(c){c.value='السلام عليكم، أنا عضو جديد في مجتمعنا! سعيد بوجودي معكم 👋✨';c.scrollIntoView({behavior:'smooth',block:'center'});c.focus();}`
+        },
+        {
+            done: hasAvatar,
+            chip: 'الصورة الشخصية',
+            desc: 'ممتاز! الخطوة التالية: أضف صورتك الشخصية ليتعرف عليك أصدقاؤك بسهولة',
+            btnIcon: 'fa-camera',
+            btnText: 'تغيير الصورة الشخصية',
+            btnAction: `window.openEditProfileModal && window.openEditProfileModal()`
+        },
+        {
+            done: hasLoc,
+            chip: 'منطقتك',
+            desc: 'حدّد موقعك الجغرافي لعرض أقرب المنشورات والأشخاص من منطقتك',
+            btnIcon: 'fa-map-marker-alt',
+            btnText: 'تحديد منطقتك الآن',
+            btnAction: `window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()`
+        },
+        {
+            done: hasFollowed3,
+            chip: `متابعة (${Math.min(followingCount, 3)}/3)`,
+            desc: `تابع 3 أعضاء لتخصيص صفحتك الرئيسية (${Math.min(followingCount, 3)}/3)`,
+            btnIcon: 'fa-user-plus',
+            btnText: 'اكتشف أعضاء للمتابعة',
+            btnAction: `window.openRequestsLogic('discover')`
+        }
+    ];
+
+    const doneCount = steps.filter(s => s.done).length;
+    if (doneCount >= steps.length) return '';
+    const nextStep = steps.find(s => !s.done) || steps[steps.length - 1];
+    const pct = Math.round((doneCount / steps.length) * 100);
+    const chipsHtml = steps.map(s => `<span class="welcome-step-chip${s.done ? ' is-done' : ''}"><i class="fas ${s.done ? 'fa-check-circle' : 'fa-circle'}"></i> ${s.chip}</span>`).join('');
+
     return `<div class="welcome-start-card" id="newUserWelcomeCard">
         <button type="button" class="welcome-start-close" title="إخفاء" onclick="window.dismissNewUserWelcome()"><i class="fas fa-times"></i></button>
         <div class="welcome-start-head">
             <div class="welcome-start-ico"><i class="fas fa-compass"></i></div>
             <div>
                 <strong>أهلاً بك يا ${name} في مجتمعنا ✨</strong>
-                <span>جمعنا لك أحدث المنشورات وأشخاصاً من منطقتك — تابع 3 حسابات لتخصيص صفحتك (${Math.min(followingCount, 3)}/3)</span>
+                <span>${nextStep.desc}</span>
             </div>
         </div>
+        <div class="welcome-steps-row">${chipsHtml}</div>
         <div class="welcome-start-bar"><div style="width:${pct}%"></div></div>
         <div class="welcome-start-actions">
-            <button type="button" class="welcome-btn-primary" onclick="const c=document.getElementById('postContent');if(c){c.value='السلام عليكم، أنا عضو جديد في مجتمعنا! سعيد بوجودي معكم 👋✨';c.scrollIntoView({behavior:'smooth',block:'center'});c.focus();}"><i class="fas fa-pen-nib"></i> اكتب أول ترحيب لك</button>
-            ${!hasLoc ? `<button type="button" class="welcome-btn-ghost" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-map-marker-alt"></i> حدد منطقتك الآن</button>` : `<button type="button" class="welcome-btn-ghost" onclick="window.openRequestsLogic('discover')"><i class="fas fa-users"></i> اكتشف المزيد</button>`}
+            <button type="button" class="welcome-btn-primary" onclick="${nextStep.btnAction}"><i class="fas ${nextStep.btnIcon}"></i> ${nextStep.btnText}</button>
+            ${nextStep.btnIcon !== 'fa-user-plus' ? `<button type="button" class="welcome-btn-ghost" onclick="window.openRequestsLogic('discover')"><i class="fas fa-users"></i> اكتشف الأعضاء</button>` : ''}
         </div>
     </div>`;
 }

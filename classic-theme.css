@@ -2095,11 +2095,34 @@ body.theme-midnight .messages-page-messages .msg.other {
   color: rgba(255, 255, 255, 0.88);
   line-height: 1.5;
 }
+.welcome-steps-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.welcome-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.86);
+}
+.welcome-step-chip.is-done {
+  background: rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+  text-decoration: line-through;
+  opacity: 0.92;
+}
 .welcome-start-bar {
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
-  margin: 12px 0;
+  margin: 10px 0 12px;
   overflow: hidden;
 }
 .welcome-start-bar > div {
