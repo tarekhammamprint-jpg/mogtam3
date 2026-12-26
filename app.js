@@ -2193,7 +2193,56 @@ window.renderSuggestedUsersModal = () => {
 
 window.renderInterestsModal = () => { window.selectedInterests = new Set(); let c = $('interestsContainer'), h = ''; if(c) { window.PLATFORM_INTERESTS?.forEach(cat => { h += `<div class="interest-chip" onclick="window.toggleInterest(this, '${cat}')">${cat}</div>`; }); c.innerHTML = h; $('interestsModal').classList.add('show'); document.body.style.overflow = 'hidden'; } };
 window.toggleInterest = (el, cat) => { if(window.selectedInterests.has(cat)) { window.selectedInterests.delete(cat); el.classList.remove('selected'); } else { window.selectedInterests.add(cat); el.classList.add('selected'); } };
-window.saveUserInterests = () => { if(window.selectedInterests.size < 3) return window.dlgAlert("الرجاء اختيار 3 اهتمامات على الأقل ليتم تخصيص المنصة لك.", "warning", "تنبيه"); let arr = Array.from(window.selectedInterests); let btn = $('saveInterestsBtn'), ot = btn.innerText; btn.innerText = "جاري الحفظ..."; btn.disabled = true; update(ref(db, `users/${window.currentUser}`), { interests: arr }).then(async () => { $('interestsModal').classList.remove('show'); document.body.style.overflow = 'auto'; btn.innerText = ot; btn.disabled = false; await window.dlgAlert("تم تخصيص تجربتك بنجاح! ✨", "success", "تم الحفظ"); if (window.pendingLocationStep) { window.pendingLocationStep = false; if (window.renderLocationStepModal) window.renderLocationStepModal(); } }).catch(e => { window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ"); btn.innerText = ot; btn.disabled = false; }); };
+window.saveUserInterests = () => {
+    if (window.selectedInterests.size < 3) return window.dlgAlert("الرجاء اختيار 3 اهتمامات على الأقل ليتم تخصيص المنصة لك.", "warning", "تنبيه");
+    let arr = Array.from(window.selectedInterests);
+    let btn = $('saveInterestsBtn'), ot = btn.innerText;
+    btn.innerText = "جاري الحفظ..."; btn.disabled = true;
+    update(ref(db, `users/${window.currentUser}`), { interests: arr }).then(async () => {
+        if (window.allUsersData?.[window.currentUser]) window.allUsersData[window.currentUser].interests = arr;
+        // اشتراك تلقائي ذكي في قنوات الأخبار المطابقة لاهتمامات العضو الجديد (حتى 4 قنوات)
+        try {
+            const me = window.currentUser;
+            const interestSet = new Set(arr);
+            const allBots = Object.entries(window.allUsersData || {}).filter(([, u]) => u && u.isNewsBot);
+            let matched = allBots.filter(([, u]) => (u.interests || []).some(i => interestSet.has(i))).map(([id]) => id);
+            if (matched.length === 0) matched = allBots.slice(0, 3).map(([id]) => id);
+            const toFollow = matched.slice(0, 4);
+            if (toFollow.length > 0) {
+                const updates = {};
+                if (!window.currentFollowing) window.currentFollowing = {};
+                toFollow.forEach(cid => {
+                    updates[`following/${me}/${cid}`] = true;
+                    updates[`followers/${cid}/${me}`] = true;
+                    window.currentFollowing[cid] = true;
+                    if (window.allUsersData[cid]) {
+                        if (!window.allUsersData[cid].followers) window.allUsersData[cid].followers = {};
+                        window.allUsersData[cid].followers[me] = true;
+                    }
+                    set(ref(db, `users/${cid}/followers/${me}`), true).catch(() => {});
+                    set(ref(db, `users/${me}/following/${cid}`), true).catch(() => {});
+                });
+                await update(ref(db), updates).catch(() => {});
+                window.renderNewsChannels?.();
+                window.renderRSChannels?.();
+                const pf = document.getElementById('postsFeed');
+                if (pf) pf.dataset.renderedIds = '';
+                if (typeof renderFeed === 'function') renderFeed();
+            }
+        } catch (_) {}
+        $('interestsModal').classList.remove('show');
+        document.body.style.overflow = 'auto';
+        btn.innerText = ot; btn.disabled = false;
+        await window.dlgAlert("تم تخصيص تجربتك ومتابعة القنوات المناسبة لاهتماماتك بنجاح! ✨", "success", "تم الحفظ");
+        if (window.pendingLocationStep) {
+            window.pendingLocationStep = false;
+            if (window.renderLocationStepModal) window.renderLocationStepModal();
+        }
+    }).catch(e => {
+        window.dlgAlert("حدث خطأ، يرجى المحاولة مجدداً.", "danger", "خطأ");
+        btn.innerText = ot; btn.disabled = false;
+    });
+};
 
 function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(180)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
         if(window.isInitialLoad){
@@ -2612,7 +2661,8 @@ function createPostHTML(p, cp, it=false, im=false) {
     let hl = window.currentUser ? (p.likes && p.likes[window.currentUser]) : false, hi = hl ? '<i class="fas fa-heart" style="color:#ef4444;"></i>' : '<i class="far fa-heart" style="color:#64748b;"></i>', lc = p.likes ? Object.keys(p.likes).length : 0, lt = lc > 0 ? `<span style="font-size:14px;margin-right:5px;color:#64748b;">${lc}</span>` : `<span style="font-size:14px;margin-right:5px;color:#64748b;">إعجاب</span>`;
     let autoActionText = p.isProfilePicUpdate ? 'قام بتحديث صورته الشخصية' : (p.isCoverUpdate ? 'قام بتحديث صورة الغلاف' : '');
     let st = autoActionText || window.formatMentions(p.text), pb = '', ca = im ? '' : `onclick="window.openPostModal('${p.id}')"`; let isLongP = p.text && (p.text.length > 200 || p.text.split('\n').length > 3); let pTxt = `<div class="post-content ${isLongP && !im ? 'collapsed' : ''}" id="ptxt_${p.id}" style="${autoActionText ? 'font-weight:700;' : ''}">${st}</div>`; if(isLongP && !im) pTxt += `<div class="show-more-btn" onclick="document.getElementById('ptxt_${p.id}').classList.remove('collapsed'); this.style.display='none'; event.stopPropagation();">عرض المزيد</div>`;
-    let headerLeft = `<div style="display:flex; gap:10px; align-items:center;"><a href="#/@${p.author}"><img src="${ap}" class="avatar-small"></a><div style="display:flex; flex-direction:column; line-height:1.2;"><div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;"><a href="#/@${p.author}" class="post-author" data-hc="${p.author}" style="color:inherit; text-decoration:none;">${ad}</a>${ah} ${abg} ${af} ${tbg}</div><a href="#/post/${p.id}" class="post-time" title="${dtFull}" style="color:inherit; text-decoration:none; margin-top:3px;">${dt}</a></div></div>`;
+    let geoPill = (p._geoLabel && !ism && !isNewsChannel) ? `<span class="post-geo-pill"><i class="fas fa-map-marker-alt"></i> ${p._geoLabel}</span>` : '';
+    let headerLeft = `<div style="display:flex; gap:10px; align-items:center;"><a href="#/@${p.author}"><img src="${ap}" class="avatar-small"></a><div style="display:flex; flex-direction:column; line-height:1.2;"><div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;"><a href="#/@${p.author}" class="post-author" data-hc="${p.author}" style="color:inherit; text-decoration:none;">${ad}</a>${ah} ${abg} ${af} ${tbg}</div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:3px;"><a href="#/post/${p.id}" class="post-time" title="${dtFull}" style="color:inherit; text-decoration:none;">${dt}</a>${geoPill}</div></div></div>`;
     if(p.isShare && p.sharedData) { let sap = window.allUsersData[p.sharedData.author]?.profilePic || dA, sst = window.formatMentions(p.sharedData.text), sd = window.getDisplayName(p.sharedData.author); let isLongS = p.sharedData.text && (p.sharedData.text.length > 200 || p.sharedData.text.split('\n').length > 3); let sTxt = `<div class="post-content ${isLongS && !im ? 'collapsed' : ''}" id="stxt_${p.id}" style="font-size:14px;">${sst}</div>`; if(isLongS && !im) sTxt += `<div class="show-more-btn" onclick="document.getElementById('stxt_${p.id}').classList.remove('collapsed'); this.style.display='none'; event.stopPropagation();">عرض المزيد</div>`; pb = `<div class="post-clickable" ${ca}>${pTxt}<div class="shared-post-box" onclick="event.stopPropagation();window.openProfile('${p.sharedData.author}')"><div class="post-header" style="margin-bottom:8px;"><a href="#/@${p.sharedData.author}"><img src="${sap}" class="avatar-small"></a><div style="display:flex; flex-direction:column; line-height:1.2; margin-right:8px;"><a href="#/@${p.sharedData.author}" class="post-author" style="color:inherit; text-decoration:none;">${sd} <span style="font-size:11px;color:#64748b;">@${p.sharedData.author}</span></a><span class="post-time" title="${window.fullDateTime(p.sharedData.timestamp)}">${window.timeAgo(p.sharedData.timestamp)}</span></div></div>${sTxt}${p.sharedData.image || p.sharedData.video ? window.renderMediaGallery(p.sharedData) : ''}</div></div>`; } else {
         // صورة المقال الأصلي للقنوات + اسم المصدر فقط بدون روابط
         let newsImgHtml = '';
@@ -2762,8 +2812,18 @@ function renderFeed() {
     if (!window.currentUser) { if (pf) pf.innerHTML = ''; return; }
 
     let h = '', sg = window.getSuggestions ? window.getSuggestions() : [];
-    let iN = window.myFriends.length === 0, vp = [], tr = [];
-    let myFollowing = (window.allUsersData[window.currentUser]?.following) || {};
+    let vp = [], tr = [];
+    const meData = window.allUsersData[window.currentUser] || {};
+    const myLoc = window.parseUserLocation ? window.parseUserLocation(meData.location || '') : { city: '', country: '' };
+    const myInterests = new Set(meData.interests || []);
+    let myFollowing = meData.following || {};
+    const followedSet = new Set([
+        ...(window.myFriends || []),
+        ...Object.keys(window.currentFollowing || {}),
+        ...Object.keys(myFollowing)
+    ]);
+    const totalFollowing = followedSet.size;
+    const isColdStart = totalFollowing < 3;
     const mode = window.feedMode || 'latest';
     const now = Date.now();
     const freshWindow = 72 * 3600 * 1000; // 72 ساعة للمنشورات غير المشاهدة
@@ -2789,42 +2849,65 @@ function renderFeed() {
         let cc = p.comments ? Object.keys(p.comments).length : 0;
         let it = lc >= 10;
 
-        // أخبار القنوات الإخبارية تظهر فقط لمتابعي القناة وليس بشكل عشوائي
-        if (iBot && !iFollowed) return;
+        // للمستخدم الجديد (< 3 متابَعات): نعرض قنوات الأخبار المطابقة لاهتماماته (أو أبرز القنوات) حتى لا يجد شاشة فاضية
+        const botInterests = iBot ? (window.allUsersData[p.author]?.interests || []) : [];
+        const botMatchesInterest = iBot && (myInterests.size === 0 || botInterests.some(i => myInterests.has(i)));
+        if (iBot && !iFollowed && !(isColdStart && mode !== 'following' && botMatchesInterest)) return;
 
-        // حساب نقاط التفاعل مع تلاشي زمني ناعم + أولوية غير المقروء
+        // حساب القرب الجغرافي بين كاتب المنشور وبلدة المستخدم الحالي
+        const authorLoc = !iBot ? (window.allUsersData[p.author]?.location || '') : '';
+        const geo = (!im && !iBot && window.getLocationProximity)
+            ? window.getLocationProximity(myLoc, authorLoc)
+            : { level: 0, label: '' };
+        p._geoLevel = geo.level;
+        p._geoLabel = geo.level >= 2 ? geo.label : '';
+
+        // حساب نقاط التفاعل مع تلاشي زمني ناعم + أولوية غير المقروء + القرب الجغرافي
         const ageHrs = Math.max(0.1, (now - (p.timestamp || 0)) / 3600000);
         const isSeen = !!_sessionSeenSnapshot[p.id];
         const isUnseenFresh = !isSeen && (now - (p.timestamp || 0)) <= freshWindow;
         const engagement = (lc * 3) + (cc * 6) + ((p.views || 0) * 0.5);
         const affinityBoost = im ? 18 : (ifR ? 22 : (iFollowed ? 15 : 0));
         const humanBoost = iBot ? 0 : 10;
+        const geoBoost = geo.level === 3 ? 38 : (geo.level === 2 ? 24 : (geo.level === 1 ? 12 : 0));
         const unseenBoost = isUnseenFresh ? 40 : 0;
-        p._score = ((engagement + affinityBoost + humanBoost) / (1 + ageHrs / 18)) + unseenBoost;
+        p._score = ((engagement + affinityBoost + humanBoost + geoBoost) / (1 + ageHrs / 18)) + unseenBoost;
         p._isSeen = isSeen;
         p._isUnseenFresh = isUnseenFresh;
 
         if (mode === 'following') {
             if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
+        } else if (isColdStart) {
+            // وضع الاستكشاف للعضو الجديد: يرى منشورات أهل بلدته والأقرب له + أحدث المنشورات العامة + القنوات المناسبة
+            if (im || ifR || iFollowed || geo.level >= 2) vp.push({ p, it, _isBot: iBot });
+            else tr.push({ p, it, _isBot: iBot });
         } else if (mode === 'top') {
             if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
-            else if (it) tr.push({ p, it: true, _isBot: iBot });
+            else if (it || geo.level >= 2) tr.push({ p, it, _isBot: iBot });
         } else {
+            // الأحدث: منشوراتي + المتابَعون + أقرب المنشورات من بلدتي/المجاورة لها + الرائج
             if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
-            else if (it) tr.push({ p, it: true, _isBot: iBot });
+            else if (it || (geo.level >= 2 && ageHrs <= 72)) tr.push({ p, it, _isBot: iBot });
         }
     });
 
     let final = mode === 'following' ? [...vp] : [...vp, ...tr];
 
-    // ── الترتيب حسب الوضع المختار (مع أولوية غير المشاهد + منع التكرار المتتالي) ──
+    // ── الترتيب حسب الوضع المختار (مع أولوية غير المشاهد + القرب الجغرافي لبلدتك) ──
     if (mode === 'top') {
         final.sort((a, b) => (b.p._score || 0) - (a.p._score || 0));
     } else {
         final.sort((a, b) => {
             // المنشورات الجديدة غير المشاهدة خلال آخر 72 ساعة تتقدم على ما شاهده المستخدم سابقاً
             if (a.p._isUnseenFresh !== b.p._isUnseenFresh) return a.p._isUnseenFresh ? -1 : 1;
-            return (b.p.timestamp || 0) - (a.p.timestamp || 0);
+            // للأعضاء الجدد أو المنشورات القريبة جداً (نفس المدينة/المحافظة): نرفع أقرب بلد أولاً
+            if (isColdStart && (b.p._geoLevel || 0) !== (a.p._geoLevel || 0)) {
+                return (b.p._geoLevel || 0) - (a.p._geoLevel || 0);
+            }
+            // تعزيز زمني لطيف للمنشورات من نفس المدينة (+4 ساعات) أو المجاورة (+2 ساعة)
+            const aEff = (a.p.timestamp || 0) + ((a.p._geoLevel === 3 ? 4 : (a.p._geoLevel === 2 ? 2 : 0)) * 3600000);
+            const bEff = (b.p.timestamp || 0) + ((b.p._geoLevel === 3 ? 4 : (b.p._geoLevel === 2 ? 2 : 0)) * 3600000);
+            return bEff - aEff;
         });
     }
 
@@ -2832,7 +2915,7 @@ function renderFeed() {
     final = _diversifyFeedItems(final);
 
     let sliced = final.slice(0, window.feedLim || 5);
-    let newIds = sliced.map(v => v.p.id).join(',');
+    let newIds = (isColdStart ? 'cs:' : '') + sliced.map(v => v.p.id).join(',');
 
     // ── لا تعيد الرسم إذا نفس المنشورات ──
     if (pf && pf.dataset.renderedIds === newIds && pf.children.length > 0) {
@@ -2855,13 +2938,26 @@ function renderFeed() {
         }
     }
 
+    // بطاقة الترحيب للعضو الجديد (تختفي تلقائياً بعد متابعة 3 حسابات)
+    if (isColdStart && mode !== 'following') {
+        h += createNewUserWelcomeWidget(totalFollowing, myLoc);
+    }
+    const nearbyWidgetHtml = createNearbyFriendsWidget();
+    let nearbyInserted = false;
+
     let adShown = 0;
     sliced.forEach((v, i) => {
         h += createPostHTML(v.p, 'feed', v.it, false);
+        // عرض بطاقة "أصدقاء مقربون من بلدتك" بعد أول منشور (أو الثاني) بشكل عصري
+        if (!nearbyInserted && i === (isColdStart ? 0 : 1) && nearbyWidgetHtml) {
+            h += nearbyWidgetHtml;
+            nearbyInserted = true;
+        }
         if (window.currentUser && (i + 1) % 4 === 0 && sg.length > 0) h += createSuggestedFriendsWidget();
         if (window.currentUser && i > 0 && i % 5 === 0) h += window.generateReelsWidgetHTML();
         if (window.activeAds && window.activeAds.length > 0 && ((i + 1) === 3 || ((i + 1) > 3 && (i - 2) % 6 === 0))) h += window.getActiveAdHTML(adShown++);
     });
+    if (!nearbyInserted && nearbyWidgetHtml) h += nearbyWidgetHtml;
     // خلاصة قصيرة (أقل من 3 منشورات): نعرض إعلاناً بعد آخر منشور بدل ألا يظهر أي إعلان
     if (window.activeAds && window.activeAds.length > 0 && adShown === 0 && sliced.length > 0) h += window.getActiveAdHTML(0);
 
@@ -4782,8 +4878,63 @@ window.dismissSuggestion = (u, el) => {
     }
 };
 
+// ── محرك القرب الجغرافي (نفس المدينة ← المحافظة المجاورة ← نفس البلد) ──
+const _NEARBY_REGIONS = [
+    ['قنا', 'الأقصر', 'سوهاج', 'أسوان', 'البحر الأحمر', 'أسيوط'],
+    ['القاهرة', 'الجيزة', 'القليوبية'],
+    ['الإسكندرية', 'البحيرة', 'مطروح', 'كفر الشيخ'],
+    ['الدقهلية', 'دمياط', 'الشرقية', 'الغربية', 'المنوفية'],
+    ['بورسعيد', 'الإسماعيلية', 'السويس', 'شمال سيناء', 'جنوب سيناء'],
+    ['الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'الوادي الجديد'],
+    ['مكة المكرمة', 'جدة', 'الطائف', 'المدينة المنورة'],
+    ['الدمام', 'الخبر', 'الرياض'],
+    ['دبي', 'الشارقة', 'عجمان', 'أبوظبي', 'رأس الخيمة', 'الفجيرة']
+];
+
+window.parseUserLocation = (locStr) => {
+    const raw = String(locStr || '').trim();
+    if (!raw || raw === 'غير محدد' || raw === 'لم يتم تحديد الموقع') return { city: '', country: '', raw: '' };
+    let city = '', country = '';
+    for (const cName of (COUNTRY_NAMES || [])) {
+        if (raw.includes(cName)) { country = cName; }
+        const cities = COUNTRIES_DATA?.[cName] || [];
+        for (const ct of cities) {
+            if (raw.includes(ct)) {
+                city = ct;
+                if (!country) country = cName;
+                break;
+            }
+        }
+        if (city) break;
+    }
+    if (!city && !country) {
+        const parts = raw.split(/[،,\-\/]+/).map(s => s.trim()).filter(Boolean);
+        city = parts[0] || '';
+        country = parts[1] || '';
+    }
+    return { city, country, raw };
+};
+
+window.getLocationProximity = (locA, locB) => {
+    const a = typeof locA === 'string' ? window.parseUserLocation(locA) : (locA || { city: '', country: '' });
+    const b = typeof locB === 'string' ? window.parseUserLocation(locB) : (locB || { city: '', country: '' });
+    if ((!a.city && !a.country) || (!b.city && !b.country)) return { level: 0, label: '' };
+    if (a.city && b.city && a.city === b.city) {
+        return { level: 3, label: `من بلدتك · ${b.city}` };
+    }
+    if (a.city && b.city) {
+        const sameRegion = _NEARBY_REGIONS.some(g => g.includes(a.city) && g.includes(b.city));
+        if (sameRegion) return { level: 2, label: `قريب منك · ${b.city}` };
+    }
+    if (a.country && b.country && a.country === b.country) {
+        return { level: 1, label: b.city ? `من ${b.country} · ${b.city}` : `من ${b.country}` };
+    }
+    return { level: 0, label: '' };
+};
+
 window.getSuggestions = () => {
     const ml = window.currentUser ? (window.allUsersData[window.currentUser]?.location || "غير محدد") : "غير محدد";
+    const myLoc = window.parseUserLocation(ml);
     const followingMap = window.currentFollowing || {};
     const followersMap = window.currentFollowers || {};
     const sentMap = window.sentFollowRequests || {};
@@ -4795,14 +4946,15 @@ window.getSuggestions = () => {
         if (!d || d.isNewsChannel || d.isNewsBot || u.startsWith('news_') || d.isBot) continue;
         const tf = Object.keys(window.allFriendsData[u] || {});
         const mc = tf.filter(f => window.myFriends.includes(f)).length;
-        const isl = !!(d.location && d.location === ml && ml !== "غير محدد");
+        const geo = window.getLocationProximity(myLoc, d.location || '');
+        const isl = geo.level >= 2 || !!(d.location && d.location === ml && ml !== "غير محدد");
         const followsMe = !!followersMap[u];
-        sg.push({ name: u, data: d, mutualCount: mc, isSameLocation: isl, followsMe });
+        sg.push({ name: u, data: d, mutualCount: mc, isSameLocation: isl, geoLevel: geo.level, geoLabel: geo.label, followsMe });
     }
     sg.sort((a, b) => {
+        if (b.geoLevel !== a.geoLevel) return b.geoLevel - a.geoLevel;
         if (b.followsMe !== a.followsMe) return b.followsMe ? 1 : -1;
         if (b.mutualCount !== a.mutualCount) return b.mutualCount - a.mutualCount;
-        if (b.isSameLocation !== a.isSameLocation) return b.isSameLocation ? 1 : -1;
         if (!!b.data?.online !== !!a.data?.online) return b.data?.online ? 1 : -1;
         return 0;
     });
@@ -4967,6 +5119,87 @@ window.sendMessagesPageMedia = async (e, type) => {
     }
 };
 
+window.dismissNewUserWelcome = () => {
+    try { localStorage.setItem('mogtam3_welcome_dismissed', '1'); } catch (_) {}
+    document.getElementById('newUserWelcomeCard')?.remove();
+};
+
+function createNewUserWelcomeWidget(followingCount, myLoc) {
+    if (!window.currentUser) return '';
+    try { if (localStorage.getItem('mogtam3_welcome_dismissed') === '1') return ''; } catch (_) {}
+    const name = window.getDisplayName(window.currentUser);
+    const hasLoc = !!(myLoc?.city || myLoc?.country);
+    const pct = Math.min(100, Math.round((followingCount / 3) * 100));
+    return `<div class="welcome-start-card" id="newUserWelcomeCard">
+        <button type="button" class="welcome-start-close" title="إخفاء" onclick="window.dismissNewUserWelcome()"><i class="fas fa-times"></i></button>
+        <div class="welcome-start-head">
+            <div class="welcome-start-ico"><i class="fas fa-compass"></i></div>
+            <div>
+                <strong>أهلاً بك يا ${name} في مجتمعنا ✨</strong>
+                <span>جمعنا لك أحدث المنشورات وأهل بلدتك — تابع 3 حسابات لتخصيص صفحتك (${Math.min(followingCount, 3)}/3)</span>
+            </div>
+        </div>
+        <div class="welcome-start-bar"><div style="width:${pct}%"></div></div>
+        <div class="welcome-start-actions">
+            <button type="button" class="welcome-btn-primary" onclick="const c=document.getElementById('postContent');if(c){c.value='السلام عليكم، أنا عضو جديد في مجتمعنا! سعيد بوجودي معكم 👋✨';c.scrollIntoView({behavior:'smooth',block:'center'});c.focus();}"><i class="fas fa-pen-nib"></i> اكتب أول ترحيب لك</button>
+            ${!hasLoc ? `<button type="button" class="welcome-btn-ghost" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-map-marker-alt"></i> حدد بلدتك الآن</button>` : `<button type="button" class="welcome-btn-ghost" onclick="window.openRequestsLogic('discover')"><i class="fas fa-users"></i> اكتشف المزيد</button>`}
+        </div>
+    </div>`;
+}
+
+function createNearbyFriendsWidget() {
+    if (!window.currentUser) return '';
+    const meData = window.allUsersData?.[window.currentUser] || {};
+    const myLoc = window.parseUserLocation ? window.parseUserLocation(meData.location || '') : { city: '', country: '' };
+    const allSg = window.getSuggestions ? window.getSuggestions() : [];
+    const nearby = allSg.filter(x => (x.geoLevel || 0) >= 1).slice(0, 10);
+    const hasLoc = !!(myLoc.city || myLoc.country);
+
+    if (!hasLoc) {
+        return `<div class="nearby-box">
+            <div class="nearby-hdr">
+                <div class="nearby-title">
+                    <span class="nearby-pin"><i class="fas fa-map-marker-alt"></i></span>
+                    <div><strong>اكتشف أهل بلدتك والقريبين منك</strong><span>حدد مدينتك لتظهر لك أقرب المنشورات والأصدقاء</span></div>
+                </div>
+                <button type="button" class="nearby-set-btn" onclick="window.renderLocationStepModal ? window.renderLocationStepModal() : window.openEditProfileModal()"><i class="fas fa-location-arrow"></i> تحديد الآن</button>
+            </div>
+        </div>`;
+    }
+    if (nearby.length === 0) return '';
+
+    const avFor = (u) => (window.getUserAvatar ? window.getUserAvatar(u) : (window.allUsersData?.[u]?.profilePic || dA));
+    const placeTitle = myLoc.city ? `${myLoc.city}${myLoc.country ? '، ' + myLoc.country : ''}` : myLoc.country;
+    const cards = nearby.map(x => {
+        const name = window.getDisplayName(x.name);
+        const pic = avFor(x.name);
+        const isPriv = x.data?.accountPrivacy === 'private';
+        const btnTxt = isPriv ? 'طلب متابعة' : (x.followsMe ? 'رد المتابعة' : 'متابعة');
+        const btnIco = isPriv ? 'fa-lock' : 'fa-user-plus';
+        const tagCls = x.geoLevel === 3 ? 'nearby-chip-city' : (x.geoLevel === 2 ? 'nearby-chip-near' : 'nearby-chip-country');
+        return `<div class="sg-feed-card nearby-card" data-sugg-card="${x.name}">
+            <button type="button" class="sg-card-x" title="إخفاء" onclick="event.preventDefault();event.stopPropagation();window.dismissSuggestion('${x.name}',this)"><i class="fas fa-times"></i></button>
+            <a href="#/@${x.name}" class="sg-card-link">
+                <span class="sg-card-av"><img src="${pic}" onerror="this.src='avatar-male.jpg'">${x.data?.online ? '<i class="sg-dot"></i>' : ''}</span>
+                <span class="sg-card-name">${name}</span>
+                <span class="nearby-chip ${tagCls}"><i class="fas fa-map-marker-alt"></i> ${x.geoLabel || placeTitle}</span>
+            </a>
+            <button type="button" class="sg-card-btn" data-follow-target="${x.name}" onclick="event.preventDefault();event.stopPropagation();window.followUser('${x.name}',this);return false;"><i class="fas ${btnIco}"></i> ${btnTxt}</button>
+        </div>`;
+    }).join('');
+
+    return `<div class="nearby-box">
+        <div class="nearby-hdr">
+            <div class="nearby-title">
+                <span class="nearby-pin"><i class="fas fa-map-marker-alt"></i></span>
+                <div><strong>أصدقاء مقربون من بلدتك</strong><span>أعضاء من ${placeTitle} والمناطق القريبة</span></div>
+            </div>
+            <button type="button" class="sg-see-all" onclick="window.openRequestsLogic('discover')">الكل <i class="fas fa-chevron-left"></i></button>
+        </div>
+        <div class="sg-feed-track">${cards}</div>
+    </div>`;
+}
+
 function createSuggestedFriendsWidget() {
     const suggestions = (window.getSuggestions ? window.getSuggestions() : []).slice(0, 10);
     if (suggestions.length === 0) return '';
@@ -4975,12 +5208,12 @@ function createSuggestedFriendsWidget() {
         const name = window.getDisplayName(x.name);
         const pic = avFor(x.name);
         const isPriv = x.data?.accountPrivacy === 'private';
-        const sub = x.followsMe
-            ? `<span class="sg-badge-follows"><i class="fas fa-user-check"></i> يتابعك</span>`
-            : (x.mutualCount > 0
-                ? `<i class="fas fa-user-friends"></i> مشتركون: ${x.mutualCount}`
-                : (x.isSameLocation && x.data?.location
-                    ? `<i class="fas fa-map-marker-alt"></i> من ${x.data.location}`
+        const sub = x.geoLabel
+            ? `<i class="fas fa-map-marker-alt" style="color:#0E7490;"></i> ${x.geoLabel}`
+            : (x.followsMe
+                ? `<span class="sg-badge-follows"><i class="fas fa-user-check"></i> يتابعك</span>`
+                : (x.mutualCount > 0
+                    ? `<i class="fas fa-user-friends"></i> مشتركون: ${x.mutualCount}`
                     : (x.data?.job ? `<i class="fas fa-briefcase"></i> ${x.data.job}` : `@${x.name}`)));
         const btnTxt = isPriv ? 'طلب متابعة' : (x.followsMe ? 'رد المتابعة' : 'متابعة');
         const btnIco = isPriv ? 'fa-lock' : 'fa-user-plus';
