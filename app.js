@@ -976,6 +976,7 @@ window.refreshHome = (force = false) => {
                 window.allNewsPosts = nl;
             }
             const npb = $('newPostsBtn'); if (npb) npb.style.display = 'none';
+            if (force && typeof window._refreshSeenFeedSnapshot === 'function') window._refreshSeenFeedSnapshot();
             if (changed || force) {
                 const pf = document.getElementById('postsFeed');
                 if (pf) pf.dataset.renderedIds = '';
@@ -2564,12 +2565,104 @@ function createPostHTML(p, cp, it=false, im=false) {
     return `<div class="post" data-post-id="${p.id}"><div class="post-header">${headerLeft}${ch}</div>${pb}<div class="post-actions-bar pro-actions-bar"><button class="pro-react-pill pro-like-pill${hl ? ' is-liked' : ''}" data-count="${lc}" onclick="window.toggleLike('${p.id}','${p.author}',this)">${likeSvg}<span class="lc-count">${lc > 0 ? lc : 'إعجاب'}</span></button><button class="pro-react-pill" onclick="${discussAction}">${discussSvg}<span>نقاش${cmtCount > 0 ? ` · ${cmtCount}` : ''}</span></button><button class="pro-react-pill" onclick="window.openShareModal('${p.id}')">${repostSvg}<span>إعادة نشر</span></button><button class="pro-react-pill pro-copy-pill" title="نسخ رابط المنشور" aria-label="نسخ رابط المنشور" onclick="event.stopPropagation();window.copyPostLink('${p.id}')">${linkSvg}</button></div><div class="comments-section" id="commentsSection_${cp}_${p.id}">${cmh}${cia}</div>${admC}</div>`;
 }
 
-// ── نظام الخوارزمية ──────────────────────────────
+// ── نظام الخوارزمية الذكية (أولوية غير المقروء + تنويع ومنع احتكار القنوات) ──
 window.feedMode = window.feedMode || 'latest'; // latest | top | following
+
+const _SEEN_STORAGE_KEY = 'mogtam3_seen_posts_v1';
+let _seenPostMap = {};
+try {
+    const raw = localStorage.getItem(_SEEN_STORAGE_KEY);
+    if (raw) _seenPostMap = JSON.parse(raw) || {};
+} catch (_) { _seenPostMap = {}; }
+
+// لقطة ثابتة أثناء الجلسة حتى لا تقفز المنشورات أثناء التمرير؛ تتحدث عند السحب للتحديث أو تغيير التبويب
+let _sessionSeenSnapshot = { ..._seenPostMap };
+let _seenSaveTimer = null;
+const _seenPendingTimers = new Map();
+
+window._refreshSeenFeedSnapshot = () => {
+    _sessionSeenSnapshot = { ..._seenPostMap };
+};
+
+function _scheduleSaveSeenPosts() {
+    if (_seenSaveTimer) return;
+    _seenSaveTimer = setTimeout(() => {
+        _seenSaveTimer = null;
+        try {
+            const entries = Object.entries(_seenPostMap);
+            if (entries.length > 350) {
+                entries.sort((a, b) => b[1] - a[1]);
+                _seenPostMap = Object.fromEntries(entries.slice(0, 350));
+            }
+            localStorage.setItem(_SEEN_STORAGE_KEY, JSON.stringify(_seenPostMap));
+        } catch (_) {}
+    }, 1800);
+}
+
+const _seenPostObserver = (typeof IntersectionObserver !== 'undefined')
+    ? new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            const pid = entry.target?.dataset?.postId;
+            if (!pid) return;
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+                if (_seenPostMap[pid] || _seenPendingTimers.has(pid)) return;
+                const t = setTimeout(() => {
+                    _seenPendingTimers.delete(pid);
+                    _seenPostMap[pid] = Date.now();
+                    _scheduleSaveSeenPosts();
+                }, 1200);
+                _seenPendingTimers.set(pid, t);
+            } else if (_seenPendingTimers.has(pid)) {
+                clearTimeout(_seenPendingTimers.get(pid));
+                _seenPendingTimers.delete(pid);
+            }
+        });
+    }, { threshold: [0.5] })
+    : null;
+
+// تنويع ذكي: يمنع تتابع منشورين لنفس الكاتب/القناة ويوازن بين الأعضاء والقنوات الإخبارية
+function _diversifyFeedItems(sortedItems) {
+    if (!sortedItems || sortedItems.length <= 2) return sortedItems;
+    const pool = [...sortedItems];
+    const out = [];
+    let consecutiveBots = 0;
+    let consecutiveHumans = 0;
+
+    while (pool.length > 0) {
+        const lastAuthor = out.length > 0 ? out[out.length - 1].p.author : null;
+        let pickIdx = -1;
+
+        // إذا ظهر منشوران للأعضاء متتاليان وهناك مقال قناة غير مقروء/قريب، ندخل مقالاً واحداً للتوازن
+        if (consecutiveHumans >= 2) {
+            pickIdx = pool.findIndex(item => item._isBot && item.p.author !== lastAuthor);
+        }
+        // منع تتابع مقالين متتاليين من القنوات الإخبارية طالما توجد منشورات لأعضاء
+        if (pickIdx === -1 && consecutiveBots >= 1) {
+            pickIdx = pool.findIndex(item => !item._isBot && item.p.author !== lastAuthor);
+        }
+        // منع تتابع منشورين لنفس الكاتب أو نفس القناة
+        if (pickIdx === -1 && lastAuthor) {
+            pickIdx = pool.findIndex(item => item.p.author !== lastAuthor);
+        }
+        if (pickIdx === -1) pickIdx = 0;
+
+        const chosen = pool.splice(pickIdx, 1)[0];
+        out.push(chosen);
+        if (chosen._isBot) {
+            consecutiveBots++;
+            consecutiveHumans = 0;
+        } else {
+            consecutiveHumans++;
+            consecutiveBots = 0;
+        }
+    }
+    return out;
+}
 
 window.setFeedMode = (mode) => {
     window.feedMode = mode;
     window.feedLim = 5;
+    window._refreshSeenFeedSnapshot();
     let pf = document.getElementById('postsFeed');
     if (pf) pf.dataset.renderedIds = '';
     // تحديث أزرار التصفية
@@ -2595,6 +2688,8 @@ function renderFeed() {
     let iN = window.myFriends.length === 0, vp = [], tr = [];
     let myFollowing = (window.allUsersData[window.currentUser]?.following) || {};
     const mode = window.feedMode || 'latest';
+    const now = Date.now();
+    const freshWindow = 72 * 3600 * 1000; // 72 ساعة للمنشورات غير المشاهدة
 
     // ── دمج منشورات البوتات مع المنشورات العادية ──
     const allBotPosts = (window.allNewsPosts || []).map(p => ({ ...p, _isBot: true }));
@@ -2609,8 +2704,8 @@ function renderFeed() {
     combinedPosts.forEach(p => {
         let im   = p.author === window.currentUser;
         let ifR  = window.myFriends.includes(p.author);
-        let iBot = p._isBot || window.allUsersData[p.author]?.isNewsBot;
-        let iFollowed = !!(myFollowing[p.author] || (window.currentFollowing && window.currentFollowing[p.author]));
+        let iBot = !!(p._isBot || window.allUsersData[p.author]?.isNewsBot);
+        let iFollowed = !!(myFollowing[p.author] || (window.currentFollowing && window.currentFollowing[p.author]) || (iBot && window.isFollowingChannel?.(p.author)));
         let lc = p.likes    ? Object.keys(p.likes).length    : 0;
         let cc = p.comments ? Object.keys(p.comments).length : 0;
         let it = lc >= 10;
@@ -2618,36 +2713,44 @@ function renderFeed() {
         // أخبار القنوات الإخبارية تظهر فقط لمتابعي القناة وليس بشكل عشوائي
         if (iBot && !iFollowed) return;
 
-        // حساب نقاط التفاعل
-        p._score = (lc * 3) + (cc * 5) + (p.views || 0);
+        // حساب نقاط التفاعل مع تلاشي زمني ناعم + أولوية غير المقروء
+        const ageHrs = Math.max(0.1, (now - (p.timestamp || 0)) / 3600000);
+        const isSeen = !!_sessionSeenSnapshot[p.id];
+        const isUnseenFresh = !isSeen && (now - (p.timestamp || 0)) <= freshWindow;
+        const engagement = (lc * 3) + (cc * 6) + ((p.views || 0) * 0.5);
+        const affinityBoost = im ? 18 : (ifR ? 22 : (iFollowed ? 15 : 0));
+        const humanBoost = iBot ? 0 : 10;
+        const unseenBoost = isUnseenFresh ? 40 : 0;
+        p._score = ((engagement + affinityBoost + humanBoost) / (1 + ageHrs / 18)) + unseenBoost;
+        p._isSeen = isSeen;
+        p._isUnseenFresh = isUnseenFresh;
 
         if (mode === 'following') {
-            // الأصدقاء + المتابَعون (بما فيهم القنوات التي يتابعها العضو فقط)
-            if (im || ifR || iFollowed) vp.push({ p, it });
+            if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
         } else if (mode === 'top') {
-            // الأكثر تفاعلاً — منشوراتي + أصدقائي + المتابَعون (بما فيهم القنوات المتابَعة فقط) + الرائج من الأعضاء
-            if (im || ifR || iFollowed) vp.push({ p, it });
-            else if (it) tr.push({ p, it: true });
+            if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
+            else if (it) tr.push({ p, it: true, _isBot: iBot });
         } else {
-            // الأحدث — منشوراتي + أصدقائي + المتابَعون (بما فيهم القنوات المتابَعة فقط) + الرائج من الأعضاء
-            if (im || ifR || iFollowed) vp.push({ p, it });
-            else if (it) tr.push({ p, it: true });
+            if (im || ifR || iFollowed) vp.push({ p, it, _isBot: iBot });
+            else if (it) tr.push({ p, it: true, _isBot: iBot });
         }
     });
 
     let final = mode === 'following' ? [...vp] : [...vp, ...tr];
 
-    // ── الترتيب حسب الوضع المختار ──
+    // ── الترتيب حسب الوضع المختار (مع أولوية غير المشاهد + منع التكرار المتتالي) ──
     if (mode === 'top') {
-        const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
-        final.sort((a, b) => {
-            let aScore = (a.p._score || 0) + (a.p.timestamp > week ? 50 : 0);
-            let bScore = (b.p._score || 0) + (b.p.timestamp > week ? 50 : 0);
-            return bScore - aScore;
-        });
+        final.sort((a, b) => (b.p._score || 0) - (a.p._score || 0));
     } else {
-        final.sort((a, b) => (b.p.timestamp || 0) - (a.p.timestamp || 0));
+        final.sort((a, b) => {
+            // المنشورات الجديدة غير المشاهدة خلال آخر 72 ساعة تتقدم على ما شاهده المستخدم سابقاً
+            if (a.p._isUnseenFresh !== b.p._isUnseenFresh) return a.p._isUnseenFresh ? -1 : 1;
+            return (b.p.timestamp || 0) - (a.p.timestamp || 0);
+        });
     }
+
+    // تطبيق التنويع الذكي (منع تتابع نفس القناة أو نفس الشخص وموازنة الأعضاء مع القنوات)
+    final = _diversifyFeedItems(final);
 
     let sliced = final.slice(0, window.feedLim || 5);
     let newIds = sliced.map(v => v.p.id).join(',');
@@ -2655,6 +2758,7 @@ function renderFeed() {
     // ── لا تعيد الرسم إذا نفس المنشورات ──
     if (pf && pf.dataset.renderedIds === newIds && pf.children.length > 0) {
         document.querySelectorAll('#postsFeed video').forEach(v => { try { window.videoObserver.observe(v); } catch (e) { } });
+        if (_seenPostObserver) document.querySelectorAll('#postsFeed .post[data-post-id]').forEach(el => _seenPostObserver.observe(el));
         return;
     }
 
@@ -2687,6 +2791,7 @@ function renderFeed() {
         if (window.activeAds && window.activeAds.length) setTimeout(() => window.__guardFeedAds && window.__guardFeedAds(), 700);
         pf.dataset.renderedIds = newIds;
         document.querySelectorAll('#postsFeed video').forEach(v => { try { window.videoObserver.observe(v); } catch (e) { } });
+        if (_seenPostObserver) document.querySelectorAll('#postsFeed .post[data-post-id]').forEach(el => _seenPostObserver.observe(el));
 
         // ── استعد موضع الـ scroll بدقة باستخدام الـ anchor ──
         if (anchorId) {
