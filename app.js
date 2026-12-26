@@ -1107,6 +1107,60 @@ window.refreshHome = (force = false) => {
         pullDist = 0;
     }, { passive: true });
 })();
+
+// ─── تحديث وتجديد تلقائي ذكي للمنشورات كل فترة (مثل فيسبوك) ───
+(function initSmartAutoFeedRefresh() {
+    if (window._autoFeedRefreshInit) return;
+    window._autoFeedRefreshInit = true;
+    const INTERVAL_MS = 5 * 60 * 1000;      // كل 5 دقائق أثناء البقاء في الصفحة
+    const RETURN_AWAY_MS = 3 * 60 * 1000;   // أو عند الرجوع للتطبيق بعد غياب 3 دقائق
+    let lastHiddenAt = 0;
+
+    function isSafeToAutoRefresh() {
+        if (!window.currentUser || document.hidden) return false;
+        const hash = window.location.hash || '';
+        if (hash && hash !== '#' && hash !== '#/') return false;
+        if (document.body.classList.contains('messages-route-open')) return false;
+        if (document.querySelector('.modal.show, .modal-overlay.show, .reels-viewer-overlay.open, #fullMenuOverlay.open, #fbMediaViewer, #profileModalEnhanced.show, #chatBox.show')) return false;
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return false;
+        const playingVid = [...document.querySelectorAll('#postsFeed video')].some(v => !v.paused && !v.ended);
+        if (playingVid) return false;
+        return true;
+    }
+
+    function runAutoRotate() {
+        if (!isSafeToAutoRefresh()) return;
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        // لو المستخدم نازل لتحت بيقرأ: أظهر زر "منشورات جديدة" بدل سحبه لأعلى فجأة
+        if (y >= 220) {
+            const nb = $('newPostsBtn');
+            if (nb && nb.style.display === 'none') {
+                nb.innerHTML = `<i class='fas fa-sync-alt'></i> منشورات متجددة`;
+                nb.style.display = 'flex';
+            }
+            return;
+        }
+        window.renderedPostIds = new Set((window.allPosts || []).map(p => p.id));
+        window.renderedNewsIds = new Set((window.allNewsPosts || []).map(p => p.id));
+        window._refreshSeenFeedSnapshot?.();
+        window.feedLim = 5;
+        const pf = document.getElementById('postsFeed');
+        if (pf) pf.dataset.renderedIds = '';
+        if (typeof renderFeed === 'function') renderFeed();
+        const nb = $('newPostsBtn');
+        if (nb) nb.style.display = 'none';
+    }
+
+    setInterval(runAutoRotate, INTERVAL_MS);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            lastHiddenAt = Date.now();
+        } else if (lastHiddenAt && (Date.now() - lastHiddenAt) >= RETURN_AWAY_MS) {
+            setTimeout(runAutoRotate, 800);
+        }
+    });
+})();
 window.goHome = () => {
     if(!window.currentUser) { window.location.replace('#/login'); return; }
     document.body.classList.remove('messages-route-open');
