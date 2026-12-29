@@ -569,6 +569,7 @@ function handleRouting() {
     let hash = window.location.hash;
     updateFeedFilterVisibility();
     if (hash !== '#/wallet') window.closeWalletPageDirect?.();
+    if (hash !== '#/account') window.closeFullMenuDirect?.();
 
     // إغلاق نافذة البروفايل المحسّنة قبل أي توجيه آخر لمنع تعارض الطبقات (z-index)
     // هذا يحل مشكلة عدم عمل اللايك/التعليق/أزرار النافبار عند فتح صفحة أخرى من داخل البروفايل
@@ -603,6 +604,14 @@ function handleRouting() {
         if (sidebar) sidebar.classList.remove('mobile-show');
     }
     
+    // معالج صفحة حسابي المستقلة (#/account)
+    if (hash === '#/account') {
+        if (!window.currentUser) { window.location.hash = '#/login'; return; }
+        document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
+        window.openFullMenuDirect?.();
+        return;
+    }
+
     // معالج صفحة المحفظة المستقلة
     if (hash === '#/wallet') {
         if (!window.currentUser) { window.location.hash = '#/login'; return; }
@@ -930,7 +939,7 @@ window.refreshHome = (force = false) => {
         document.getElementById('profileModalEnhanced')?.remove();
         document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
         if (typeof window.closeWalletPageDirect === 'function') window.closeWalletPageDirect();
-        if (typeof window.closeFullMenu === 'function') window.closeFullMenu();
+        if (typeof window.closeFullMenuDirect === 'function') window.closeFullMenuDirect();
         document.body.classList.remove('messages-route-open');
         document.body.style.overflow = 'auto';
         document.documentElement.style.overflow = '';
@@ -1636,18 +1645,20 @@ window._initNativeCapacitorPushListeners = () => {
         const CapApp = window.Capacitor.Plugins?.App;
         if (CapApp?.addListener) {
             CapApp.addListener('backButton', ({ canGoBack }) => {
-                const fullMenu = document.getElementById('fullMenuOverlay');
-                if (fullMenu && fullMenu.classList.contains('open')) {
-                    window.closeFullMenu?.();
-                    return;
-                }
-                const openModals = document.querySelectorAll('.modal-overlay.show, .modal-overlay.open, .reels-viewer-overlay.open');
+                const openModals = document.querySelectorAll('.modal-overlay.show, .modal-overlay.open, .reels-viewer-overlay.open, #soundPickerModal.show');
                 if (openModals.length > 0) {
                     if (window.closeReelsViewer && document.querySelector('.reels-viewer-overlay.open')) {
                         window.closeReelsViewer();
+                    } else if (document.getElementById('soundPickerModal')) {
+                        document.getElementById('soundPickerModal').remove();
                     } else {
                         openModals[openModals.length - 1].classList.remove('show', 'open');
                     }
+                    return;
+                }
+                if (window.location.hash === '#/account') {
+                    if (canGoBack && window.history.length > 1) window.history.back();
+                    else window.location.hash = '#/';
                     return;
                 }
                 if (canGoBack) window.history.back();
@@ -2040,91 +2051,134 @@ const eRE = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); window.formatMentio
 window.handleMentionInput = (e) => { window.activeMentionInput = e; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), mb = $('globalMentionBox'); if(la !== -1 && (la === 0 || tb[la-1] === ' ')) { let q = tb.substring(la+1), m = window.myFriends.filter(f => f.toLowerCase().includes(q.toLowerCase()) || window.getDisplayName(f).toLowerCase().includes(q.toLowerCase())); if(m.length > 0) { let h = ''; m.forEach(x => { h += `<div class="mention-item" onclick="window.insertMention('${x}')"><img src="${window.allUsersData[x]?.profilePic||dA}"> <span>${window.getDisplayName(x)} (@${x})</span></div>`; }); mb.innerHTML = h; mb.style.display = 'block'; let r = e.getBoundingClientRect(); mb.style.left = r.left + 'px'; mb.style.top = (r.top - mb.offsetHeight - 5) + 'px'; if(r.top < mb.offsetHeight) mb.style.top = (r.bottom + 5) + 'px'; } else mb.style.display = 'none'; } else mb.style.display = 'none'; }; window.insertMention = (f) => { let e = window.activeMentionInput; if(!e) return; let v = e.value, c = e.selectionStart, tb = v.substring(0,c), la = tb.lastIndexOf('@'), ta = v.substring(c); if(la !== -1) { let n = v.substring(0,la) + '@' + f + ' '; e.value = n + ta; e.focus(); e.selectionStart = e.selectionEnd = n.length; } $('globalMentionBox').style.display = 'none'; };
 
 document.addEventListener('click', (e) => { if(!e.target || typeof e.target.closest !== 'function') return; if(!e.target.closest('#globalMentionBox') && !e.target.classList.contains('comment-input') && !e.target.classList.contains('composer-input')) { $('globalMentionBox').style.display = 'none'; } if(!e.target.closest('.search-container') && !e.target.closest('#searchResults')) { const sr = $('searchResults'); if(sr) sr.style.display = 'none'; } if(!e.target.closest('.notif-container') && !e.target.closest('#notifDropdown')) { window.closeNotifPanel(); } if(!e.target.closest('.nav-user-container') && !e.target.closest('.b-nav-item')) { let u = $('userMenuDropdown'), m = $('mobileUserMenuDropdown'); if(u) u.style.display = 'none'; if(m) m.style.display = 'none'; } });
-// ── القائمة كاملة الشاشة (تستبدل الـ dropdown القديم) ──────
+// ── صفحة حسابي المستقلة (#/account) — رابط مستقل مع زر رجوع للرئيسية ──────
 window.openFullMenu = () => {
+    if (window.location.hash !== '#/account') {
+        if (typeof window.saveRouteScrollPosition === 'function') window.saveRouteScrollPosition();
+        window.location.hash = '#/account';
+    } else {
+        window.openFullMenuDirect?.();
+    }
+};
+
+window.closeFullMenuDirect = () => {
+    const ov = document.getElementById('fullMenuOverlay');
+    if (ov) {
+        ov.style.display = 'none';
+        ov.classList.remove('open');
+    }
+    document.body.style.overflow = '';
+    document.getElementById('mobNavAccountBtn')?.classList.remove('active');
+};
+
+window.closeFullMenu = () => {
+    if (window.location.hash === '#/account') {
+        if (window.history.length > 1) window.history.back();
+        else window.location.hash = '#/';
+    } else {
+        window.closeFullMenuDirect?.();
+    }
+};
+
+window.openFullMenuDirect = () => {
     let ov = document.getElementById('fullMenuOverlay');
     if (!ov) {
         ov = document.createElement('div');
         ov.id = 'fullMenuOverlay';
         ov.innerHTML = `
         <style>
-        #fullMenuOverlay{position:fixed;inset:0;background:#f1f5f9;z-index:2147483100;direction:rtl;overflow-y:auto;font-family:Cairo,sans-serif;}
-        .fmenu-header{background:#fff;border-bottom:1px solid #e2e8f0;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;box-shadow:0 2px 10px rgba(0,0,0,.06)}
-        .fmenu-logo{font-size:20px;font-weight:900;background:linear-gradient(135deg,#2563eb,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-        .fmenu-close{background:#f1f5f9;border:none;font-size:18px;cursor:pointer;color:#64748b;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-        .fmenu-hero{padding:20px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:flex;align-items:center;gap:14px}
-        .fmenu-hero-av{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.4);flex-shrink:0}
-        .fmenu-hero-name{font-size:18px;font-weight:900;color:#fff}
-        .fmenu-hero-handle{font-size:13px;color:rgba(255,255,255,.75);margin-top:2px}
+        #fullMenuOverlay{position:fixed;inset:0;background:#f4f7fa;z-index:3500;direction:rtl;overflow-y:auto;font-family:Cairo,sans-serif;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));}
+        body.theme-midnight #fullMenuOverlay{background:#081629;color:#e2e8f0;}
+        .fmenu-header{background:#fff;border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;box-shadow:0 2px 10px rgba(11,31,58,.06)}
+        body.theme-midnight .fmenu-header{background:#0B1F3A;border-bottom-color:#1e3554;}
+        .fmenu-back{background:#f1f5f9;border:1px solid #e2e8f0;color:#0B1F3A;font-family:inherit;font-size:13px;font-weight:800;padding:8px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.2s}
+        .fmenu-back:hover{background:#e2e8f0;}
+        body.theme-midnight .fmenu-back{background:#122b4d;border-color:#1e3a5f;color:#e2e8f0;}
+        .fmenu-page-title{font-size:17px;font-weight:900;color:#0B1F3A;display:flex;align-items:center;gap:8px;}
+        body.theme-midnight .fmenu-page-title{color:#f8fafc;}
+        .fmenu-hero{padding:20px 18px;background:linear-gradient(135deg,#0B1F3A 0%,#0E7490 100%);display:flex;align-items:center;gap:14px;cursor:pointer;transition:.2s}
+        .fmenu-hero:active{opacity:.95;}
+        .fmenu-hero-av{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.45);flex-shrink:0;background:#fff}
+        .fmenu-hero-info{flex:1;min-width:0}
+        .fmenu-hero-name{font-size:18px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .fmenu-hero-handle{font-size:13px;color:rgba(255,255,255,.8);margin-top:2px}
+        .fmenu-hero-pill{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
         .fmenu-body{padding:16px;max-width:620px;margin:0 auto}
-        .fmenu-section-title{font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;margin:20px 0 8px}
+        .fmenu-section-title{font-size:11px;font-weight:800;color:#64748b;letter-spacing:.6px;margin:20px 0 8px}
+        body.theme-midnight .fmenu-section-title{color:#94a3b8;}
         .fmenu-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:.2s;text-decoration:none;color:inherit}
-        .fmenu-card:hover{border-color:#2563eb;background:#f8faff;transform:translateX(-2px)}
+        .fmenu-card:hover{border-color:#0E7490;background:#f8fafc;transform:translateX(-2px)}
+        body.theme-midnight .fmenu-card{background:#0f2544;border-color:#1e3a5f;}
+        body.theme-midnight .fmenu-card:hover{background:#153159;border-color:#0E7490;}
         .fmenu-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
-        .fmenu-txt{flex:1}
+        .fmenu-txt{flex:1;min-width:0}
         .fmenu-title{font-size:14px;font-weight:800;color:#0f172a}
+        body.theme-midnight .fmenu-title{color:#f1f5f9;}
         .fmenu-desc{font-size:12px;color:#64748b;margin-top:2px}
+        body.theme-midnight .fmenu-desc{color:#94a3b8;}
         .fmenu-badge{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:800;margin-right:4px;color:#fff;vertical-align:middle}
         .fmenu-chevron{color:#cbd5e1;font-size:12px}
         </style>
         <div class="fmenu-header">
-            <div class="fmenu-logo">مجتمعنا</div>
-            <button class="fmenu-close" onclick="window.closeFullMenu()"><i class="fas fa-times"></i></button>
+            <button type="button" class="fmenu-back" onclick="window.closeFullMenu()"><i class="fas fa-arrow-right"></i> الرئيسية</button>
+            <div class="fmenu-page-title"><img src="logo-mark.png" alt="مجتمعنا" style="width:24px;height:24px;object-fit:contain"> حسابي</div>
+            <div style="width:74px;"></div>
         </div>
-        <div class="fmenu-hero">
+        <div class="fmenu-hero" onclick="window.openProfile(window.currentUser)">
             <img class="fmenu-hero-av" id="fullMenuAvatar" src="avatar-male.jpg">
-            <div>
+            <div class="fmenu-hero-info">
                 <div class="fmenu-hero-name" id="fullMenuName"></div>
                 <div class="fmenu-hero-handle" id="fullMenuHandle"></div>
             </div>
+            <span class="fmenu-hero-pill">ملفي <i class="fas fa-chevron-left" style="font-size:10px"></i></span>
         </div>
         <div class="fmenu-body">
             <div class="fmenu-section-title">الحساب</div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.openProfile(window.currentUser)">
-                <div class="fmenu-icon" style="background:#eff6ff"><i class="fas fa-user-edit" style="color:#2563eb"></i></div>
+            <div class="fmenu-card" onclick="window.openProfile(window.currentUser)">
+                <div class="fmenu-icon" style="background:#eff6ff"><i class="fas fa-user-edit" style="color:#0B1F3A"></i></div>
                 <div class="fmenu-txt"><div class="fmenu-title">تعديل البيانات الشخصية</div><div class="fmenu-desc">غيّر اسمك وصورتك وبياناتك</div></div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.location.hash='#/stats'">
+            <div class="fmenu-card" onclick="window.location.hash='#/stats'">
                 <div class="fmenu-icon" style="background:#f0fdf4"><i class="fas fa-chart-bar" style="color:#10b981"></i></div>
                 <div class="fmenu-txt"><div class="fmenu-title">إحصائيات المنصة</div><div class="fmenu-desc">أعداد المستخدمين والمنشورات</div></div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
 
-            <div class="fmenu-section-title">النمو والإيرادات</div>
+            <div class="fmenu-section-title">الإعدادات والنمو</div>
             <a href="ads.html" target="_blank" class="fmenu-card">
                 <div class="fmenu-icon" style="background:#fffbeb"><i class="fas fa-bullhorn" style="color:#f59e0b"></i></div>
                 <div class="fmenu-txt">
-                    <div class="fmenu-title" style="color:#92400e">إنشاء إعلان ممول <span class="fmenu-badge" style="background:#f59e0b">جديد</span></div>
+                    <div class="fmenu-title" style="color:#b45309">إنشاء إعلان ممول <span class="fmenu-badge" style="background:#f59e0b">جديد</span></div>
                     <div class="fmenu-desc">روّج لمنتجاتك وخدماتك على المنصة</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </a>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.subscribeToWebPush(true)">
+            <div class="fmenu-card" onclick="window.subscribeToWebPush(true)">
                 <div class="fmenu-icon" style="background:rgba(14,116,144,.12)"><i class="fas fa-bell" style="color:#0E7490"></i></div>
                 <div class="fmenu-txt">
-                    <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" style="background:${((window.isNativeAndroidApp?.() || ('Notification' in window && Notification.permission === 'granted')) && localStorage.getItem('mogtam3_push_ok') === '1') ? '#10b981' : '#0E7490'}">${((window.isNativeAndroidApp?.() || ('Notification' in window && Notification.permission === 'granted')) && localStorage.getItem('mogtam3_push_ok') === '1') ? 'مفعّلة' : 'تفعيل'}</span></div>
+                    <div class="fmenu-title">إشعارات الهاتف <span class="fmenu-badge" id="fmenuPushBadge" style="background:#0E7490">تفعيل</span></div>
                     <div class="fmenu-desc">استلم الرسائل والتعليقات حتى والتطبيق مقفول</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.openNotifSoundPicker()">
+            <div class="fmenu-card" onclick="window.openNotifSoundPicker()">
                 <div class="fmenu-icon" style="background:rgba(99,102,241,.12)"><i class="fas fa-music" style="color:#6366f1"></i></div>
                 <div class="fmenu-txt">
                     <div class="fmenu-title">صوت الإشعارات</div>
-                    <div class="fmenu-desc" id="fmenuSoundDesc">الحالي: ${(window.NOTIF_SOUNDS.find(s => s.id === window.getNotifSoundId()) || window.NOTIF_SOUNDS[0]).name}</div>
+                    <div class="fmenu-desc" id="fmenuSoundDesc">الحالي: الافتراضي</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
             <div class="fmenu-card" onclick="window.toggleClassicTheme && window.toggleClassicTheme()">
                 <div class="fmenu-icon" style="background:var(--gold-soft,rgba(182,141,64,.14))"><i class="fas fa-moon" style="color:var(--gold,#B68D40)"></i></div>
                 <div class="fmenu-txt">
-                    <div class="fmenu-title" id="fmenuThemeTitle">مظهر العرض: الكحلي والرمال ⚓</div>
-                    <div class="fmenu-desc" id="fmenuThemeDesc">اضغط للتبديل إلى الليل الهادئ</div>
+                    <div class="fmenu-title" id="fmenuThemeTitle">مظهر العرض: النهاري ☀️</div>
+                    <div class="fmenu-desc" id="fmenuThemeDesc">اضغط للتبديل إلى الوضع الليلي</div>
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.dlgAlert('ميزة الربح من المنشورات قريباً! 🚀','info','قريباً')">
+            <div class="fmenu-card" onclick="window.dlgAlert('ميزة الربح من المنشورات قريباً! 🚀','info','قريباً')">
                 <div class="fmenu-icon" style="background:#f5f3ff"><i class="fas fa-money-bill-wave" style="color:#7c3aed"></i></div>
                 <div class="fmenu-txt">
                     <div class="fmenu-title">الربح من المنشورات <span class="fmenu-badge" style="background:#7c3aed">قريباً</span></div>
@@ -2132,7 +2186,7 @@ window.openFullMenu = () => {
                 </div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.dlgAlert('برنامج الإحالات قريباً! 🚀','info','قريباً')">
+            <div class="fmenu-card" onclick="window.dlgAlert('برنامج الإحالات قريباً! 🚀','info','قريباً')">
                 <div class="fmenu-icon" style="background:#fff1f2"><i class="fas fa-gift" style="color:#ef4444"></i></div>
                 <div class="fmenu-txt">
                     <div class="fmenu-title">برنامج الإحالات <span class="fmenu-badge" style="background:#ef4444">قريباً</span></div>
@@ -2142,23 +2196,23 @@ window.openFullMenu = () => {
             </div>
 
             <div class="fmenu-section-title">المجتمع</div>
-            <div class="fmenu-card" onclick="window.closeFullMenu();window.openCommunitiesModal()">
+            <div class="fmenu-card" onclick="window.openCommunitiesModal()">
                 <div class="fmenu-icon" style="background:#f0f9ff"><i class="fas fa-users-cog" style="color:#0891b2"></i></div>
                 <div class="fmenu-txt"><div class="fmenu-title">مجتمعاتي</div><div class="fmenu-desc">تصفّح وإدارة مجتمعاتك</div></div>
                 <i class="fas fa-chevron-left fmenu-chevron"></i>
             </div>
 
             <div style="margin-top:24px">
-                <div class="fmenu-card" onclick="window.closeFullMenu();window.logoutUser()" style="border-color:#fecaca">
+                <div class="fmenu-card" onclick="window.logoutUser()" style="border-color:#fecaca">
                     <div class="fmenu-icon" style="background:#fef2f2"><i class="fas fa-sign-out-alt" style="color:#ef4444"></i></div>
                     <div class="fmenu-txt"><div class="fmenu-title" style="color:#ef4444">تسجيل الخروج</div><div class="fmenu-desc">الخروج من حسابك</div></div>
                 </div>
             </div>
-            <div style="text-align:center;color:#94a3b8;font-size:11px;margin-top:24px;padding-bottom:30px">مجتمعنا © 2025</div>
+            <div style="text-align:center;color:#94a3b8;font-size:11px;margin-top:24px;padding-bottom:12px">مجتمعنا © 2026</div>
         </div>`;
         document.body.appendChild(ov);
     }
-    // تحديث بيانات المستخدم
+    // تحديث بيانات المستخدم وحالة الإشعارات والمظهر عند كل فتح
     const u = window.currentUser;
     if (u) {
         const d = window.allUsersData?.[u] || {};
@@ -2167,15 +2221,31 @@ window.openFullMenu = () => {
         const av = document.getElementById('fullMenuAvatar');
         if (nm) nm.innerText = d.displayName || d.name || u;
         if (hd) hd.innerText = '@' + u;
-        if (av && d.profilePic) av.src = d.profilePic;
+        if (av) av.src = (window.getUserAvatar ? window.getUserAvatar(u) : (d.profilePic || 'avatar-male.jpg'));
+    }
+    const pushOn = (window.isNativeAndroidApp?.() || ('Notification' in window && Notification.permission === 'granted')) && localStorage.getItem('mogtam3_push_ok') === '1';
+    const pb = document.getElementById('fmenuPushBadge');
+    if (pb) {
+        pb.textContent = pushOn ? 'مفعّلة' : 'تفعيل';
+        pb.style.background = pushOn ? '#10b981' : '#0E7490';
+    }
+    const sd = document.getElementById('fmenuSoundDesc');
+    if (sd && Array.isArray(window.NOTIF_SOUNDS) && typeof window.getNotifSoundId === 'function') {
+        const curSnd = window.NOTIF_SOUNDS.find(s => s.id === window.getNotifSoundId()) || window.NOTIF_SOUNDS[0];
+        if (curSnd) sd.textContent = 'الحالي: ' + curSnd.name;
+    }
+    if (typeof window.getClassicTheme === 'function') {
+        const isNight = window.getClassicTheme() === 'midnight';
+        const ft = document.getElementById('fmenuThemeTitle');
+        const fd = document.getElementById('fmenuThemeDesc');
+        if (ft) ft.textContent = `مظهر العرض: ${isNight ? 'الليلي 🌙' : 'النهاري ☀️'}`;
+        if (fd) fd.textContent = `اضغط للتبديل إلى ${isNight ? 'الوضع النهاري' : 'الوضع الليلي'}`;
     }
     ov.style.display = 'block';
+    ov.classList.add('open');
+    ov.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-};
-window.closeFullMenu = () => {
-    const ov = document.getElementById('fullMenuOverlay');
-    if (ov) ov.style.display = 'none';
-    document.body.style.overflow = '';
+    document.getElementById('mobNavAccountBtn')?.classList.add('active');
 };
 
 // إعادة توجيه toggleDropdown للقائمة الجديدة عند استدعائها للقائمة الشخصية
@@ -6775,10 +6845,6 @@ window._handleRouting = handleRouting;
         mobileUserMenuDropdown: {
             isOpen: (el) => el.style.display && el.style.display !== 'none',
             close: () => { let el = document.getElementById('mobileUserMenuDropdown'); if (el) el.style.display = 'none'; }
-        },
-        fullMenuOverlay: {
-            isOpen: (el) => el.style.display && el.style.display !== 'none',
-            close: () => { if (window.closeFullMenu) window.closeFullMenu(); }
         },
         fbCommentsSheet: {
             isOpen: (el) => el.classList.contains('open'),
