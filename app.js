@@ -2384,7 +2384,7 @@ window.saveUserInterests = () => {
     });
 };
 
-function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(60)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window.renderReelsTopBar();
+function listenToPosts() { onValue(query(ref(db,'posts'), orderByChild('timestamp'), limitToLast(60)), s => { let l = []; if(s.exists()){ s.forEach(c => { let p=c.val(); if(!p || c.key.startsWith('pm_') || !p.author) return; p.id=c.key; window.postCache[p.id]=p; if(!p.isNewsBot) l.push(p); }); l.sort((a,b) => b.timestamp - a.timestamp); } window.allPosts = l; window._postsDataLoaded = true; window.renderReelsTopBar();
         if(window.isInitialLoad){
             // ── أول تحميل — اعرض كل المنشورات ──
             window.renderedPostIds = new Set(l.map(p=>p.id));
@@ -3062,7 +3062,11 @@ function renderFeed() {
     final = _diversifyFeedItems(final);
 
     let sliced = final.slice(0, window.feedLim || 5);
-    const _obSig = isColdStart
+    const _welcomeReady = Boolean(window._followDataLoaded && window._postsDataLoaded);
+    if (_welcomeReady && !isColdStart && window.currentUser) {
+        try { localStorage.setItem('mogtam3_welcome_done_' + window.currentUser, '1'); } catch (_) {}
+    }
+    const _obSig = (isColdStart && _welcomeReady)
         ? `cs:${(window.allPosts || []).some(p => p && p.author === window.currentUser && !p.isNewsBot) ? 1 : 0}:${(meData.profilePic && !(window.isDefaultAvatarUrl && window.isDefaultAvatarUrl(meData.profilePic))) ? 1 : 0}:${(myLoc.city || myLoc.country) ? 1 : 0}:${totalFollowing}:`
         : '';
     let newIds = _obSig + sliced.map(v => v.p.id).join(',');
@@ -3088,8 +3092,8 @@ function renderFeed() {
         }
     }
 
-    // بطاقة الترحيب للعضو الجديد (تختفي تلقائياً بعد متابعة 3 حسابات)
-    if (isColdStart && mode !== 'following') {
+    // بطاقة الترحيب للعضو الجديد (لا تظهر قبل تحميل البيانات الحقيقية، وتختفي للأبد بعد إتمام الخطوات أو متابعة 3 حسابات)
+    if (_welcomeReady && isColdStart && mode !== 'following') {
         h += createNewUserWelcomeWidget(totalFollowing, myLoc);
     }
     const nearbyWidgetHtml = createNearbyFriendsWidget();
@@ -5155,10 +5159,15 @@ function listenToFriendRequests() {
 }
 function listenToFollowData() {
     onValue(ref(db, `following/${window.currentUser}`), s => {
+        const wasLoaded = !!window._followDataLoaded;
         window.currentFollowing = s.exists() ? s.val() : {};
+        window._followDataLoaded = true;
         renderRequests();
         window.renderNewsChannels?.();
         window.renderRSChannels?.();
+        if (!wasLoaded && window._postsDataLoaded && typeof renderFeed === 'function') {
+            renderFeed();
+        }
         const openProfile = document.getElementById('profileModalEnhanced');
         if (openProfile && openProfile.classList.contains('show') && window.currentProfileUser && window.allUsersData[window.currentProfileUser]) window.renderProfileData(window.currentProfileUser, window.allUsersData[window.currentProfileUser]);
     });
@@ -5460,14 +5469,19 @@ window.sendMessagesPageMedia = async (e, type) => {
 };
 
 window.dismissNewUserWelcome = () => {
-    try { localStorage.setItem('mogtam3_welcome_dismissed', '1'); } catch (_) {}
+    try {
+        if (window.currentUser) localStorage.setItem('mogtam3_welcome_done_' + window.currentUser, '1');
+        else localStorage.setItem('mogtam3_welcome_dismissed', '1');
+    } catch (_) {}
     document.getElementById('newUserWelcomeCard')?.remove();
 };
 
 function createNewUserWelcomeWidget(followingCount, myLoc) {
-    if (!window.currentUser) return '';
-    try { if (localStorage.getItem('mogtam3_welcome_dismissed') === '1') return ''; } catch (_) {}
+    if (!window.currentUser || !window._followDataLoaded || !window._postsDataLoaded) return '';
     const me = window.currentUser;
+    try {
+        if (localStorage.getItem('mogtam3_welcome_done_' + me) === '1') return '';
+    } catch (_) {}
     const meData = window.allUsersData?.[me] || {};
     const name = window.getDisplayName(me);
 
@@ -5512,7 +5526,10 @@ function createNewUserWelcomeWidget(followingCount, myLoc) {
     ];
 
     const doneCount = steps.filter(s => s.done).length;
-    if (doneCount >= steps.length) return '';
+    if (doneCount >= steps.length) {
+        try { localStorage.setItem('mogtam3_welcome_done_' + me, '1'); } catch (_) {}
+        return '';
+    }
     const nextStep = steps.find(s => !s.done) || steps[steps.length - 1];
     const pct = Math.round((doneCount / steps.length) * 100);
     const chipsHtml = steps.map(s => `<span class="welcome-step-chip${s.done ? ' is-done' : ''}"><i class="fas ${s.done ? 'fa-check-circle' : 'fa-circle'}"></i> ${s.chip}</span>`).join('');
