@@ -392,7 +392,14 @@ window.logoutUser = () => {
 window.restoreSession = () => new Promise(resolve => {
     let settled = false;
     const done = (val) => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } };
-    const timer = setTimeout(() => { try { unsub(); } catch (_) {} done(null); }, 12000);
+    const timer = setTimeout(() => {
+        try { unsub(); } catch (_) {}
+        const cache = readSessionCache();
+        if (cache && cache.handle && cache.data && !cache.data.banned) {
+            return done({ handle: cache.handle, data: cache.data });
+        }
+        done(null);
+    }, 4500);
     const unsub = onAuthStateChanged(auth, async (user) => {
         try { unsub(); } catch (_) {}
         if (!user) {

@@ -2,6 +2,10 @@
   "appId": "com.mogtam3.app",
   "appName": "مجتمعنا",
   "webDir": "www",
+  "backgroundColor": "#FFFFFF",
+  "android": {
+    "backgroundColor": "#FFFFFF"
+  },
   "server": {
     "url": "https://mogtam3.vercel.app",
     "cleartext": false,
