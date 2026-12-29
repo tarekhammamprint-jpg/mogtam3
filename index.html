@@ -1319,18 +1319,78 @@ body { padding-top: var(--nav-h, 60px) !important; }
 </script>
 <script type="module" src="video-call.js?v=20261223-pro7"></script>
 <script>
-/* شريط تمرير واحد: عند فتح أي صفحة/نافذة (.modal.show) يُقفل تمرير الصفحة الخلفية فلا يظهر شريطان */
+/* حارس التمرير الموحّد: يمنع تجمّد الشاشة نهائياً بعد إغلاق أو حذف أي نافذة/مودال/صفحة */
 (function () {
   var root = document.documentElement, raf = 0;
-  function sync() { raf = 0; root.classList.toggle('modal-open', !!document.querySelector('.modal.show')); }
+  var OVERLAY_IDS = ['fullMenuOverlay', 'walletPage', 'fbMediaViewer', 'profileModalEnhanced', 'shareOverlay', 'privacyModal', 'aboutModal', 'cpLightbox', 'chatImgGalleryModal', 'soundPickerModal'];
+  function isVisibleEl(el) {
+    if (!el || !el.isConnected) return false;
+    var cs = window.getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+  }
+  function hasBlockingOverlay() {
+    var modals = document.querySelectorAll('.modal.show');
+    for (var i = 0; i < modals.length; i++) {
+      if (isVisibleEl(modals[i])) return true;
+    }
+    for (var j = 0; j < OVERLAY_IDS.length; j++) {
+      var el = document.getElementById(OVERLAY_IDS[j]);
+      if (!el) continue;
+      if (OVERLAY_IDS[j] === 'fullMenuOverlay') {
+        if (el.classList.contains('open') && isVisibleEl(el)) return true;
+      } else if (OVERLAY_IDS[j] === 'profileModalEnhanced') {
+        if (el.classList.contains('show') && isVisibleEl(el)) return true;
+      } else if (isVisibleEl(el)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  function sync() {
+    raf = 0;
+    if (window.location.hash !== '#/messages' && document.body.classList.contains('messages-route-open')) {
+      document.body.classList.remove('messages-route-open');
+    }
+    var locked = hasBlockingOverlay();
+    root.classList.toggle('modal-open', locked);
+    if (!locked) {
+      if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+      if (root.style.overflow === 'hidden') root.style.overflow = '';
+    }
+  }
+  function schedule() { if (!raf) raf = requestAnimationFrame(sync); }
+  window.syncPageScrollLock = sync;
   new MutationObserver(function (muts) {
-    for (var i = 0; i < muts.length; i++) { var t = muts[i].target; if (t.classList && t.classList.contains('modal')) { if (!raf) raf = requestAnimationFrame(sync); return; } }
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (raf) return;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') { schedule(); return; }
+      var t = m.target;
+      if (t === document.body || t === root || (t.classList && t.classList.contains('modal')) || (t.id && OVERLAY_IDS.indexOf(t.id) !== -1)) {
+        schedule();
+        return;
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+  window.addEventListener('hashchange', schedule);
+  window.addEventListener('popstate', schedule);
+  function unlockOnGesture() {
+    if (window.location.hash !== '#/messages' && document.body.classList.contains('messages-route-open')) {
+      document.body.classList.remove('messages-route-open');
+    }
+    if (!hasBlockingOverlay()) {
+      if (root.classList.contains('modal-open')) root.classList.remove('modal-open');
+      if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+      if (root.style.overflow === 'hidden') root.style.overflow = '';
+    }
+  }
+  document.addEventListener('touchstart', unlockOnGesture, { passive: true, capture: true });
+  document.addEventListener('wheel', unlockOnGesture, { passive: true, capture: true });
   sync();
 })();
 </script>
 <script src="composer-rich.js?v=20261223-rc3"></script>
-<script type="module" src="app.js?v=20261224-pro57"></script>
+<script type="module" src="app.js?v=20261224-pro58"></script>
 <script type="module" src="paid-communities.js?v=20261223-sec1"></script>
 <script type="module" src="community-experience.js?v=20261028-preview"></script>
 <script type="module" src="community-pro.js?v=20261223-pro7"></script>

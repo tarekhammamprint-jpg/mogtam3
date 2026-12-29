@@ -681,6 +681,11 @@ function handleRouting() {
     
     if(hash === '' || hash === '#/') { 
         if(!window.currentUser) return window.location.replace('#/login'); 
+        document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+        if (typeof window.stopAllReelsVideos === 'function') window.stopAllReelsVideos();
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+        window.syncPageScrollLock?.();
         if (!window.restoreRouteScrollPosition?.()) window.scrollTo({top:0, behavior:'auto'}); 
     } 
     else if(hash.startsWith('#/@')) {
@@ -1114,6 +1119,11 @@ window.refreshHome = (force = false) => {
             resetIndicator(el);
         }
         pullDist = 0;
+    }, { passive: true });
+    document.addEventListener('touchcancel', () => {
+        pulling = false;
+        pullDist = 0;
+        resetIndicator(document.getElementById('ptrIndicator'));
     }, { passive: true });
 })();
 
