@@ -2,7 +2,7 @@ import { ref, set, get, update, push, remove, onValue, query, orderByChild, limi
 import { db } from "./firebase-config.js?v=20261223-sec6";
 import "./auth.js?v=20261223-pro12";
 import "./communities.js?v=20261223-pro7";
-import "./chat.js?v=20261224-pro8";
+import "./chat.js?v=20261224-pro9";
 import "./video-call.js?v=20261223-pro7";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
@@ -5300,9 +5300,10 @@ window.openMessagesPageChat = (t) => {
                 let ci = '';
                 if (mc === 'me') { if (m.read) ci = '<i class="fas fa-check-double" style="color:#38bdf8;opacity:1;margin-right:4px;"></i>'; else if (to) ci = '<i class="fas fa-check-double" style="color:#cbd5e1;opacity:0.9;margin-right:4px;"></i>'; else ci = '<i class="fas fa-check" style="color:#cbd5e1;opacity:0.9;margin-right:4px;"></i>'; }
                 let th = `<div style="font-size:10px;opacity:0.9;margin-top:4px;display:flex;align-items:center;justify-content:${mc === 'me' ? 'flex-end' : 'flex-start'};gap:4px;">${ci} ${ts}</div>`;
-                let co = m.text || '';
-                if (m.image) co = `<img src="${m.image}" style="max-width:100%;border-radius:10px;margin-bottom:5px;cursor:pointer;" onclick="window.open('${m.image}','_blank')"><br>${co}`;
-                if (m.video) co = `<video src="${m.video}" controls style="max-width:100%;border-radius:10px;margin-bottom:5px;background:#1e293b;"></video><br>${co}`;
+                let textPart = m.text || '';
+                let mediaPart = window.renderChatMediaImagesHTML ? window.renderChatMediaImagesHTML(m) : (m.image ? `<img src="${m.image}" style="max-width:100%;border-radius:10px;margin-bottom:5px;cursor:pointer;" onclick="window.open('${m.image}','_blank')">` : '');
+                if (m.video) mediaPart += `<video src="${m.video}" controls style="max-width:100%;border-radius:10px;margin-bottom:5px;background:#1e293b;"></video>`;
+                let co = mediaPart ? `${mediaPart}${textPart ? `<div class="chat-media-caption">${textPart}</div>` : ''}` : textPart;
                 h += `<div class="msg ${mc}">${co}${th}</div>`;
             });
         }
@@ -5360,22 +5361,12 @@ window.sendMessagesPageMessage = () => {
 };
 
 window.sendMessagesPageMedia = async (e, type) => {
-    let f = e.target.files[0];
-    if (!f || !window.mpCurrentTarget) return;
-    if (type === 'video' && f.size > 50 * 1024 * 1024) return window.dlgAlert('الفيديو كبير جداً! الحد الأقصى 50 ميجا.', 'warning', 'تنبيه');
-    let t = window.mpCurrentTarget, r = [window.currentUser, t].sort().join('_'), n = Date.now();
-    try {
-        let url = await window.uploadToCloudinary(f, type);
-        let d = {sender: window.currentUser, timestamp: n, read: false};
-        if (type === 'image') d.image = url; else d.video = url;
-        push(ref(db, `chats/${r}`), d).then(() => {
-            update(ref(db, `recentChats/${window.currentUser}`), {[t]: n});
-            update(ref(db, `recentChats/${t}`), {[window.currentUser]: n});
-            let ur = ref(db, `unreadChats/${t}/${window.currentUser}`);
-            get(ur).then(s => set(ur, (s.exists() ? s.val() : 0) + 1));
-        });
-    } catch (err) {
-        window.dlgAlert('فشل رفع الملف، يرجى المحاولة مجدداً.', 'danger', 'خطأ');
+    const files = Array.from(e.target?.files || []);
+    const t = window.mpCurrentTarget;
+    if (e.target) e.target.value = '';
+    if (!files.length || !t) return;
+    if (typeof window._uploadAndSendChatMedia === 'function') {
+        await window._uploadAndSendChatMedia(files, type, t, 'mpMessages', 'mpChatInput');
     }
 };
 
