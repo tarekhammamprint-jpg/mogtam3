@@ -1,6 +1,6 @@
 /**
  * mogtam3-push — Cloudflare Worker لإرسال إشعارات Web Push الحقيقية (VAPID + RFC 8291 aes128gcm)
- * يعمل على أندرويد (Chrome / PWA / TWA APK) وآيفون (iOS 16.4+ PWA) والكمبيوتر حتى عند إغلاق التطبيق تماماً.
+ * وإشعارات أندرويد الأصلية (Native FCM HTTP v1) مع ضمان ربط كل جهاز بحساب واحد نشط فقط.
  */
 
 const CORS = {
@@ -71,24 +71,80 @@ async function getFirebaseToken(saJson) {
   return _fbToken;
 }
 
-async function verifyCaller(request, env) {
+/** يتحقق من هوية المتصل ويعيد اسم حسابه الموثّق في RTDB أو null */
+async function getVerifiedCaller(request, env) {
   const m = String(request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
-  if (!m) return false;
+  if (!m) return null;
   const idToken = m[1].trim();
   try {
     const parts = idToken.split('.');
-    if (parts.length !== 3) return false;
+    if (parts.length !== 3) return null;
     const payload = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
     const uid = payload.user_id || payload.sub;
-    if (!uid || (payload.exp && payload.exp < Math.floor(Date.now() / 1000))) return false;
+    if (!uid || (payload.exp && payload.exp < Math.floor(Date.now() / 1000))) return null;
     const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
     const r = await fetch(`${dbUrl}/uidNames/${encodeURIComponent(uid)}.json?auth=${encodeURIComponent(idToken)}`);
-    if (!r.ok) return false;
+    if (!r.ok) return null;
     const uname = await r.json();
-    return Boolean(uname && typeof uname === 'string');
+    return (uname && typeof uname === 'string') ? uname : null;
   } catch (_) {
-    return false;
+    return null;
   }
+}
+
+/** يضمن أن معرّف الجهاز (FCM أو WebPush) مرتبط بحساب واحد فقط ويحذفه من أي حساب سابق على نفس الهاتف */
+async function claimExclusiveToken(dbUrl, adminToken, kind, tokenId, ownerHandle) {
+  if (!tokenId || !ownerHandle) return 0;
+  const cleanId = String(tokenId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (!cleanId) return 0;
+  const nodeName = kind === 'fcm' ? 'fcmTokens' : 'pushSubscriptions';
+  const authHdr = { Authorization: `Bearer ${adminToken}` };
+  let cleaned = 0;
+
+  // 1) تحقق سريع من المالك المسجل سابقاً
+  const ownerUrl = `${dbUrl}/deviceTokenOwners/${kind}/${encodeURIComponent(cleanId)}.json`;
+  const prevRes = await fetch(ownerUrl, { headers: authHdr }).catch(() => null);
+  const prevOwner = (prevRes && prevRes.ok) ? await prevRes.json().catch(() => null) : null;
+
+  if (prevOwner && typeof prevOwner === 'string' && prevOwner !== ownerHandle) {
+    await fetch(`${dbUrl}/${nodeName}/${encodeURIComponent(prevOwner)}/${encodeURIComponent(cleanId)}.json`, {
+      method: 'DELETE',
+      headers: authHdr
+    }).catch(() => {});
+    cleaned++;
+  }
+
+  // 2) إذا لم يكن مسجلاً في deviceTokenOwners بعد (حساب قديم سجل خروج قبل التحديث)، امسح أي نسخ متبقية لنفس الجهاز
+  if (!prevOwner || prevOwner !== ownerHandle) {
+    const allRes = await fetch(`${dbUrl}/${nodeName}.json`, { headers: authHdr }).catch(() => null);
+    if (allRes && allRes.ok) {
+      const allUsers = await allRes.json().catch(() => null);
+      if (allUsers && typeof allUsers === 'object') {
+        const dels = [];
+        for (const [u, map] of Object.entries(allUsers)) {
+          if (u !== ownerHandle && map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, cleanId)) {
+            dels.push(
+              fetch(`${dbUrl}/${nodeName}/${encodeURIComponent(u)}/${encodeURIComponent(cleanId)}.json`, {
+                method: 'DELETE',
+                headers: authHdr
+              }).catch(() => {})
+            );
+            cleaned++;
+          }
+        }
+        if (dels.length) await Promise.all(dels);
+      }
+    }
+  }
+
+  // 3) تثبيت المالك الحالي للجهاز
+  await fetch(ownerUrl, {
+    method: 'PUT',
+    headers: { ...authHdr, 'Content-Type': 'application/json' },
+    body: JSON.stringify(ownerHandle)
+  }).catch(() => {});
+
+  return cleaned;
 }
 
 async function hkdf(salt, ikm, info, length) {
@@ -148,15 +204,70 @@ export default {
       });
     }
 
+    // ربط معرّف هذا الجهاز بالحساب المسجل دخول حالياً فقط وحذفه من أي حسابات سابقة على نفس الهاتف
+    if (url.pathname === '/push/claim' && request.method === 'POST') {
+      const caller = await getVerifiedCaller(request, env);
+      if (!caller) return J({ ok: false, error: 'unauthorized' }, 401);
+      let body;
+      try { body = await request.json(); } catch (_) { return J({ ok: false, error: 'bad_json' }, 400); }
+      try {
+        const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
+        const token = await getFirebaseToken(env.FIREBASE_SERVICE_ACCOUNT);
+        let cleaned = 0;
+        if (body.fcmTokenId) cleaned += await claimExclusiveToken(dbUrl, token, 'fcm', body.fcmTokenId, caller);
+        if (body.webSubId) cleaned += await claimExclusiveToken(dbUrl, token, 'web', body.webSubId, caller);
+        return J({ ok: true, owner: caller, cleaned });
+      } catch (e) {
+        return J({ ok: false, error: String(e?.message || e) }, 500);
+      }
+    }
+
+    // فك ارتباط الجهاز عند تسجيل الخروج
+    if (url.pathname === '/push/unclaim' && request.method === 'POST') {
+      const caller = await getVerifiedCaller(request, env);
+      if (!caller) return J({ ok: false, error: 'unauthorized' }, 401);
+      let body;
+      try { body = await request.json(); } catch (_) { return J({ ok: false, error: 'bad_json' }, 400); }
+      try {
+        const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
+        const token = await getFirebaseToken(env.FIREBASE_SERVICE_ACCOUNT);
+        const authHdr = { Authorization: `Bearer ${token}` };
+        const ops = [];
+        if (body.fcmTokenId) {
+          const id = String(body.fcmTokenId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          if (id) {
+            ops.push(fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(caller)}/${encodeURIComponent(id)}.json`, { method: 'DELETE', headers: authHdr }).catch(() => {}));
+            ops.push(fetch(`${dbUrl}/deviceTokenOwners/fcm/${encodeURIComponent(id)}.json`, { method: 'DELETE', headers: authHdr }).catch(() => {}));
+          }
+        }
+        if (body.webSubId) {
+          const id = String(body.webSubId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          if (id) {
+            ops.push(fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(caller)}/${encodeURIComponent(id)}.json`, { method: 'DELETE', headers: authHdr }).catch(() => {}));
+            ops.push(fetch(`${dbUrl}/deviceTokenOwners/web/${encodeURIComponent(id)}.json`, { method: 'DELETE', headers: authHdr }).catch(() => {}));
+          }
+        }
+        await Promise.all(ops);
+        return J({ ok: true });
+      } catch (e) {
+        return J({ ok: false, error: String(e?.message || e) }, 500);
+      }
+    }
+
     if (url.pathname === '/push/send' && request.method === 'POST') {
-      if (!(await verifyCaller(request, env))) return J({ ok: false, error: 'unauthorized' }, 401);
+      const caller = await getVerifiedCaller(request, env);
+      if (!caller) return J({ ok: false, error: 'unauthorized' }, 401);
       let body;
       try { body = await request.json(); } catch (_) { return J({ ok: false, error: 'bad_json' }, 400); }
 
       const to = String(body.to || '').trim();
-      if (!to) return J({ ok: false, error: 'missing_target' }, 400);
+      if (!to || to === caller) return J({ ok: true, skipped: 'self_or_empty' });
+
+      const excludeFcmId = String(body.excludeFcmId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      const excludeSubId = String(body.excludeSubId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
       const payload = {
+        to,
         title: String(body.title || 'مجتمعنا').slice(0, 90),
         body: String(body.body || 'لديك إشعار جديد').slice(0, 200),
         icon: (body.icon && /^https?:\/\//i.test(body.icon)) ? body.icon : 'https://mogtam3.vercel.app/icons/icon-192.png',
@@ -168,20 +279,30 @@ export default {
       try {
         const dbUrl = String(env.FIREBASE_DB_URL || 'https://mogtam3-1b98f-default-rtdb.firebaseio.com').replace(/\/$/, '');
         const token = await getFirebaseToken(env.FIREBASE_SERVICE_ACCOUNT);
+        const authHdr = { Authorization: `Bearer ${token}` };
         const [fcmRes, subRes] = await Promise.all([
-          fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}.json`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}.json`, { headers: { Authorization: `Bearer ${token}` } })
+          fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}.json`, { headers: authHdr }),
+          fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}.json`, { headers: authHdr })
         ]);
         const fcmMap = fcmRes.ok ? (await fcmRes.json()) : null;
         const subs = subRes.ok ? (await subRes.json()) : null;
 
         let fcmSent = 0, sent = 0, removed = 0;
 
-        // 1) إشعارات أندرويد الأصلية (Native FCM HTTP v1 — بدون Chrome وبدون تحذير سبام، بصوت وشعار منسدل)
+        // 1) إشعارات أندرويد الأصلية (Native FCM HTTP v1)
         if (fcmMap && typeof fcmMap === 'object') {
           const sa = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string' ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT) : env.FIREBASE_SERVICE_ACCOUNT;
           const projectId = sa.project_id || 'mogtam3-1b98f';
           for (const [tid, entry] of Object.entries(fcmMap).slice(0, 10)) {
+            // لا ترسل أبداً لنفس جهاز المُرسل (لو كان الحساب السابق ما زال عالقاً عليه) وامسحه فوراً
+            if (excludeFcmId && tid === excludeFcmId) {
+              removed++;
+              await fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}/${encodeURIComponent(tid)}.json`, {
+                method: 'DELETE',
+                headers: authHdr
+              }).catch(() => {});
+              continue;
+            }
             const devToken = typeof entry === 'string' ? entry : entry?.token;
             if (!devToken) continue;
             try {
@@ -196,6 +317,7 @@ export default {
                       body: payload.body
                     },
                     data: {
+                      to,
                       url: String(payload.url || '/'),
                       tag: String(payload.tag || '')
                     },
@@ -224,7 +346,7 @@ export default {
                   removed++;
                   await fetch(`${dbUrl}/fcmTokens/${encodeURIComponent(to)}/${encodeURIComponent(tid)}.json`, {
                     method: 'DELETE',
-                    headers: { Authorization: `Bearer ${token}` }
+                    headers: authHdr
                   }).catch(() => {});
                 }
               }
@@ -236,6 +358,14 @@ export default {
         if (subs && typeof subs === 'object') {
           const entries = Object.entries(subs).slice(0, 10);
           for (const [subId, sub] of entries) {
+            if (excludeSubId && subId === excludeSubId) {
+              removed++;
+              await fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}/${encodeURIComponent(subId)}.json`, {
+                method: 'DELETE',
+                headers: authHdr
+              }).catch(() => {});
+              continue;
+            }
             if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) continue;
             try {
               const encrypted = await encryptWebPush(payload, sub);
@@ -257,7 +387,7 @@ export default {
                 removed++;
                 await fetch(`${dbUrl}/pushSubscriptions/${encodeURIComponent(to)}/${encodeURIComponent(subId)}.json`, {
                   method: 'DELETE',
-                  headers: { Authorization: `Bearer ${token}` }
+                  headers: authHdr
                 }).catch(() => {});
               }
             } catch (_) {}

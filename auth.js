@@ -378,7 +378,15 @@ window.logoutUser = () => {
         window.dlgConfirm("هل تريد تسجيل الخروج؟", "تسجيل الخروج", "question", "خروج").then(async ok => {
             if(!ok) return;
             let user = window.currentUser;
-            try { await set(ref(db, `users/${user}/online`), false); } catch (_) {}
+            try {
+                await Promise.race([
+                    Promise.all([
+                        set(ref(db, `users/${user}/online`), false).catch(() => {}),
+                        window.unregisterCurrentDevicePush ? window.unregisterCurrentDevicePush(user) : Promise.resolve()
+                    ]),
+                    new Promise(r => setTimeout(r, 2500))
+                ]);
+            } catch (_) {}
             try { await signOut(auth); } catch (_) {}
             localStorage.removeItem('savedUser');
             localStorage.removeItem(SESSION_CACHE_KEY);

@@ -1,6 +1,6 @@
 import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js?v=20261223-sec6";
-import "./auth.js?v=20261224-pro13";
+import "./auth.js?v=20261224-pro14";
 import "./communities.js?v=20261223-pro7";
 import "./chat.js?v=20261224-pro9";
 import "./video-call.js?v=20261223-pro7";
@@ -1453,6 +1453,75 @@ function _urlB64ToUint8(base64String) {
     return out;
 }
 
+window.claimDevicePushToken = async ({ fcmTokenId = '', webSubId = '' } = {}) => {
+    try {
+        if (!window.currentUser || !window.PUSH_WORKER_URL || (!fcmTokenId && !webSubId)) return;
+        const { auth } = await import('./firebase-config.js?v=20261223-sec6');
+        const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+        if (!tok) return;
+        await fetch(`${window.PUSH_WORKER_URL}/push/claim`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+            body: JSON.stringify({ fcmTokenId, webSubId })
+        }).catch(() => {});
+    } catch (_) {}
+};
+
+window.unregisterCurrentDevicePush = async (userHandle) => {
+    try {
+        const u = userHandle || window.currentUser;
+        if (!u) return;
+        let fcmId = '';
+        let webSubId = '';
+        try {
+            fcmId = window._lastFcmTokenId || localStorage.getItem('mogtam3_fcm_token_id') || '';
+            webSubId = window._lastWebSubId || localStorage.getItem('mogtam3_push_sub_id') || '';
+        } catch (_) {}
+
+        // لو كان اشتراك الويب مسجلاً من قبل التحديث ولم يُحفظ معرّفه في localStorage بعد، نحسبه الآن
+        if (!webSubId && 'serviceWorker' in navigator && 'PushManager' in window) {
+            try {
+                const reg = await navigator.serviceWorker.getRegistration();
+                const sub = reg ? await reg.pushManager.getSubscription() : null;
+                const endpoint = sub?.toJSON?.()?.endpoint;
+                if (endpoint) {
+                    const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+                    webSubId = [...new Uint8Array(hashBuf)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+            } catch (_) {}
+        }
+
+        const tasks = [];
+        if (fcmId) {
+            tasks.push(remove(ref(db, `fcmTokens/${u}/${fcmId}`)).catch(() => {}));
+        }
+        if (webSubId) {
+            tasks.push(remove(ref(db, `pushSubscriptions/${u}/${webSubId}`)).catch(() => {}));
+        }
+        if ((fcmId || webSubId) && window.PUSH_WORKER_URL) {
+            tasks.push((async () => {
+                const { auth } = await import('./firebase-config.js?v=20261223-sec6');
+                const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+                if (!tok) return;
+                await fetch(`${window.PUSH_WORKER_URL}/push/unclaim`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+                    body: JSON.stringify({ fcmTokenId: fcmId, webSubId })
+                }).catch(() => {});
+            })().catch(() => {}));
+        }
+        if (window.isNativeAndroidApp()) {
+            try {
+                const PushNotifications = window.Capacitor.Plugins.PushNotifications;
+                if (typeof PushNotifications?.removeAllDeliveredNotifications === 'function') {
+                    tasks.push(PushNotifications.removeAllDeliveredNotifications().catch(() => {}));
+                }
+            } catch (_) {}
+        }
+        await Promise.all(tasks);
+    } catch (_) {}
+};
+
 window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
     try {
         if (!to || to === window.currentUser || !window.PUSH_WORKER_URL) return;
@@ -1460,6 +1529,11 @@ window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
         const tok = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
         if (!tok) return;
         const cleanTitle = String(title || 'مجتمعنا').replace(/[🔔✅⚠️🎉]/g, '').trim();
+        let excludeFcmId = '', excludeSubId = '';
+        try {
+            excludeFcmId = window._lastFcmTokenId || localStorage.getItem('mogtam3_fcm_token_id') || '';
+            excludeSubId = window._lastWebSubId || localStorage.getItem('mogtam3_push_sub_id') || '';
+        } catch (_) {}
         fetch(`${window.PUSH_WORKER_URL}/push/send`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
@@ -1469,7 +1543,9 @@ window.sendMobilePush = async (to, title, body, url = '/', tag = '') => {
                 body,
                 icon: 'https://mogtam3.vercel.app/icons/icon-192.png',
                 url,
-                tag
+                tag,
+                excludeFcmId,
+                excludeSubId
             })
         }).catch(() => {});
     } catch (_) {}
@@ -1495,8 +1571,14 @@ async function _saveNativeFcmToken(tokenValue) {
             platform: 'android',
             updatedAt: Date.now()
         });
+        window._lastFcmTokenId = tokenId;
         window._pendingFcmToken = null;
-        try { localStorage.setItem('mogtam3_push_ok', '1'); } catch (_) {}
+        try {
+            localStorage.setItem('mogtam3_push_ok', '1');
+            localStorage.setItem('mogtam3_fcm_token_id', tokenId);
+        } catch (_) {}
+        // فك ارتباط هذا الجهاز من أي حساب سابق كان مسجلاً عليه
+        window.claimDevicePushToken({ fcmTokenId: tokenId });
         document.getElementById('pushPermBanner')?.remove();
         return true;
     } catch (e) {
@@ -1535,6 +1617,8 @@ window._initNativeCapacitorPushListeners = () => {
         });
         PushNotifications.addListener('pushNotificationReceived', (notification) => {
             try {
+                const targetUser = notification?.data?.to;
+                if (targetUser && window.currentUser && targetUser !== window.currentUser) return;
                 const title = notification?.title || 'مجتمعنا';
                 const body = notification?.body || '';
                 const url = notification?.data?.url || '/';
@@ -1667,7 +1751,12 @@ window.subscribeToWebPush = async (showFeedback = false) => {
             ua: (navigator.userAgent || '').slice(0, 120),
             updatedAt: Date.now()
         });
-        try { localStorage.setItem('mogtam3_push_ok', '1'); } catch (_) {}
+        window._lastWebSubId = subId;
+        try {
+            localStorage.setItem('mogtam3_push_ok', '1');
+            localStorage.setItem('mogtam3_push_sub_id', subId);
+        } catch (_) {}
+        window.claimDevicePushToken({ webSubId: subId });
         document.getElementById('pushPermBanner')?.remove();
         if (showFeedback) {
             try {
