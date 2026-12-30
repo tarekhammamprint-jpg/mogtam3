@@ -204,6 +204,60 @@ export default {
       });
     }
 
+    // تنزيل آمن للصور والفيديوهات برأس Content-Disposition: attachment للعمل على تطبيق الأندرويد والمتصفح والكمبيوتر
+    if (url.pathname === '/media/download' && request.method === 'GET') {
+      const rawUrl = String(url.searchParams.get('url') || '').trim();
+      const rawName = String(url.searchParams.get('name') || 'mogtam3-media').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+      let target;
+      try {
+        target = new URL(rawUrl);
+      } catch (_) {
+        return J({ ok: false, error: 'invalid_url' }, 400);
+      }
+      if (target.protocol !== 'https:' && target.protocol !== 'http:') {
+        return J({ ok: false, error: 'invalid_protocol' }, 400);
+      }
+      const host = target.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^(\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+        host.includes(':')
+      ) {
+        return J({ ok: false, error: 'blocked_host' }, 403);
+      }
+      try {
+        const upstream = await fetch(target.toString(), {
+          redirect: 'follow',
+          headers: { 'User-Agent': 'Mogtam3MediaDownloader/1.0' }
+        });
+        if (!upstream.ok) return J({ ok: false, error: 'upstream_' + upstream.status }, 502);
+        const ct = String(upstream.headers.get('content-type') || 'application/octet-stream').toLowerCase();
+        if (!ct.startsWith('image/') && !ct.startsWith('video/') && !ct.includes('octet-stream')) {
+          return J({ ok: false, error: 'unsupported_media_type' }, 415);
+        }
+        let ext = 'jpg';
+        if (ct.includes('png')) ext = 'png';
+        else if (ct.includes('webp')) ext = 'webp';
+        else if (ct.includes('gif')) ext = 'gif';
+        else if (ct.includes('mp4')) ext = 'mp4';
+        else if (ct.includes('webm')) ext = 'webm';
+        const finalName = /\.[a-z0-9]{2,5}$/i.test(rawName) ? rawName : `${rawName}.${ext}`;
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            'Content-Type': ct.startsWith('image/') || ct.startsWith('video/') ? ct : 'image/jpeg',
+            'Content-Disposition': `attachment; filename="${finalName}"`,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=3600'
+          }
+        });
+      } catch (e) {
+        return J({ ok: false, error: String(e?.message || e) }, 502);
+      }
+    }
+
     // ربط معرّف هذا الجهاز بالحساب المسجل دخول حالياً فقط وحذفه من أي حسابات سابقة على نفس الهاتف
     if (url.pathname === '/push/claim' && request.method === 'POST') {
       const caller = await getVerifiedCaller(request, env);

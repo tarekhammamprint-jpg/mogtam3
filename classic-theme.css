@@ -2502,6 +2502,85 @@ body:has(#fbMediaViewer) .new-posts-btn {
 .chat-lb-prev { right: 14px; }
 .chat-lb-next { left: 14px; }
 
+/* ── أزرار تحميل الصور في جميع عوارض الصور (المنشورات، البروفايل، الرسائل، التعليقات) ── */
+.fb-media-download {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 12;
+  background: rgba(11, 31, 58, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 0.2s, transform 0.15s;
+}
+.fb-media-download:hover {
+  background: #0E7490;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.fb-media-download:active {
+  transform: scale(0.96);
+}
+.chat-lb-acts .chat-lb-dl-btn {
+  width: auto !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, #0E7490, #0891b2) !important;
+  color: #ffffff !important;
+  font-family: 'Cairo', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cmt-img-lb-bar {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  direction: rtl;
+  pointer-events: none;
+}
+.cmt-img-lb-bar button {
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(11, 31, 58, 0.86);
+  color: #ffffff;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cmt-img-lb-bar .cmt-lb-close {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+
 
 
 

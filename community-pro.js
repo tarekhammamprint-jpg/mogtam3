@@ -411,8 +411,10 @@ window.cpOpenMedia = (commId, postId, idx) => {
   const close = () => { box.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', key); };
   const show = () => {
     const it = items[i];
-    box.innerHTML = `<div class="stage">${it.t === 'i' ? `<img src="${esc(it.u)}">` : `<video src="${esc(it.u)}" controls autoplay playsinline></video>`}</div><button class="x"><i class="fas fa-times"></i></button>${items.length > 1 ? '<button class="p"><i class="fas fa-chevron-right"></i></button><button class="n"><i class="fas fa-chevron-left"></i></button>' : ''}<div class="c">${i + 1} / ${items.length}</div>`;
+    box.innerHTML = `<div class="stage">${it.t === 'i' ? `<img src="${esc(it.u)}">` : `<video src="${esc(it.u)}" controls autoplay playsinline></video>`}</div><button class="x" title="إغلاق"><i class="fas fa-times"></i></button><button class="dl" title="تحميل" style="top:16px;right:16px;width:auto;padding:0 14px;border-radius:999px;font-size:13px;font-weight:700;font-family:Cairo,sans-serif;display:inline-flex;align-items:center;gap:6px;"><i class="fas fa-download"></i> تحميل</button>${items.length > 1 ? '<button class="p"><i class="fas fa-chevron-right"></i></button><button class="n"><i class="fas fa-chevron-left"></i></button>' : ''}<div class="c">${i + 1} / ${items.length}</div>`;
     box.querySelector('.x').onclick = close;
+    const dl = box.querySelector('.dl');
+    if (dl) dl.onclick = (e) => { e.stopPropagation(); window.downloadMediaFile?.(it.u, `mogtam3-community-${Date.now()}`); };
     const pr = box.querySelector('.p'), nx = box.querySelector('.n');
     if (pr) pr.onclick = (e) => { e.stopPropagation(); i = (i - 1 + items.length) % items.length; show(); };
     if (nx) nx.onclick = (e) => { e.stopPropagation(); i = (i + 1) % items.length; show(); };

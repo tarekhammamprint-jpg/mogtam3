@@ -1,4 +1,4 @@
-import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { ref, get, set, update, push, onValue, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js";
 
 const DEFAULT_AVATAR = "avatar-male.jpg";
@@ -11,8 +11,16 @@ let chatTypingTimer = null;
 function roomWith(uid) { return [window.currentUser, uid].sort().join('_'); }
 function userName(uid) { return window.getDisplayName ? window.getDisplayName(uid) : uid; }
 
-// ── عارض ألبوم صور الرسائل الخاصة (بالتنقل والسحب) ──
+// ── عارض ألبوم صور الرسائل الخاصة (بالتنقل والسحب والتحميل) ──
 window._chatGalleryState = { urls: [], idx: 0 };
+window.downloadCurrentChatImage = () => {
+    const st = window._chatGalleryState;
+    const cur = st?.urls?.[st.idx] || st?.urls?.[0];
+    if (cur && typeof window.downloadMediaFile === 'function') {
+        window.downloadMediaFile(cur, `mogtam3-chat-${Date.now()}`);
+    }
+};
+
 window.openChatImageGallery = (urls, startIdx = 0) => {
     const list = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
     if (!list.length) return;
@@ -25,6 +33,7 @@ window.openChatImageGallery = (urls, startIdx = 0) => {
         <div class="chat-lb-top">
             <span class="chat-lb-cnt" id="chatLbCnt"></span>
             <div class="chat-lb-acts">
+                <button type="button" id="chatLbDownload" class="chat-lb-dl-btn" onclick="event.stopPropagation();window.downloadCurrentChatImage()" title="تحميل الصورة"><i class="fas fa-download"></i><span>تحميل</span></button>
                 <a id="chatLbOpen" target="_blank" rel="noopener" title="فتح بالحجم الكامل"><i class="fas fa-external-link-alt"></i></a>
                 <button type="button" onclick="window.closeChatImageGallery()" title="إغلاق"><i class="fas fa-times"></i></button>
             </div>
@@ -99,9 +108,9 @@ function touchConversation(uid, timestamp, pushBody) {
         window.sendMobilePush(uid, 'رسالة جديدة — مجتمعنا', body, '/#/messages', `chat-${window.currentUser}`);
     }
     return Promise.all([
-        update(ref(db, `recentChats/${window.currentUser}`), {[uid]: timestamp}),
-        update(ref(db, `recentChats/${uid}`), {[window.currentUser]: timestamp}),
-        get(ref(db, `unreadChats/${uid}/${window.currentUser}`)).then(s => set(ref(db, `unreadChats/${uid}/${window.currentUser}`), (s.exists() ? Number(s.val()) : 0) + 1))
+        update(ref(db, `recentChats/${window.currentUser}`), {[uid]: timestamp}).catch(() => {}),
+        update(ref(db, `recentChats/${uid}`), {[window.currentUser]: timestamp}).catch(() => {}),
+        set(ref(db, `unreadChats/${uid}/${window.currentUser}`), increment(1)).catch(() => {})
     ]);
 }
 
@@ -163,6 +172,7 @@ window._uploadAndSendChatMedia = async (files, type, uid, containerId, inputId) 
         statusEl.className = 'chat-uploading-pill';
         statusEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري رفع الفيديو...';
         if (box) { box.appendChild(statusEl); box.scrollTop = box.scrollHeight; }
+        let messageSent = false;
         try {
             const url = await window.uploadToCloudinary(f, 'video');
             const now = Date.now();
@@ -171,11 +181,12 @@ window._uploadAndSendChatMedia = async (files, type, uid, containerId, inputId) 
             const data = { sender: window.currentUser, video: url, timestamp: now, read: false };
             if (caption) data.text = caption;
             await push(ref(db, `chats/${roomWith(uid)}`), data);
+            messageSent = true;
             if (capInp && caption) capInp.value = '';
-            await touchConversation(uid, now, `أرسل ${userName(window.currentUser)} فيديو 🎬`);
+            touchConversation(uid, now, `أرسل ${userName(window.currentUser)} فيديو 🎬`).catch(() => {});
         } catch (e) {
             console.error(e);
-            window.dlgAlert?.('تعذر إرسال الفيديو، حاول مجدداً.', 'danger', 'خطأ');
+            if (!messageSent) window.dlgAlert?.('تعذر إرسال الفيديو، حاول مجدداً.', 'danger', 'خطأ');
         } finally {
             statusEl.remove();
         }
@@ -196,12 +207,17 @@ window._uploadAndSendChatMedia = async (files, type, uid, containerId, inputId) 
     statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري رفع الصور (1/${imgFiles.length})...`;
     if (box) { box.appendChild(statusEl); box.scrollTop = box.scrollHeight; }
 
+    let messageSent = false;
     try {
         const uploadedUrls = [];
         for (let i = 0; i < imgFiles.length; i++) {
             statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> جاري رفع الصور (${i + 1}/${imgFiles.length})...`;
-            const url = await window.uploadToCloudinary(imgFiles[i], 'image');
-            if (url) uploadedUrls.push(url);
+            try {
+                const url = await window.uploadToCloudinary(imgFiles[i], 'image');
+                if (url) uploadedUrls.push(url);
+            } catch (uploadErr) {
+                console.warn(`Image ${i + 1} upload failed:`, uploadErr);
+            }
         }
         if (!uploadedUrls.length) throw new Error('لم يتم رفع أي صورة');
         const now = Date.now();
@@ -216,14 +232,15 @@ window._uploadAndSendChatMedia = async (files, type, uid, containerId, inputId) 
         if (uploadedUrls.length > 1) data.images = uploadedUrls;
         if (caption) data.text = caption;
         await push(ref(db, `chats/${roomWith(uid)}`), data);
+        messageSent = true;
         if (capInp && caption) capInp.value = '';
         const pushTxt = uploadedUrls.length > 1
             ? `أرسل ${userName(window.currentUser)} ${uploadedUrls.length} صور 📷`
             : `أرسل ${userName(window.currentUser)} صورة 📷`;
-        await touchConversation(uid, now, pushTxt);
+        touchConversation(uid, now, pushTxt).catch(() => {});
     } catch (e) {
         console.error('sendChatMedia error:', e);
-        window.dlgAlert?.('تعذر إرسال الصور، حاول مجدداً.', 'danger', 'خطأ');
+        if (!messageSent) window.dlgAlert?.('تعذر إرسال الصور، حاول مجدداً.', 'danger', 'خطأ');
     } finally {
         statusEl.remove();
     }

@@ -1,8 +1,8 @@
-import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { ref, set, get, update, push, remove, onValue, query, orderByChild, limitToLast, equalTo, onDisconnect, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 import { db } from "./firebase-config.js?v=20261223-sec6";
 import "./auth.js?v=20261224-pro14";
 import "./communities.js?v=20261223-pro7";
-import "./chat.js?v=20261224-pro9";
+import "./chat.js?v=20261224-pro10";
 import "./video-call.js?v=20261223-pro7";
 import { COUNTRIES_DATA, COUNTRY_NAMES } from "./locations-data.js?v=20260728f";
 
@@ -898,11 +898,86 @@ window.cmtImgHTML = (url) => {
     if (!url || !/^https?:\/\//i.test(url)) return '';
     return `<img class="cmt-img" src="${String(url).replace(/"/g, '&quot;')}" loading="lazy" alt="صورة" onclick="event.stopPropagation();window.openCommentImage(this.src)" onerror="this.style.display='none'">`;
 };
+/* ═══ تحميل أي صورة/ملف وسائط على الهاتف (تطبيق أندرويد + متصفح) أو الكمبيوتر ═══ */
+window.downloadMediaFile = async (rawUrl, baseName = 'mogtam3-photo') => {
+    if (!rawUrl) return;
+    let fullUrl = String(rawUrl).trim();
+    try { fullUrl = new URL(fullUrl, window.location.href).href; } catch (_) {}
+    const safeName = String(baseName || 'mogtam3-photo').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
+    const workerBase = (window.PUSH_WORKER_URL || 'https://mogtam3-push.tarek-hammam-print.workers.dev').replace(/\/$/, '');
+    const dlProxyUrl = `${workerBase}/media/download?url=${encodeURIComponent(fullUrl)}&name=${encodeURIComponent(safeName)}`;
+
+    // 1) تطبيق الأندرويد الأصلي (Capacitor): فتح رابط التحميل الخارجي برأس Content-Disposition: attachment لتنزيل الصورة مباشرةً في ملفات الهاتف
+    if (window.isNativeAndroidApp && window.isNativeAndroidApp()) {
+        window.showToast?.('جاري التحميل', 'يتم حفظ الصورة على هاتفك...', 'icons/icon-192.png');
+        try {
+            window.open(dlProxyUrl, '_blank', 'noopener');
+        } catch (_) {
+            window.location.href = dlProxyUrl;
+        }
+        return;
+    }
+
+    // 2) متصفح الكمبيوتر أو الهاتف: جلب الصورة كـ Blob مع بديل عبر البروكسي عند حظر CORS ثم تنزيلها فوراً
+    window.showToast?.('جاري التحميل', 'يتم تجهيز الصورة للحفظ...', 'icons/icon-192.png');
+    try {
+        let res = null;
+        try {
+            const r1 = await fetch(fullUrl, { mode: 'cors' });
+            if (r1 && r1.ok) res = r1;
+        } catch (_) {}
+        if (!res) {
+            const r2 = await fetch(dlProxyUrl, { mode: 'cors' });
+            if (r2 && r2.ok) res = r2;
+        }
+        if (!res) throw new Error('fetch-failed');
+        const blob = await res.blob();
+        const mime = (blob.type || 'image/jpeg').toLowerCase();
+        let ext = 'jpg';
+        if (mime.includes('png')) ext = 'png';
+        else if (mime.includes('webp')) ext = 'webp';
+        else if (mime.includes('gif')) ext = 'gif';
+        else if (mime.includes('mp4')) ext = 'mp4';
+        else if (mime.includes('webm')) ext = 'webm';
+        const fileName = /\.[a-z0-9]{2,5}$/i.test(safeName) ? safeName : `${safeName}.${ext}`;
+
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            a.remove();
+            URL.revokeObjectURL(blobUrl);
+        }, 2500);
+        window.showToast?.('تم التحميل ✅', 'تم حفظ الصورة على جهازك بنجاح', 'icons/icon-192.png');
+    } catch (_) {
+        // بديل آمن ومضمون: التنزيل المباشر برأس attachment
+        const a = document.createElement('a');
+        a.href = dlProxyUrl;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 500);
+    }
+};
+
 window.openCommentImage = (src) => {
+    const safeSrc = String(src || '').replace(/"/g, '&quot;');
     const z = document.createElement('div');
-    z.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2147483647;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:10px';
-    z.innerHTML = `<img src="${String(src).replace(/"/g, '&quot;')}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px">`;
-    z.onclick = () => z.remove(); document.body.appendChild(z);
+    z.id = 'cmtImgLightbox';
+    z.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:2147483647;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:56px 12px 16px';
+    z.innerHTML = `<div class="cmt-img-lb-bar">
+        <button type="button" onclick="event.stopPropagation();window.downloadMediaFile('${safeSrc.replace(/'/g, "\\'")}', 'mogtam3-comment-'+Date.now())" title="تحميل الصورة"><i class="fas fa-download"></i> تحميل</button>
+        <button type="button" class="cmt-lb-close" onclick="event.stopPropagation();document.getElementById('cmtImgLightbox')?.remove()" title="إغلاق"><i class="fas fa-times"></i></button>
+    </div>
+    <img src="${safeSrc}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px" onclick="event.stopPropagation()">`;
+    z.onclick = (e) => { if (e.target === z) z.remove(); };
+    document.body.appendChild(z);
 };
 window.cmtPick = (input) => {
     const f = input.files && input.files[0]; input.value = ''; if (!f) return;
@@ -2705,7 +2780,8 @@ window.openMediaViewer = (items, startIdx, post) => {
             ${commentInput}
         </div>
         <div class="fb-media-main">
-            <button class="fb-media-close" onclick="window.closeMediaViewer()"><i class="fas fa-times"></i></button>
+            <button class="fb-media-close" onclick="window.closeMediaViewer()" title="إغلاق"><i class="fas fa-times"></i></button>
+            <button class="fb-media-download" id="fbMediaDownloadBtn" onclick="event.stopPropagation();window.downloadCurrentMediaViewer()" title="تحميل الصورة"><i class="fas fa-download"></i><span>تحميل</span></button>
             ${items.length > 1 ? `<button class="fb-media-nav fb-media-prev" onclick="window.mediaViewerNav(-1)"><i class="fas fa-chevron-right"></i></button>` : ''}
             <div id="fbMediaContent"></div>
             ${items.length > 1 ? `<button class="fb-media-nav fb-media-next" onclick="window.mediaViewerNav(1)"><i class="fas fa-chevron-left"></i></button>` : ''}
@@ -2716,10 +2792,14 @@ window.openMediaViewer = (items, startIdx, post) => {
                     <i class="${isLiked?'fas':'far'} fa-heart"></i>
                     <span class="lc-count">${likeCount||''}</span>
                 </button>
-            <button onclick="window.openMvCommentsSheet(true)">
-                <i class="far fa-comment"></i>
-                <span>${post.comments ? Object.keys(post.comments).length : 0} تعليق</span>
-            </button>
+                <button onclick="window.openMvCommentsSheet(true)">
+                    <i class="far fa-comment"></i>
+                    <span>${post.comments ? Object.keys(post.comments).length : 0} تعليق</span>
+                </button>
+                <button onclick="event.stopPropagation();window.downloadCurrentMediaViewer()" title="تحميل">
+                    <i class="fas fa-download"></i>
+                    <span>تحميل</span>
+                </button>
             </div>
         </div>
 
@@ -2781,6 +2861,12 @@ window._mvGoTo = (idx) => { window._mvIdx = idx; window._renderMVContent(); };
 window.mediaViewerNav = (dir) => {
     window._mvIdx = (window._mvIdx + dir + window._mvItems.length) % window._mvItems.length;
     window._renderMVContent();
+};
+window.downloadCurrentMediaViewer = () => {
+    const it = window._mvItems && window._mvItems[window._mvIdx];
+    if (it && it.u && typeof window.downloadMediaFile === 'function') {
+        window.downloadMediaFile(it.u, `mogtam3-photo-${Date.now()}`);
+    }
 };
 
 window.mvStartReply = (commentId, commentAuthor, commentAuthorName) => {
@@ -5530,10 +5616,9 @@ window.sendMessagesPageMessage = () => {
     clearTimeout(window.mpTypingTimeout);
     push(ref(db, `chats/${r}`), {sender: window.currentUser, text: t, timestamp: n, read: false}).then(() => {
         inp.value = '';
-        update(ref(db, `recentChats/${window.currentUser}`), {[tg]: n});
-        update(ref(db, `recentChats/${tg}`), {[window.currentUser]: n});
-        let ur = ref(db, `unreadChats/${tg}/${window.currentUser}`);
-        get(ur).then(s => set(ur, (s.exists() ? s.val() : 0) + 1));
+        update(ref(db, `recentChats/${window.currentUser}`), {[tg]: n}).catch(() => {});
+        update(ref(db, `recentChats/${tg}`), {[window.currentUser]: n}).catch(() => {});
+        set(ref(db, `unreadChats/${tg}/${window.currentUser}`), increment(1)).catch(() => {});
         window.sendMobilePush?.(tg, 'رسالة جديدة — مجتمعنا', `${window.getDisplayName(window.currentUser)}: ${t.slice(0, 90)}`, '/#/messages', `chat-${window.currentUser}`);
     });
 };
