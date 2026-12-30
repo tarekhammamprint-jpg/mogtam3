@@ -204,10 +204,11 @@ export default {
       });
     }
 
-    // تنزيل آمن للصور والفيديوهات برأس Content-Disposition: attachment للعمل على تطبيق الأندرويد والمتصفح والكمبيوتر
-    if (url.pathname === '/media/download' && request.method === 'GET') {
+    // تنزيل آمن للصور والفيديوهات برأس Content-Disposition: attachment واكتشاف الصيغة الحقيقية (JPG/PNG) من بايتات الملف
+    if ((url.pathname === '/media/download' || url.pathname.startsWith('/media/download/')) && request.method === 'GET') {
       const rawUrl = String(url.searchParams.get('url') || '').trim();
-      const rawName = String(url.searchParams.get('name') || 'mogtam3-media').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+      const pathTail = url.pathname.startsWith('/media/download/') ? decodeURIComponent(url.pathname.slice('/media/download/'.length)) : '';
+      const rawName = String(url.searchParams.get('name') || pathTail || 'mogtam3-photo').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 72) || 'mogtam3-photo';
       let target;
       try {
         target = new URL(rawUrl);
@@ -228,27 +229,56 @@ export default {
         return J({ ok: false, error: 'blocked_host' }, 403);
       }
       try {
-        const upstream = await fetch(target.toString(), {
-          redirect: 'follow',
-          headers: { 'User-Agent': 'Mogtam3MediaDownloader/1.0' }
-        });
+        // استدعاء مباشر عبر Service Binding لصور تليجرام (red-snowflake-1dad) لتفادي حظر Worker-to-Worker (Error 1042)
+        const upstream = (host === 'red-snowflake-1dad.tarek-hammam-print.workers.dev' && env.MEDIA_WORKER)
+          ? await env.MEDIA_WORKER.fetch(new Request(target.toString(), { method: 'GET' }))
+          : await fetch(target.toString(), {
+              redirect: 'follow',
+              headers: { 'User-Agent': 'Mogtam3MediaDownloader/1.0' }
+            });
         if (!upstream.ok) return J({ ok: false, error: 'upstream_' + upstream.status }, 502);
-        const ct = String(upstream.headers.get('content-type') || 'application/octet-stream').toLowerCase();
-        if (!ct.startsWith('image/') && !ct.startsWith('video/') && !ct.includes('octet-stream')) {
+
+        const buf = await upstream.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const headerCt = String(upstream.headers.get('content-type') || '').toLowerCase();
+
+        // اكتشاف الصيغة الحقيقية من Magic Bytes (لأن تليجرام يرجع application/octet-stream)
+        let mime = '';
+        let ext = '';
+        if (bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+          mime = 'image/jpeg'; ext = 'jpg';
+        } else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+          mime = 'image/png'; ext = 'png';
+        } else if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+          mime = 'image/gif'; ext = 'gif';
+        } else if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+          mime = 'image/webp'; ext = 'webp';
+        } else if (bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+          mime = 'video/mp4'; ext = 'mp4';
+        } else if (headerCt.startsWith('image/png')) {
+          mime = 'image/png'; ext = 'png';
+        } else if (headerCt.startsWith('image/jpeg') || headerCt.startsWith('image/jpg')) {
+          mime = 'image/jpeg'; ext = 'jpg';
+        } else if (headerCt.startsWith('image/webp')) {
+          mime = 'image/webp'; ext = 'webp';
+        } else if (headerCt.startsWith('image/gif')) {
+          mime = 'image/gif'; ext = 'gif';
+        } else if (headerCt.startsWith('video/')) {
+          mime = headerCt.split(';')[0]; ext = headerCt.includes('webm') ? 'webm' : 'mp4';
+        } else if (headerCt.startsWith('image/') || headerCt.includes('octet-stream')) {
+          mime = 'image/jpeg'; ext = 'jpg';
+        } else {
           return J({ ok: false, error: 'unsupported_media_type' }, 415);
         }
-        let ext = 'jpg';
-        if (ct.includes('png')) ext = 'png';
-        else if (ct.includes('webp')) ext = 'webp';
-        else if (ct.includes('gif')) ext = 'gif';
-        else if (ct.includes('mp4')) ext = 'mp4';
-        else if (ct.includes('webm')) ext = 'webm';
-        const finalName = /\.[a-z0-9]{2,5}$/i.test(rawName) ? rawName : `${rawName}.${ext}`;
-        return new Response(upstream.body, {
+
+        const finalName = `${rawName}.${ext}`;
+        return new Response(buf, {
           status: 200,
           headers: {
-            'Content-Type': ct.startsWith('image/') || ct.startsWith('video/') ? ct : 'image/jpeg',
-            'Content-Disposition': `attachment; filename="${finalName}"`,
+            'Content-Type': mime,
+            'Content-Length': String(bytes.byteLength),
+            'Content-Disposition': `attachment; filename="${finalName}"; filename*=UTF-8''${encodeURIComponent(finalName)}`,
+            'X-Content-Type-Options': 'nosniff',
             'Access-Control-Allow-Origin': '*',
             'Cache-Control': 'public, max-age=3600'
           }

@@ -898,16 +898,16 @@ window.cmtImgHTML = (url) => {
     if (!url || !/^https?:\/\//i.test(url)) return '';
     return `<img class="cmt-img" src="${String(url).replace(/"/g, '&quot;')}" loading="lazy" alt="صورة" onclick="event.stopPropagation();window.openCommentImage(this.src)" onerror="this.style.display='none'">`;
 };
-/* ═══ تحميل أي صورة/ملف وسائط على الهاتف (تطبيق أندرويد + متصفح) أو الكمبيوتر ═══ */
+/* ═══ تحميل أي صورة/ملف وسائط بصيغة JPG أو PNG حقيقية على الهاتف أو الكمبيوتر ═══ */
 window.downloadMediaFile = async (rawUrl, baseName = 'mogtam3-photo') => {
     if (!rawUrl) return;
     let fullUrl = String(rawUrl).trim();
     try { fullUrl = new URL(fullUrl, window.location.href).href; } catch (_) {}
-    const safeName = String(baseName || 'mogtam3-photo').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
+    const safeBase = String(baseName || 'mogtam3-photo').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 64) || 'mogtam3-photo';
     const workerBase = (window.PUSH_WORKER_URL || 'https://mogtam3-push.tarek-hammam-print.workers.dev').replace(/\/$/, '');
-    const dlProxyUrl = `${workerBase}/media/download?url=${encodeURIComponent(fullUrl)}&name=${encodeURIComponent(safeName)}`;
+    const dlProxyUrl = `${workerBase}/media/download/${encodeURIComponent(safeBase + '.jpg')}?url=${encodeURIComponent(fullUrl)}&name=${encodeURIComponent(safeBase)}`;
 
-    // 1) تطبيق الأندرويد الأصلي (Capacitor): فتح رابط التحميل الخارجي برأس Content-Disposition: attachment لتنزيل الصورة مباشرةً في ملفات الهاتف
+    // 1) تطبيق الأندرويد الأصلي (Capacitor): فتح رابط التحميل الخارجي بصيغة .jpg حقيقية (Magic Bytes + Content-Disposition: attachment)
     if (window.isNativeAndroidApp && window.isNativeAndroidApp()) {
         window.showToast?.('جاري التحميل', 'يتم حفظ الصورة على هاتفك...', 'icons/icon-192.png');
         try {
@@ -918,30 +918,59 @@ window.downloadMediaFile = async (rawUrl, baseName = 'mogtam3-photo') => {
         return;
     }
 
-    // 2) متصفح الكمبيوتر أو الهاتف: جلب الصورة كـ Blob مع بديل عبر البروكسي عند حظر CORS ثم تنزيلها فوراً
+    // 2) متصفح الكمبيوتر أو الهاتف: جلب البايتات + اكتشاف الصيغة الحقيقية (JPG / PNG) + تحويل WebP إلى JPG
     window.showToast?.('جاري التحميل', 'يتم تجهيز الصورة للحفظ...', 'icons/icon-192.png');
     try {
         let res = null;
         try {
-            const r1 = await fetch(fullUrl, { mode: 'cors' });
+            const r1 = await fetch(dlProxyUrl, { mode: 'cors' });
             if (r1 && r1.ok) res = r1;
         } catch (_) {}
         if (!res) {
-            const r2 = await fetch(dlProxyUrl, { mode: 'cors' });
+            const r2 = await fetch(fullUrl, { mode: 'cors' });
             if (r2 && r2.ok) res = r2;
         }
         if (!res) throw new Error('fetch-failed');
-        const blob = await res.blob();
-        const mime = (blob.type || 'image/jpeg').toLowerCase();
-        let ext = 'jpg';
-        if (mime.includes('png')) ext = 'png';
-        else if (mime.includes('webp')) ext = 'webp';
-        else if (mime.includes('gif')) ext = 'gif';
-        else if (mime.includes('mp4')) ext = 'mp4';
-        else if (mime.includes('webm')) ext = 'webm';
-        const fileName = /\.[a-z0-9]{2,5}$/i.test(safeName) ? safeName : `${safeName}.${ext}`;
 
-        const blobUrl = URL.createObjectURL(blob);
+        const buf = await res.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let mime = 'image/jpeg';
+        let ext = 'jpg';
+        if (bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+            mime = 'image/jpeg'; ext = 'jpg';
+        } else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+            mime = 'image/png'; ext = 'png';
+        } else if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+            mime = 'image/gif'; ext = 'gif';
+        } else if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+            mime = 'image/webp'; ext = 'webp';
+        } else if (bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+            mime = 'video/mp4'; ext = 'mp4';
+        }
+
+        let finalBlob = new Blob([buf], { type: mime });
+        // إذا كانت الصورة بصيغة WebP نحولها تلقائياً إلى JPG قياسية لتفتح في كل الأجهزة والبرامج
+        if (mime === 'image/webp') {
+            try {
+                const bmp = await createImageBitmap(finalBlob);
+                const cv = document.createElement('canvas');
+                cv.width = bmp.width;
+                cv.height = bmp.height;
+                const ctx = cv.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, cv.width, cv.height);
+                ctx.drawImage(bmp, 0, 0);
+                const jpgBlob = await new Promise(resolve => cv.toBlob(resolve, 'image/jpeg', 0.94));
+                if (jpgBlob) {
+                    finalBlob = jpgBlob;
+                    mime = 'image/jpeg';
+                    ext = 'jpg';
+                }
+            } catch (_) {}
+        }
+
+        const fileName = `${safeBase}.${ext}`;
+        const blobUrl = URL.createObjectURL(finalBlob);
         const a = document.createElement('a');
         a.href = blobUrl;
         a.download = fileName;
@@ -953,9 +982,8 @@ window.downloadMediaFile = async (rawUrl, baseName = 'mogtam3-photo') => {
             a.remove();
             URL.revokeObjectURL(blobUrl);
         }, 2500);
-        window.showToast?.('تم التحميل ✅', 'تم حفظ الصورة على جهازك بنجاح', 'icons/icon-192.png');
+        window.showToast?.('تم التحميل ✅', `تم حفظ الصورة بصيغة ${ext.toUpperCase()} بنجاح`, 'icons/icon-192.png');
     } catch (_) {
-        // بديل آمن ومضمون: التنزيل المباشر برأس attachment
         const a = document.createElement('a');
         a.href = dlProxyUrl;
         a.target = '_blank';
